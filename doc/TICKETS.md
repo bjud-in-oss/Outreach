@@ -13,7 +13,7 @@
 - [x] **TCK-MAINT-073** (VERIFIED): Slutför fas1Sweep.ts (återanvänd runMicroChannel 750ms + Steg 3a–3c), skapa fas2Recovery.ts och aktivera isFas2Complete-spärr i fas2Loop.ts -> Se `doc/.TICKETS/TCK-MAINT-073.md`
 - [x] **TCK-MAINT-072** (VERIFIED): Slutför Strangler Fig — banta run-planera-live.ts under 250 rader, full scripts/ + src/features/ skanning i sizeGate.js och negativt beteendetest -> Se `doc/.TICKETS/TCK-MAINT-072.md`
 - [x] **TCK-MAINT-071** (VERIFIED): Bryt ut fas1Sweep.ts, fas2Loop.ts & fas2Recovery.ts och koppla in contextBatcher.ts + diagnostiseraRotOrsak -> Se `doc/.TICKETS/TCK-MAINT-071.md`
-- [x] **TCK-MAINT-070E** (VERIFIED) (READY): Lås Fas 2-skrivräckvidden i fas2Tooling.ts via fas2ScopeGuard.js -> Se `doc/.TICKETS/TCK-MAINT-070E.md`
+- [x] **TCK-MAINT-070E** (VERIFIED): Lås Fas 2-skrivräckvidden i fas2Tooling.ts via fas2ScopeGuard.js -> Se `doc/.TICKETS/TCK-MAINT-070E.md`
 - [x] **TCK-MAINT-070D** (VERIFIED): Slutför ts.js-delegeringen till gate2cGuard.js med CLI-test -> Se `doc/.TICKETS/TCK-MAINT-070D.md`
 - [x] **TCK-MAINT-070B** (VERIFIED): Rätta de 2 TypeScript-felen i scripts/samrad.ts och scripts/run-path.ts -> Se `doc/.TICKETS/TCK-MAINT-070B.md`
 - [x] **TCK-MAINT-070A** (VERIFIED): Bryt ut Gate 2c (--domain & 0-filsspärr) till gate2cGuard.js -> Se `doc/.TICKETS/TCK-MAINT-070A.md`
@@ -88,6 +88,7 @@
 - [ ] **TCK-MAINT-003** (READY): Infrastrukturhärdning, Domänisolerad Typbesiktning och Kontraktsspeglare -> Se `doc/.TICKETS/TCK-MAINT-003.md`
 - [ ] **TCK-MAINT-002** (READY): Tillfredsställ Gate 2c i bidiLiveRunner.ts -> Se `doc/.TICKETS/TCK-MAINT-002.md`
 - [ ] **TCK-TEST-001** (READY): Verifiera v10.4 Livscykeln -> Se `doc/.TICKETS/TCK-TEST-001.md`
+- [x] **TCK-069A** (VERIFIED) (READY): Enhetlig Zod SSOT och anropsbara funktionskontrakt i pathSchema.ts och types.ts -> Se `doc/.TICKETS/TCK-069A.md`
 - [x] **TCK-068** (VERIFIED): Uppgradera z.record till två argument (Zod v4-kompatibilitet) i a2uiSchema.ts -> Se `doc/.TICKETS/TCK-068.md`
 - [ ] **TCK-067** (READY): Delad 2-prompts 5-Varför-tratt i outerReconciliation.ts och MAINT-besiktning i pathOrchestrator.ts (Del 2/2) -> Se `doc/.TICKETS/TCK-067.md`
 - [ ] **TCK-066** (READY): Koppla 1-stegs kritikiteration och avvisade-historik i pathOrchestrator.ts (Del 2/2) -> Se `doc/.TICKETS/TCK-066.md`

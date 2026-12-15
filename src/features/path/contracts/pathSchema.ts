@@ -1,5 +1,9 @@
 import { z } from 'zod';
 
+export function isCallableFn(val: unknown): val is (...args: any[]) => any {
+  return typeof val === 'function';
+}
+
 export const PathContextSchema = z.object({
   biljettDatum: z.string().datetime().optional(),
   aktuellFas: z.string().optional(),
@@ -13,7 +17,7 @@ export const PortResultSchema = z.object({
 });
 
 export const AvsiktsportOptionsSchema = z.object({
-  prompter: z.custom<Function>(),
+  prompter: z.custom(isCallableFn),
   beskrivning: z.string(),
   exempel: z.string().optional(),
 });
@@ -21,7 +25,7 @@ export const AvsiktsportOptionsSchema = z.object({
 export const ProvningsportOptionsSchema = z.object({
   testFilVag: z.string(),
   forvantatFel: z.string(),
-  testExekverare: z.custom<Function>(),
+  testExekverare: z.custom(isCallableFn),
   testKod: z.string().optional(),
 });
 
@@ -33,27 +37,27 @@ export const FilKravSchema = z.object({
 
 export const KonstruktionsportOptionsSchema = z.object({
   matris: z.array(FilKravSchema),
-  inspekterare: z.custom<Function>(),
+  inspekterare: z.custom(isCallableFn),
   barrelVag: z.string().optional(),
 });
 
 export const BesiktningsportOptionsSchema = z.object({
-  inspekterare: z.custom<Function>(),
+  inspekterare: z.custom(isCallableFn),
 });
 
 export const LeanReceptOptionsSchema = z.object({
-  avsikt: z.custom<Function>(),
-  provning: z.custom<Function>(),
-  konstruktion: z.custom<Function>(),
-  besiktning: z.custom<Function>(),
+  avsikt: z.custom(isCallableFn),
+  provning: z.custom(isCallableFn),
+  konstruktion: z.custom(isCallableFn),
+  besiktning: z.custom(isCallableFn),
 });
 
 export const ClassicReceptOptionsSchema = z.object({
-  avsikt: z.custom<Function>(),
-  provning: z.custom<Function>(),
-  konstruktion: z.custom<Function>(),
-  besiktning: z.custom<Function>(),
-  stegExekverare: z.custom<Function>().optional(),
+  avsikt: z.custom(isCallableFn),
+  provning: z.custom(isCallableFn),
+  konstruktion: z.custom(isCallableFn),
+  besiktning: z.custom(isCallableFn),
+  stegExekverare: z.custom(isCallableFn).optional(),
 });
 
 export const PathRecipeSchema = z.object({
@@ -105,7 +109,7 @@ export const BidiLiveAdapterConfigSchema = z.object({
   maxJitterMs: z.number().default(1000),
   eventBus: z.custom<any>().optional(),
   tools: z.array(z.any()).optional(),
-  executeTool: z.custom<Function>().optional(),
+  executeTool: z.custom(isCallableFn).optional(),
 });
 
 export type BidiLiveAdapterConfig = z.infer<typeof BidiLiveAdapterConfigSchema>;
