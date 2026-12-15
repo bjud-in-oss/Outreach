@@ -1,230 +1,494 @@
-diff --git a/scripts/bidiLiveRunner.ts b/scripts/bidiLiveRunner.ts
-index 1e7c3bd..7f8ccfb 100644
---- a/scripts/bidiLiveRunner.ts
-+++ b/scripts/bidiLiveRunner.ts
-@@ -112,6 +112,18 @@ export class BidiLiveSession {
-               if (delta) {
-                 this.accumulatedText += delta;
-                 process.stdout.write(delta);
-+              }
-+              if (this.accumulatedText.trim().length > 0 && this.currentResolver) {
-+                if (idleTimer) clearTimeout(idleTimer);
-+                idleTimer = setTimeout(() => {
-+                  if (this.currentResolver) {
-+                    console.log('\n   🏁 [VÄNDA SLUTFÖRD VIA STRÖMTYSTNAD]');
-+                    const res = this.currentResolver;
-+                    const out = this.accumulatedText.trim();
-+                    this.accumulatedText = '';
-+                    res(out);
-+                  }
-+                }, 18000);
-               } else if (msg.serverContent?.modelTurn?.parts?.some((p: any) => p.inlineData)) {
-                 process.stdout.write('~');
-               }
-@@ -267,7 +279,7 @@ export class BidiLiveSession {
-     }
-   }
- 
--  async send(text: string, timeoutMs = 120000): Promise<string> {
-+  async send(text: string, timeoutMs = 45000): Promise<string> {
-     this.pendingText = text;
-     this.accumulatedText = '';
- 
-@@ -276,7 +288,10 @@ export class BidiLiveSession {
-     }
- 
-     return new Promise((resolve, reject) => {
-+      let idleTimer: any = null;
-+      const clearTimers = () => { clearTimeout(timer); if (idleTimer) clearTimeout(idleTimer); };
-       const timer = setTimeout(() => {
-+        if (idleTimer) clearTimeout(idleTimer);
-         this.currentResolver = null;
-         this.currentRejecter = null;
-         this.pendingText = null;
-@@ -284,12 +299,12 @@ export class BidiLiveSession {
-       }, timeoutMs);
- 
-       this.currentResolver = (val: string) => {
--        clearTimeout(timer);
-+        clearTimers();
-         this.pendingText = null;
-         resolve(val);
-       };
-       this.currentRejecter = (err: any) => {
--        clearTimeout(timer);
-+        clearTimers();
-         this.pendingText = null;
-         reject(err);
-       };
-diff --git a/scripts/lib/channelRunner.ts b/scripts/lib/channelRunner.ts
-index bf66ebd..e0623ea 100644
---- a/scripts/lib/channelRunner.ts
-+++ b/scripts/lib/channelRunner.ts
-@@ -9,9 +9,20 @@ const SI_PATH = path.join(ROOT_DIR, 'doc', 'SI_v10.5.md');
- const FEATURE_INDEX_PATH = path.join(ROOT_DIR, 'doc', 'FEATURE_INDEX.json');
- const PKG_PATH = path.join(ROOT_DIR, 'package.json');
- 
--export function getFeatureIndexText(): string {
--  if (fs.existsSync(FEATURE_INDEX_PATH)) return fs.readFileSync(FEATURE_INDEX_PATH, 'utf-8');
--  return '';
-+export function getFeatureIndexText(activeDomain?: string): string {
-+  if (!fs.existsSync(FEATURE_INDEX_PATH)) return '';
-+  try {
-+    const data = JSON.parse(fs.readFileSync(FEATURE_INDEX_PATH, 'utf-8'));
-+    const compact: Record<string, any> = {};
-+    for (const [dom, info] of Object.entries<any>(data.features || {})) {
-+      compact[dom] = (!activeDomain || dom === activeDomain || dom === 'shared')
-+        ? info
-+        : { filesCount: (info.files || []).length };
+diff --git a/scripts/__tests__/gate2cAndToolingScope.test.ts b/scripts/__tests__/gate2cAndToolingScope.test.ts
+new file mode 100644
+index 0000000..f931e41
+--- /dev/null
++++ b/scripts/__tests__/gate2cAndToolingScope.test.ts
+@@ -0,0 +1,130 @@
++import { describe, it, expect, beforeEach, afterEach } from 'vitest';
++import fs from 'fs';
++import path from 'path';
++import os from 'os';
++import { runGate2cCheck } from '../lib/gate2cAndScopeGuard.js';
++import { createFas2ToolExecutor } from '../lib/fas2Tooling.js';
++
++describe('Gate2c and Fas2Tooling Scope Guard Tests', () => {
++  let tempDir;
++  let rootDir;
++
++  beforeEach(() => {
++    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gate2c-test-'));
++    rootDir = tempDir;
++
++    fs.mkdirSync(path.join(rootDir, 'src', 'features', 'path', 'engine'), { recursive: true });
++    fs.mkdirSync(path.join(rootDir, 'scripts', 'drivers'), { recursive: true });
++    fs.mkdirSync(path.join(rootDir, 'doc'), { recursive: true });
++
++    fs.writeFileSync(path.join(rootDir, 'src', 'features', 'path', 'engine', 'ok.ts'), 'export const ok = true;');
++    fs.writeFileSync(path.join(rootDir, 'scripts', 'drivers', 'ts.js'), 'console.log("ts.js");');
++    fs.writeFileSync(path.join(rootDir, 'package.json'), '{}');
++    fs.writeFileSync(path.join(rootDir, 'vite.config.ts'), '');
++    fs.writeFileSync(path.join(rootDir, 'src', 'App.tsx'), '');
++  });
++
++  afterEach(() => {
++    if (tempDir && fs.existsSync(tempDir)) {
++      fs.rmSync(tempDir, { recursive: true, force: true });
 +    }
-+    return JSON.stringify(compact);
-+  } catch {
-+    return fs.readFileSync(FEATURE_INDEX_PATH, 'utf-8').slice(0, 4000);
-+  }
- }
++  });
++
++  it('runGate2cCheck: should return 1 if domain does not exist', () => {
++    const exitCode = runGate2cCheck(rootDir, ['--check-catch-blocks', '--domain', 'finns_ej']);
++    expect(exitCode).toBe(1);
++  });
++
++  it('runGate2cCheck: should return 1 if domain is empty and has no production files', () => {
++    const emptyDomainDir = path.join(rootDir, 'src', 'features', 'empty');
++    fs.mkdirSync(emptyDomainDir, { recursive: true });
++    
++    const exitCode = runGate2cCheck(rootDir, ['--check-catch-blocks', '--domain', 'empty']);
++    expect(exitCode).toBe(1);
++  });
++
++  it('runGate2cCheck: should return 1 if there is an empty catch block', () => {
++    const catchFile = path.join(rootDir, 'src', 'features', 'path', 'engine', 'bad.ts');
++    fs.writeFileSync(catchFile, 'try { doSomething(); } catch (e) {}');
++
++    const exitCode = runGate2cCheck(rootDir, ['--check-catch-blocks', '--domain', 'path']);
++    expect(exitCode).toBe(1);
++  });
++
++  it('runGate2cCheck: should return 0 for a valid domain with proper catch blocks', () => {
++    const exitCode = runGate2cCheck(rootDir, ['--check-catch-blocks', '--domain', 'path']);
++    expect(exitCode).toBe(0);
++  });
++
++  it('createFas2ToolExecutor: should throw error for out of scope paths when !isMaint', () => {
++    const modifiedFiles = [];
++    const createdModules = [];
++    const codeSaved = { value: false };
++    const ticketPath = path.join(rootDir, 'doc', 'TICKET.md');
++    fs.writeFileSync(ticketPath, '');
++
++    const executor = createFas2ToolExecutor(false, 'path', modifiedFiles, createdModules, codeSaved, '', ticketPath);
++
++    expect(() => {
++      executor('save_code', { file_path: '../escape.ts', code: '//...' }, rootDir);
++    }).toThrowError();
++
++    expect(() => {
++      executor('save_code', { file_path: '.git/config', code: '//...' }, rootDir);
++    }).toThrowError();
++    
++    expect(() => {
++      executor('save_code', { file_path: 'scripts/drivers/ts.js', code: '//...' }, rootDir);
++    }).toThrowError();
++  });
++
++  it('createFas2ToolExecutor: should throw error for test files without flag when !isMaint', () => {
++    const modifiedFiles = [];
++    const createdModules = [];
++    const codeSaved = { value: false };
++    const ticketPath = path.join(rootDir, 'doc', 'TCK-069A.md');
++    fs.writeFileSync(ticketPath, '');
++    
++    const executor = createFas2ToolExecutor(false, 'path', modifiedFiles, createdModules, codeSaved, '', ticketPath);
++
++    const testFile = 'src/__tests__/transient_TCK-069A.test.ts';
++    fs.mkdirSync(path.dirname(path.join(rootDir, testFile)), { recursive: true });
++
++    expect(() => {
++      executor('save_code', { file_path: testFile, code: '//...' }, rootDir);
++    }).toThrowError(/ADR-019/);
++  });
++
++  it('createFas2ToolExecutor: should allow transient test files when viaTestOnly is true', () => {
++    const modifiedFiles = [];
++    const createdModules = [];
++    const codeSaved = { value: false };
++    const ticketPath = path.join(rootDir, 'doc', 'TCK-069A.md');
++    fs.writeFileSync(ticketPath, '');
++    
++    const executor = createFas2ToolExecutor(false, 'path', modifiedFiles, createdModules, codeSaved, '', ticketPath);
++    const testFile = 'src/__tests__/transient_TCK-069A.test.ts';
++    fs.mkdirSync(path.dirname(path.join(rootDir, testFile)), { recursive: true });
++
++    function executeTestOnlyTools() {
++       executor('save_code', { file_path: testFile, code: '//...' }, rootDir);
++    }
++    
++    executeTestOnlyTools();
++    expect(codeSaved.value).toBe(true);
++  });
++
++  it('createFas2ToolExecutor: should throw error if isMaint and file not in target declared files', () => {
++    const modifiedFiles = [];
++    const createdModules = [];
++    const codeSaved = { value: false };
++    const ticketPath = path.join(rootDir, 'doc', 'TCK-MAINT.md');
++    fs.writeFileSync(ticketPath, '**Målfiler:** `doc/readme.md`');
++    
++    const executor = createFas2ToolExecutor(true, '', modifiedFiles, createdModules, codeSaved, ticketPath, ticketPath);
++
++    expect(() => {
++      executor('save_code', { file_path: 'src/features/path/index.ts', code: '//...' }, rootDir);
++    }).toThrowError();
++  });
++});
+diff --git a/scripts/drivers/ts.js b/scripts/drivers/ts.js
+index 912a5d4..32b6da8 100644
+--- a/scripts/drivers/ts.js
++++ b/scripts/drivers/ts.js
+@@ -9,83 +9,13 @@
+ import fs from 'fs';
+ import path from 'path';
+ import ts from 'typescript';
++import { runGate2cCheck } from '../lib/gate2cAndScopeGuard.js';
  
- export function getInstalledDependencies(): string {
-@@ -155,7 +166,7 @@ export async function runMicroChannel(
-   const runner = new BidiLiveSession({
-     ai,
-     model: modelName,
--    systemInstruction: `${si}\n\nREPOTOPOGRAFI:\n${getFeatureIndexText()}\n\n${getInstalledDependencies()}\n\nDu agerar som kraften: ${kraft}.\nUppgift: ${stepInstruction}`,
-+    systemInstruction: `${si}\n\nREPOTOPOGRAFI:\n${getFeatureIndexText(startAnchor.match(/DOMÄN:\s*([a-zA-Z0-9_-]+)/)?.[1])}\n\n${getInstalledDependencies()}\n\nDu agerar som kraften: ${kraft}.\nUppgift: ${stepInstruction}`,
-     tools,
-     executeTool,
-   });
-diff --git a/scripts/lib/fas2Loop.ts b/scripts/lib/fas2Loop.ts
-index c0b9206..18a813b 100644
---- a/scripts/lib/fas2Loop.ts
-+++ b/scripts/lib/fas2Loop.ts
-@@ -117,7 +117,7 @@ export async function korFas2Loop(
-   }
+ const ROOT_DIR = process.cwd();
+ const args = process.argv.slice(2);
  
-   if (isMaint) {
--    const idMatch = startAnchor.match(/BILJETT:\s*(TCK-[A-Z0-9-]+)/);
-+    const idMatch = startAnchor.match(/#?\s*(TCK-[A-Z0-9-]+)/);
-     const tckPath = idMatch ? path.join(process.cwd(), 'doc', '.TICKETS', `${idMatch[1]}.md`) : '';
-     await korMaintValidering(ai, modelName, tckPath, systemInstruction, codegenTools, executeFas2Tools, isFas2Complete);
-   } else {
-diff --git a/scripts/lib/fas2Recovery.ts b/scripts/lib/fas2Recovery.ts
-index 9218e8a..9262087 100644
---- a/scripts/lib/fas2Recovery.ts
-+++ b/scripts/lib/fas2Recovery.ts
-@@ -61,10 +61,17 @@ export async function korMaintValidering(
-       const diag = await diagnostiseraRotOrsak(ai, modelName, ticketId, errLog, sourceContext, systemInstruction);
-       const repairPrompt = `Självrättning (Försök ${attempts}/4) för ${ticketId}. Använd 'apply_patch' för att laga felen.\n\nFELUTDRAG:\n${currentSig}\n\nROTORSAKSDIAGNOS:\n${diag}\n\nKÄLLKOD:\n${sourceContext.slice(0, 18000)}`;
+ // GATE 2c: AST-KONTROLL MOT TYSTA CATCH-BLOCK (Kontroll 6 & 7)
+-if (args.includes('--check-catch-blocks')) {
+-  console.log('🔒 [Gate 2c AST] Skannar källkod efter tysta catch-block och produktionsmockar...');
+-  const targetArg = args.find(a => !a.startsWith("--"));
+-  const srcDir = targetArg ? path.resolve(ROOT_DIR, targetArg) : path.join(ROOT_DIR, "src");
+-  console.log("   🎯 Målområde för Gate 2c: " + path.relative(ROOT_DIR, srcDir));
+-  let catchViolations = 0;
+-  let mockViolations = 0;
+-
+-  function checkProdNode(node, filePath, sourceFile) {
+-    // Kontroll 6: Tysta catch-block
+-    if (ts.isCatchClause(node)) {
+-      const block = node.block;
+-      if (!block || block.statements.length === 0) {
+-        const { line } = sourceFile.getLineAndCharacterOfPosition(node.getStart());
+-        const lineText = sourceFile.text.split('\n')[line]?.trim() || '';
+-        console.error(`❌ GATE 2c BROTT: Tomt catch-block i ${path.relative(ROOT_DIR, filePath)}:${line + 1} -> ${lineText}`);
+-        catchViolations++;
+-      }
+-    }
+-
+-    // Kontroll 7: Otillåtna testflaggor / mock-hjälpare i produktionskod (ej i __tests__)
+-    if (!filePath.includes('__tests__') && !filePath.includes('.legacy.')) {
+-      if (ts.isIdentifier(node)) {
+-        if (node.text === 'isTestMode' || node.text === 'generateDeterministicFallback') {
+-          const { line } = sourceFile.getLineAndCharacterOfPosition(node.getStart());
+-          console.error(`❌ KONTROLL 7 BROTT: Otillåten testflagga '${node.text}' i produktionskod: ${path.relative(ROOT_DIR, filePath)}:${line + 1}`);
+-          mockViolations++;
+-        }
+-      }
+-    }
+-
+-    ts.forEachChild(node, n => checkProdNode(n, filePath, sourceFile));
+-  }
+-
+-  function scan(targetPath) {
+-    if (!fs.existsSync(targetPath)) return;
+-    const stat = fs.statSync(targetPath);
+-    if (!stat.isDirectory()) {
+-      if (targetPath.endsWith('.ts') || targetPath.endsWith('.tsx')) {
+-        const content = fs.readFileSync(targetPath, 'utf-8');
+-        const sf = ts.createSourceFile(targetPath, content, ts.ScriptTarget.Latest, true);
+-        checkProdNode(sf, targetPath, sf);
+-      }
+-      return;
+-    }
+-    for (const entry of fs.readdirSync(targetPath, { withFileTypes: true })) {
+-      const full = path.join(targetPath, entry.name);
+-      if (entry.isDirectory()) {
+-        if (entry.name !== 'node_modules') scan(full);
+-      } else if (entry.name.endsWith('.ts') || entry.name.endsWith('.tsx')) {
+-        const content = fs.readFileSync(full, 'utf-8');
+-        const sf = ts.createSourceFile(full, content, ts.ScriptTarget.Latest, true);
+-        checkProdNode(sf, full, sf);
+-      }
+-    }
+-  }
+-
+-  const targetArgs = args.filter(a => !a.startsWith("--"));
+-  if (targetArgs.length === 0) {
+-    scan(path.join(ROOT_DIR, "src"));
+-  } else {
+-    for (const t of targetArgs) {
+-      scan(path.resolve(ROOT_DIR, t));
+-    }
+-  }
+-  if (catchViolations > 0 || mockViolations > 0) {
+-    console.error(`\n💥 Gate 2c underkändes: ${catchViolations} tysta catch, ${mockViolations} testmockar i prod.`);
+-    process.exit(1);
+-  }
+-  console.log('✅ Gate 2c godkänd: Alla catch-block propagerar fel och produktionskoden är ren från mockar.');
+-  process.exit(0);
+-}
++if (args.includes('--check-catch-blocks')) { process.exit(runGate2cCheck(ROOT_DIR, args)); }
  
--      await runMicroChannel(ai, modelName, 'Att vända om', repairPrompt, currentSig, systemInstruction, codegenTools, executeFas2Tools, {
-+      let repaired = false;
-+      const trackedRepairTools = (name: string, args: any): string => {
-+        const res = executeFas2Tools(name, args);
-+        if (name === 'apply_patch' || name === 'save_code') repaired = true;
-+        return res;
-+      };
-+      await runMicroChannel(ai, modelName, 'Att vända om', repairPrompt, currentSig, systemInstruction, codegenTools, trackedRepairTools, {
-         requireMutation: true,
-         maxTurns: 6,
--        onMutationCheck: isFas2Complete,
-+        onMutationCheck: () => repaired,
-+        getFollowupPrompt: () => 'Du har inspekterat filen. Applicera nu lagningen med apply_patch omedelbart!'
-       });
-     }
-   }
+ // GATE 3a: ALIBI-SPÄRR (Kontroll 2, 3, 4, 5)
+ if (args.includes('--check-alibi')) {
 diff --git a/scripts/lib/fas2Tooling.ts b/scripts/lib/fas2Tooling.ts
-index 3b264e5..e60e4cb 100644
+index e60e4cb..31eb153 100644
 --- a/scripts/lib/fas2Tooling.ts
 +++ b/scripts/lib/fas2Tooling.ts
-@@ -101,15 +101,9 @@ export function createFas2ToolExecutor(
+@@ -4,7 +4,10 @@ import ts from 'typescript';
+ import { applySourcePatch } from '../drivers/patchMutator.js';
+ import { executeInspection } from './channelRunner.js';
+ import { getLineLimitForFile } from './sizeGate.js';
++import { assertFas2WriteScope } from './gate2cAndScopeGuard.js';
++import { getRequiredFiles as parseRequiredFiles } from './ticketAndAnchor.js';
+ 
++export { assertFas2WriteScope };
+ const ROOT_DIR = process.cwd();
+ 
+ export interface CrashDumpPayload { [key: string]: any; }
+@@ -94,9 +97,15 @@ export function createFas2ToolExecutor(
+     const rel = args.file_path;
+     const full = path.resolve(ROOT_DIR, rel);
+ 
++    assertFas2WriteScope(rel, isMaint, targetDomain, ticketPath, args.viaTestOnly, ROOT_DIR);
++
+     if (name === 'save_code') {
+-      if (fs.existsSync(full)) {
+-        throw new Error(`AVVISAT SKRIVFÖRSÖK: Målfilen '${rel}' existerar redan på disken. Använd apply_patch för att uppdatera befintliga filer.`);
++      const isTestFile = rel.includes('__tests__') || rel.includes('.test.') || rel.includes('.spec.') || rel.includes('.legacy.');
++      
++      if (!isTestFile || !args.viaTestOnly) {
++        if (fs.existsSync(full)) {
++          throw new Error(`AVVISAT SKRIVFÖRSÖK: Målfilen '${rel}' existerar redan på disken. Använd apply_patch för att uppdatera befintliga filer.`);
++        }
+       }
  
        checkForDuplicateExports(args.code, rel);
- 
--      const scriptKind = rel.endsWith('.js') 
--        ? ts.ScriptKind.JS 
--        : rel.endsWith('.tsx') 
--          ? ts.ScriptKind.TSX 
--          : ts.ScriptKind.TS;
--
-       const transpileResult = ts.transpileModule(args.code, {
--        compilerOptions: { target: ts.ScriptTarget.ES2022, reportDiagnostics: true, allowJs: true },
--        scriptKind
-+        fileName: rel,
-+        compilerOptions: { target: ts.ScriptTarget.ES2022, reportDiagnostics: true, allowJs: true }
-       });
- 
-       if (transpileResult.diagnostics && transpileResult.diagnostics.length > 0) {
-@@ -149,15 +143,9 @@ export function createFas2ToolExecutor(
- 
-       checkForDuplicateExports(patchedContent, rel);
- 
--      const scriptKind = rel.endsWith('.js') 
--        ? ts.ScriptKind.JS 
--        : rel.endsWith('.tsx') 
--          ? ts.ScriptKind.TSX 
--          : ts.ScriptKind.TS;
--
-       const transpileResult = ts.transpileModule(patchedContent, {
--        compilerOptions: { target: ts.ScriptTarget.ES2022, reportDiagnostics: true, allowJs: true },
--        scriptKind
-+        fileName: rel,
-+        compilerOptions: { target: ts.ScriptTarget.ES2022, reportDiagnostics: true, allowJs: true }
-       });
- 
-       if (transpileResult.diagnostics && transpileResult.diagnostics.length > 0) {
-diff --git a/scripts/run-planera-live.ts b/scripts/run-planera-live.ts
-index 0de8847..814ab62 100644
---- a/scripts/run-planera-live.ts
-+++ b/scripts/run-planera-live.ts
-@@ -117,7 +117,7 @@ async function main() {
+diff --git a/scripts/lib/gate2cAndScopeGuard.js b/scripts/lib/gate2cAndScopeGuard.js
+new file mode 100644
+index 0000000..984603e
+--- /dev/null
++++ b/scripts/lib/gate2cAndScopeGuard.js
+@@ -0,0 +1,178 @@
++import fs from 'fs';
++import path from 'path';
++import ts from 'typescript';
++
++export function runGate2cCheck(rootDir, args = []) {
++  console.log('🔒 [Gate 2c AST] Skannar källkod efter tysta catch-block och produktionsmockar...');
++  
++  let targetDomain = null;
++  const domainIndex = args.findIndex(a => a === '--domain' || a.startsWith('--domain='));
++  
++  if (domainIndex !== -1) {
++    const argVal = args[domainIndex];
++    if (argVal.startsWith('--domain=')) {
++      targetDomain = argVal.split('=')[1];
++    } else if (args.length > domainIndex + 1) {
++      targetDomain = args[domainIndex + 1];
++    }
++  }
++
++  const targetArgs = args.filter(a => !a.startsWith("-"));
++  
++  let srcDir;
++  if (targetDomain) {
++    srcDir = path.join(rootDir, 'src', 'features', targetDomain);
++    if (!fs.existsSync(srcDir)) {
++      console.error(`❌ GATE 2c BROTT: Domänkatalogen existerar inte: ${srcDir}`);
++      return 1;
++    }
++  } else if (targetArgs.length > 0) {
++    srcDir = path.resolve(rootDir, targetArgs[0]);
++  } else {
++    srcDir = path.join(rootDir, "src");
++  }
++
++  console.log("   🎯 Målområde för Gate 2c: " + path.relative(rootDir, srcDir));
++
++  let catchViolations = 0;
++  let mockViolations = 0;
++  let scannedFiles = 0;
++
++  function checkProdNode(node, filePath, sourceFile) {
++    if (ts.isCatchClause(node)) {
++      const block = node.block;
++      if (!block || block.statements.length === 0) {
++        const { line } = sourceFile.getLineAndCharacterOfPosition(node.getStart());
++        const lineText = sourceFile.text.split('\n')[line]?.trim() || '';
++        console.error(`❌ GATE 2c BROTT: Tomt catch-block i ${path.relative(rootDir, filePath)}:${line + 1} -> ${lineText}`);
++        catchViolations++;
++      }
++    }
++
++    if (!filePath.includes('__tests__') && !filePath.includes('.test.') && !filePath.includes('.spec.') && !filePath.includes('.legacy.')) {
++      if (ts.isIdentifier(node)) {
++        if (node.text === 'isTestMode' || node.text === 'generateDeterministicFallback') {
++          const { line } = sourceFile.getLineAndCharacterOfPosition(node.getStart());
++          console.error(`❌ KONTROLL 7 BROTT: Otillåten testflagga '${node.text}' i produktionskod: ${path.relative(rootDir, filePath)}:${line + 1}`);
++          mockViolations++;
++        }
++      }
++    }
++
++    ts.forEachChild(node, n => checkProdNode(n, filePath, sourceFile));
++  }
++
++  function scan(targetPath) {
++    if (!fs.existsSync(targetPath)) return;
++    const stat = fs.statSync(targetPath);
++    if (!stat.isDirectory()) {
++      if (targetPath.endsWith('.ts') || targetPath.endsWith('.tsx')) {
++        const content = fs.readFileSync(targetPath, 'utf-8');
++        const sf = ts.createSourceFile(targetPath, content, ts.ScriptTarget.Latest, true);
++        checkProdNode(sf, targetPath, sf);
++        scannedFiles++;
++      }
++      return;
++    }
++    for (const entry of fs.readdirSync(targetPath, { withFileTypes: true })) {
++      const full = path.join(targetPath, entry.name);
++      if (entry.isDirectory()) {
++        if (entry.name !== 'node_modules' && entry.name !== 'dist' && entry.name !== '.git') {
++          scan(full);
++        }
++      } else if (entry.name.endsWith('.ts') || entry.name.endsWith('.tsx')) {
++        const content = fs.readFileSync(full, 'utf-8');
++        const sf = ts.createSourceFile(full, content, ts.ScriptTarget.Latest, true);
++        checkProdNode(sf, full, sf);
++        scannedFiles++;
++      }
++    }
++  }
++
++  scan(srcDir);
++
++  if (scannedFiles === 0) {
++    console.error(`❌ GATE 2c BROTT: Inga produktionsfiler (.ts/.tsx) hittades att skanna i ${path.relative(rootDir, srcDir)}`);
++    return 1;
++  }
++
++  if (catchViolations > 0 || mockViolations > 0) {
++    console.error(`\n💥 Gate 2c underkändes: ${catchViolations} tysta catch, ${mockViolations} testmockar i prod.`);
++    return 1;
++  }
++  
++  console.log(`✅ Gate 2c godkänd: ${scannedFiles} filer skannade. Alla catch-block propagerar fel och produktionskoden är ren.`);
++  return 0;
++}
++
++export function assertFas2WriteScope(filePath, isMaint, targetDomain, ticketPath, allowPreFailFirstTransient = false, rootDir = process.cwd()) {
++  if (!filePath) throw new Error("Filsökväg saknas.");
++
++  const normPath = path.normalize(filePath).replace(/\\/g, '/');
++  const absPath = path.isAbsolute(normPath) ? normPath : path.resolve(rootDir, normPath);
++  const relPath = path.relative(rootDir, absPath);
++  const normRel = relPath.replace(/\\/g, '/');
++
++  if (normRel.startsWith('..') || path.isAbsolute(relPath) && !relPath.startsWith(rootDir)) {
++    throw new Error(`Path traversal identifierad: ${filePath}`);
++  }
++
++  const protectedSegments = ['.git', 'node_modules', '.agents', '.env'];
++  const isProtected = protectedSegments.some(seg => normRel.split('/').includes(seg) || normRel.startsWith(seg + '/'));
++  if (isProtected || normRel.startsWith('.env.')) {
++    throw new Error(`Skrivförsök till skyddad systemväg avvisat: ${normRel}`);
++  }
++
++  if (!isMaint) {
++    const isTestFile = normRel.includes('__tests__') || normRel.includes('.test.') || normRel.includes('.spec.') || normRel.includes('.legacy.');
++    
++    if (isTestFile) {
++      const ticketId = path.basename(ticketPath, '.md').replace('TCK-', ''); 
++      const expectedTransientName = `transient_TCK-${ticketId.replace('TCK-', '')}.test.ts`;
++      const expectedTransientNameTsx = `transient_TCK-${ticketId.replace('TCK-', '')}.test.tsx`;
++      
++      const isCorrectTransient = (normRel.endsWith(expectedTransientName) || normRel.endsWith(expectedTransientNameTsx)) && normRel.includes('src/__tests__');
++
++      if (!allowPreFailFirstTransient || !isCorrectTransient) {
++         throw new Error(`Skrivförsök till testfil i Feature-Sliced domän avvisat (ADR-019). Endast transienta tester tillåtna under strikt kontroll.`);
++      }
++    } else {
++      const requiredPrefix = `src/features/${targetDomain}/`;
++      const isShared = normRel.startsWith('src/shared/');
++      if (!isShared && !normRel.startsWith(requiredPrefix)) {
++         throw new Error(`Skrivförsök utanför tilldelad domän '${targetDomain}'. Förväntat prefix: ${requiredPrefix}. Mål: ${normRel}`);
++      }
++    }
++  } else {
++    if (normRel.startsWith('src/features/') || normRel.startsWith('src/__tests__/')) {
++       throw new Error(`MAINT-agent avvisad från skrivning i Feature-kod: ${normRel}`);
++    }
++
++    const permittedRoots = ['scripts/', 'doc/', 'src/shared/', 'package.json', 'vite.config.ts', 'src/App.tsx'];
++    const isPermitted = permittedRoots.some(root => normRel.startsWith(root) || (root.endsWith('/') && normRel === root.slice(0, -1)));
++    
++    if (!isPermitted) {
++       throw new Error(`Skrivförsök till otillåten systemfil för MAINT-agent: ${normRel}`);
++    }
++
++    if (fs.existsSync(ticketPath)) {
++      const ticketContent = fs.readFileSync(ticketPath, 'utf-8');
++      if (ticketContent.includes('**Målfiler:**')) {
++        const targetMatch = ticketContent.match(/\*\*Målfiler:\*\*\s*(.+)/);
++        if (targetMatch) {
++          const filesPart = targetMatch[1];
++          const fileMatches = filesPart.match(/`([^`]+)`/g);
++          if (fileMatches) {
++            const declaredFiles = fileMatches.map(m => m.replace(/`/g, ''));
++            const isDeclared = declaredFiles.some(d => d === normRel || path.normalize(d) === path.normalize(normRel));
++            if (!isDeclared) {
++               throw new Error(`Skrivförsök avvisat: Filen ${normRel} är inte deklarerad i biljettens '**Målfiler:**'.`);
++            }
++          }
++        }
++      }
++    }
++  }
++
++  return normRel;
++}
+diff --git a/scripts/run-path.ts b/scripts/run-path.ts
+index f8aaf7b..57350d6 100644
+--- a/scripts/run-path.ts
++++ b/scripts/run-path.ts
+@@ -54,9 +54,7 @@ export async function exekveraRunPath(options: {
+     ticketId,
+     malDoman: 'path',
+     receptTyp,
+-    uppdrag: ticketContent,
+-    uppdragsTyp: ticketId.startsWith('TCK-MAINT') ? 'MAINT' : 'TCK',
+-    maxYttreOmvandelseForsok: 4
++    uppdrag: ticketContent
    };
  
-   const recentTickets = fs.existsSync(TICKETS_PATH) ? getCompactTicketWindow(fs.readFileSync(TICKETS_PATH, 'utf-8'), 5) : '';
--  const startAnchor = `BILJETT: ${ticketId}\nDOMÄN: ${targetDomain}\n${recentTickets}\nREPOTOPOGRAFI:\n${getFeatureIndexText()}\nKONTRAKT:\n${ticketPrompt}`;
-+  const startAnchor = `BILJETT: ${ticketId}\nDOMÄN: ${targetDomain}\n${recentTickets}\nKONTRAKT:\n${ticketPrompt}`;
+   const portar = skapaNodePathPortar({ ticketId, io, dryRun: isDryRun || !isLive });
+diff --git a/scripts/samrad.ts b/scripts/samrad.ts
+index 609bc8b..2a61aba 100644
+--- a/scripts/samrad.ts
++++ b/scripts/samrad.ts
+@@ -86,7 +86,7 @@ function executeSamradTool(name: string, args: Record<string, any>): string {
+       // Logga biljetten i masterloggen om den är ny
+       if (normalizedRel.startsWith('doc/.TICKETS/')) {
+         const ticketId = path.basename(normalizedRel).replace(/\.md$/, '');
+-        sessionCreatedTicket = ticketId;
++      currentSessionTicket = ticketId;
+         const masterLog = path.join(ROOT_DIR, 'doc', 'TICKETS.md');
+         if (fs.existsSync(masterLog)) {
+           const raw = fs.readFileSync(masterLog, 'utf-8');
+@@ -180,12 +180,13 @@ async function main() {
+         // Hitta om en biljett skapades under sessionen
+         const ticketsDir = path.join(ROOT_DIR, 'doc', '.TICKETS');
+         let latestTicket = '';
++        let currentSessionTicket = '';
+         if (fs.existsSync(ticketsDir)) {
+           const files = fs.readdirSync(ticketsDir).filter(f => f.startsWith('TCK-') && f.endsWith('.md')).sort();
+           latestTicket = files[files.length - 1]?.replace(/\.md$/, '') || '';
+         }
  
-   const planContract = await exekveraFas1Sweep(ai, MODEL_NAME, ticketPrompt, systemInstruction, startAnchor, isMaint, appendCycleLog);
- 
-@@ -159,10 +159,9 @@ async function main() {
- 
-   if (!process.argv.includes('--kritik-iter')) {
-     const cycleSummary = fs.existsSync(CYCLE_LOG_PATH) ? fs.readFileSync(CYCLE_LOG_PATH, 'utf-8').slice(-4000) : ticketId;
--    const kritik: any = await hanteraKonstruktivKritik(ai, MODEL_NAME, ticketId, cycleSummary, systemInstruction);
--    if (kritik?.harStorSkillnad) {
--      execSync(`npx tsx scripts/run-planera-live.ts ${ticketId} --kritik-iter=1 --omvandelse=0`, { stdio: 'inherit', cwd: ROOT_DIR });
--      process.exit(0);
-+    const kritikText = await runMicroChannel(ai, MODEL_NAME, 'Att vända om', 'Granska byggcykeln och formulera eventuell konstruktiv kritik (eller svara INGEN).', cycleSummary, systemInstruction);
-+    if (kritikText && !kritikText.includes('INGEN')) {
-+      hanteraKonstruktivKritik(kritikText, IMPROVEMENTS_PATH);
-     }
-   }
- 
-diff --git a/scripts/tsconfig.json b/scripts/tsconfig.json
-index dfd12ea..59437b4 100644
---- a/scripts/tsconfig.json
-+++ b/scripts/tsconfig.json
-@@ -1,12 +1,21 @@
- {
--  "extends": "../tsconfig.json",
-   "compilerOptions": {
--    "noEmit": true,
--    "skipLibCheck": true,
-+    "target": "ES2022",
-+    "module": "ESNext",
-     "moduleResolution": "bundler",
--    "esModuleInterop": true
-+    "types": [
-+      "node"
-+    ],
-+    "lib": [
-+      "ES2022"
-+    ],
-+    "skipLibCheck": true,
-+    "allowJs": true,
-+    "esModuleInterop": true,
-+    "noEmit": true
-   },
-   "include": [
--    "./**/*.ts"
-+    "./**/*.ts",
-+    "./**/*.js"
-   ]
- }
+-        latestTicket = sessionCreatedTicket || latestTicket;
++        latestTicket = currentSessionTicket || latestTicket;
+         if (latestTicket) {
+           rl.question(`\n🚀 Samråd avslutat. Vill du starta det autonoma bygget för ${latestTicket} nu? (j/n): `, (ans) => {
+             rl.close();
+diff --git a/src/__tests__/transient_TCK-069A.test.ts b/src/__tests__/transient_TCK-069A.test.ts
+new file mode 100644
+index 0000000..1a819a6
+--- /dev/null
++++ b/src/__tests__/transient_TCK-069A.test.ts
+@@ -0,0 +1 @@
++//...
+\ No newline at end of file

@@ -9,6 +9,7 @@
 import fs from 'fs';
 import path from 'path';
 import ts from 'typescript';
+import { runGate2cCheck } from '../lib/gate2cGuard.js';
 
 const ROOT_DIR = process.cwd();
 const args = process.argv.slice(2);
