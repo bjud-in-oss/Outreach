@@ -9,7 +9,15 @@ export function skapaAvsiktsport(options: AvsiktsportOptions): Port {
     const raaSvar = await options.prompter(fraga);
     const rentSvar = (raaSvar || '').trim().toLowerCase();
 
-    if (rentSvar === '' || ['y', 'ja', 'kör', 'ok'].includes(rentSvar)) {
+    if (rentSvar === '') {
+      return { 
+        oppnad: false, 
+        orsak: 'Tomt svar (Enter) godkänner aldrig avsiktsporten — ange aktivt godkännande (ja/kör/ok) eller avbryt.', 
+        omvandelseKrav: 'SAMRÅD' 
+      };
+    }
+
+    if (['y', 'ja', 'kör', 'ok'].includes(rentSvar)) {
       return { oppnad: true };
     }
 
