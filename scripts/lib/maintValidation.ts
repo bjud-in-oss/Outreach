@@ -1,6 +1,5 @@
 import { execSync } from 'child_process';
-import * as fs from 'fs';
-import * as path from 'path';
+import { extractErrorSignature } from './ticketAndAnchor.js';
 
 function runCheck(command: string, name: string) {
   console.log(`\n🔍 [MAINT]: Kör ${name}...`);
@@ -13,28 +12,10 @@ function runCheck(command: string, name: string) {
     
     console.error(`❌ [MAINT]: ${name} fallerade.`);
     
-    const errorPatterns = /Error|FAIL|Transform failed|SyntaxError|TypeError|AssertionError|error TS|RADGRÄNSBROTT|✘|File:/;
-    const lines = fullLog.split('\n');
-    let importantLines: string[] = [];
+    const importantText = extractErrorSignature(fullLog, 25);
     
-    for (let i = 0; i < lines.length; i++) {
-      if (errorPatterns.test(lines[i])) {
-        const start = Math.max(0, i - 3);
-        const end = Math.min(lines.length - 1, i + 3);
-        for (let j = start; j <= end; j++) {
-          if (!importantLines.includes(lines[j])) {
-            importantLines.push(lines[j]);
-          }
-        }
-      }
-    }
-    
-    const truncatedImportant = importantLines.slice(0, 25);
-    
-    if (truncatedImportant.length > 0) {
-      console.error('\n--- RELEVANTA FELUTSKRIFTER (ÖVERST) ---');
-      console.error(truncatedImportant.join('\n'));
-      console.error('----------------------------------------\n');
+    if (importantText.length > 0) {
+      console.error(importantText);
     }
     
     console.error('--- FULLSTÄNDIG UTGÅNG ---');
@@ -59,7 +40,7 @@ async function main() {
   runCheck('npx esbuild scripts/run-planera-live.ts scripts/run-path.ts scripts/lib/*.ts --bundle --platform=node --format=esm --packages=external --outdir=/tmp/outreach-script-check', 'esbuild-buntning');
 
   // 5. Typkontroll (tsc)
-  runCheck('npx tsc -p scripts/tsconfig.json --noEmit 2>&1 | grep "^scripts/" && exit 1 || true', 'typkontroll för signaturfel');
+  runCheck('npx tsc -p scripts/tsconfig.json --noEmit', 'typkontroll för signaturfel');
 
   console.log('\n✅ [MAINT]: Alla lokala skriptkontroller godkända i separat process!');
 }

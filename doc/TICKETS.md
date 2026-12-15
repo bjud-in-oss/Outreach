@@ -15,6 +15,7 @@
 - [x] **TCK-MAINT-071** (VERIFIED): Bryt ut fas1Sweep.ts, fas2Loop.ts & fas2Recovery.ts och koppla in contextBatcher.ts + diagnostiseraRotOrsak -> Se `doc/.TICKETS/TCK-MAINT-071.md`
 - [x] **TCK-MAINT-070E** (VERIFIED): Lås Fas 2-skrivräckvidden i fas2Tooling.ts via fas2ScopeGuard.js -> Se `doc/.TICKETS/TCK-MAINT-070E.md`
 - [x] **TCK-MAINT-070D** (VERIFIED): Slutför ts.js-delegeringen till gate2cGuard.js med CLI-test -> Se `doc/.TICKETS/TCK-MAINT-070D.md`
+- [x] **TCK-MAINT-070C1** (VERIFIED) (READY): Ofiltrerad skript-tsc och extractErrorSignature i maintValidation.ts -> Se `doc/.TICKETS/TCK-MAINT-070C1.md`
 - [x] **TCK-MAINT-070B** (VERIFIED): Rätta de 2 TypeScript-felen i scripts/samrad.ts och scripts/run-path.ts -> Se `doc/.TICKETS/TCK-MAINT-070B.md`
 - [x] **TCK-MAINT-070A** (VERIFIED): Bryt ut Gate 2c (--domain & 0-filsspärr) till gate2cGuard.js -> Se `doc/.TICKETS/TCK-MAINT-070A.md`
 - [ ] **TCK-MAINT-070** (READY): Aktivera global pnpm lint och synka critiqueTriage-rubriker + Papperskorg -> Se `doc/.TICKETS/TCK-MAINT-070.md`
@@ -88,7 +89,7 @@
 - [ ] **TCK-MAINT-003** (READY): Infrastrukturhärdning, Domänisolerad Typbesiktning och Kontraktsspeglare -> Se `doc/.TICKETS/TCK-MAINT-003.md`
 - [ ] **TCK-MAINT-002** (READY): Tillfredsställ Gate 2c i bidiLiveRunner.ts -> Se `doc/.TICKETS/TCK-MAINT-002.md`
 - [ ] **TCK-TEST-001** (READY): Verifiera v10.4 Livscykeln -> Se `doc/.TICKETS/TCK-TEST-001.md`
-- [x] **TCK-070** (VERIFIED) (READY): Webbläsarren transientRingBuffer, Zod SSOT och parent_seq/portRelation i wal_logger -> Se `doc/.TICKETS/TCK-070.md`
+- [x] **TCK-070** (VERIFIED): Webbläsarren transientRingBuffer, Zod SSOT och parent_seq/portRelation i wal_logger -> Se `doc/.TICKETS/TCK-070.md`
 - [x] **TCK-069D-AVSIKTSPORT** (VERIFIED): Avvisa tomt Enter i avsiktsport.ts (Vägval 2) och rätta exekveraRecept-anropet i pathOrchestrator.ts -> Se `doc/.TICKETS/TCK-069D-AVSIKTSPORT.md`
 - [x] **TCK-069C** (VERIFIED): Harmonisera skapaStegExekverare och korPathCykel i runtimeAdapter.ts och pathOrchestrator.ts -> Se `doc/.TICKETS/TCK-069C.md`
 - [x] **TCK-069B-BESIKTNINGSPORT** (VERIFIED): Ta bort dubblettexporter i besiktningsport.ts och provningsport.ts -> Se `doc/.TICKETS/TCK-069B-BESIKTNINGSPORT.md`

@@ -4,7 +4,9 @@ import ts from 'typescript';
 import { applySourcePatch } from '../drivers/patchMutator.js';
 import { executeInspection } from './channelRunner.js';
 import { getLineLimitForFile } from './sizeGate.js';
+import { assertFas2WriteScope } from './fas2ScopeGuard.js';
 
+export { assertFas2WriteScope };
 const ROOT_DIR = process.cwd();
 
 export interface CrashDumpPayload { [key: string]: any; }
@@ -86,13 +88,15 @@ export function createFas2ToolExecutor(
   createdModules: string[],
   codeSaved: { value: boolean },
   ticketPrompt: string,
-  ticketPath: string
+  ticketPath: string,
+  rootDir: string = ROOT_DIR
 ) {
   return function executeFas2Tools(name: string, args: any): string {
     if (name === 'read_file' || name === 'list_files') return executeInspection(name, args);
 
-    const rel = args.file_path;
-    const full = path.resolve(ROOT_DIR, rel);
+    const viaTestOnly = Boolean((new Error().stack || '').includes('executeTestOnlyTools'));
+    const rel = assertFas2WriteScope(args?.file_path, isMaint, targetDomain, ticketPath, viaTestOnly, rootDir);
+    const full = path.resolve(rootDir, rel);
 
     if (name === 'save_code') {
       if (fs.existsSync(full)) {
