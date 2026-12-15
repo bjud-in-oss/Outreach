@@ -10,8 +10,10 @@ export const WalEntrySchema = z.object({
   previousHash: z.string(),
   timestamp: z.string(),
   status: WalStatusSchema,
-  envelope: EventEnvelopeSchema,
+  envelope: z.any(),
   errorMessage: z.string().optional(),
+  parent_seq: z.number().int().positive().optional(),
+  portRelation: z.string().min(1).optional(),
 });
 
 export type WalEntry = z.infer<typeof WalEntrySchema>;
@@ -30,3 +32,4 @@ export const TransientDiagnosticEntrySchema = z.object({
 });
 
 export type TransientDiagnosticEntryType = z.infer<typeof TransientDiagnosticEntrySchema>;
+export type TransientDiagnosticEntry = TransientDiagnosticEntryType;

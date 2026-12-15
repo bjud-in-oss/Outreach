@@ -1,18 +1,4 @@
-import fs from 'node:fs';
-import path from 'node:path';
-
-export interface TransientDiagnosticEntry {
-  id: string;
-  type: string;
-  timestamp: string;
-  data: Record<string, any>;
-  pcmAudioRef?: {
-    durationMs: number;
-    sampleRate: number;
-    hasAudio: boolean;
-    byteLength?: number;
-  };
-}
+import { TransientDiagnosticEntry } from '../contracts/walSchema';
 
 export class TransientRingBuffer {
   private capacity: number;
@@ -54,14 +40,11 @@ export class TransientRingBuffer {
     };
   }
 
-  public writeCrashDump(customDir?: string): string {
-    const dumpData = this.snapshot();
-    const targetDir = customDir || path.join(process.cwd(), 'doc', 'LAST_CYCLE');
-    if (!fs.existsSync(targetDir)) {
-      fs.mkdirSync(targetDir, { recursive: true });
-    }
-    const filePath = path.join(targetDir, 'CRASH_DUMP.json');
-    fs.writeFileSync(filePath, JSON.stringify(dumpData, null, 2), 'utf8');
-    return filePath;
+  public serializeCrashDump(): string {
+    return JSON.stringify(this.snapshot(), null, 2);
+  }
+
+  public writeCrashDump(_customDir?: string): string {
+    return this.serializeCrashDump();
   }
 }

@@ -88,7 +88,8 @@
 - [ ] **TCK-MAINT-003** (READY): Infrastrukturhärdning, Domänisolerad Typbesiktning och Kontraktsspeglare -> Se `doc/.TICKETS/TCK-MAINT-003.md`
 - [ ] **TCK-MAINT-002** (READY): Tillfredsställ Gate 2c i bidiLiveRunner.ts -> Se `doc/.TICKETS/TCK-MAINT-002.md`
 - [ ] **TCK-TEST-001** (READY): Verifiera v10.4 Livscykeln -> Se `doc/.TICKETS/TCK-TEST-001.md`
-- [x] **TCK-069D-AVSIKTSPORT** (VERIFIED) (READY): Avvisa tomt Enter i avsiktsport.ts (Vägval 2) och rätta exekveraRecept-anropet i pathOrchestrator.ts -> Se `doc/.TICKETS/TCK-069D-AVSIKTSPORT.md`
+- [x] **TCK-070** (VERIFIED) (READY): Webbläsarren transientRingBuffer, Zod SSOT och parent_seq/portRelation i wal_logger -> Se `doc/.TICKETS/TCK-070.md`
+- [x] **TCK-069D-AVSIKTSPORT** (VERIFIED): Avvisa tomt Enter i avsiktsport.ts (Vägval 2) och rätta exekveraRecept-anropet i pathOrchestrator.ts -> Se `doc/.TICKETS/TCK-069D-AVSIKTSPORT.md`
 - [x] **TCK-069C** (VERIFIED): Harmonisera skapaStegExekverare och korPathCykel i runtimeAdapter.ts och pathOrchestrator.ts -> Se `doc/.TICKETS/TCK-069C.md`
 - [x] **TCK-069B-BESIKTNINGSPORT** (VERIFIED): Ta bort dubblettexporter i besiktningsport.ts och provningsport.ts -> Se `doc/.TICKETS/TCK-069B-BESIKTNINGSPORT.md`
 - [x] **TCK-069B** (VERIFIED): Rätta kontextMinne i promptCompiler.ts och sanera TS2308-dubbletter i index.ts -> Se `doc/.TICKETS/TCK-069B.md`
