@@ -1,46 +1,39 @@
-# BYGGCYKEL LOGG: TCK-069A
-**Starttid:** 2026-12-15T10:58:15.457Z
+# BYGGCYKEL LOGG: TCK-069A2
+**Starttid:** 2026-12-15T11:11:25.946Z
 **Modell:** gemini-3.8-live
 
 ---
 ### INITIAL PROMPT
 ```
-# TCK-069A: Enhetlig Zod SSOT och anropsbara funktionskontrakt i pathSchema.ts och types.ts
+# TCK-069A2: Slutför Zod SSOT-typer, import/re-export i types.ts och nodvalidering i PathRecipeSchema
 **Måldomän:** path (`src/features/path/`)
 **Målfiler:** `src/features/path/contracts/pathSchema.ts`, `src/features/path/model/types.ts`
 
 ## Scenariotriad
-- **Scenario: ATT FÖLJA (Närhet i normalfallet):** Givet giltiga port- och adapterkonfigurationer med riktiga funktioner När Zod-scheman i `pathSchema.ts` validerar indata Så godkänns de och `model/types.ts` levererar härledda `z.infer`-typer inklusive `testKod` och anropsbar `executeTool`.
-- **Scenario: ATT VÄNDA OM (Uppriktighet vid brott):** Givet att en icke-funktion skickas som `testExekverare`, `prompter`, `inspekterare` eller `executeTool` När `safeParse` körs Så avvisas värdet direkt med `success: false`.
-- **Scenario: ATT FÖRLIKAS (Helhet och frid):** Givet domänens befintliga 31 exporterade typnamn När `types.ts` re-exporterar Zod-typerna som SSOT Så förblir alla befintliga recept- och porttester gröna.
+- **Scenario: ATT FÖLJA (Närhet i normalfallet):** Givet `contracts/pathSchema.ts` med `z.infer`-typer och `PathRecipeSchema` med nodvalidering När `model/types.ts` importerar och re-exporterar typerna Så finns `PathContext`, `PortResult`, `FilKrav` och `ProvningsportOptions` (med `testKod`) tillgängliga i både `types.ts` och domänens konsumenter utan `TS2304`/`TS2339`.
+- **Scenario: ATT VÄNDA OM (Uppriktighet vid brott):** Givet ett recept där `nodes` innehåller en ogiltig post (t.ex. sträng eller objekt utan `id`/`name`/`type`) När `PathRecipeSchema.safeParse` körs Så avvisas det med `success: false`.
+- **Scenario: ATT FÖRLIKAS (Helhet och frid):** Givet befintliga recept (`classicRecipe`, `leanRecipe`) När `PathRecipe` i `types.ts` behåller stark `PathNode[]`-typning Så passerar samtliga domäntester med exit 0.
 
 ## Destruktiva Handlingssteg
-- Radera manuellt duplicerade `interface`-deklarationer i `src/features/path/model/types.ts` (`PathContext`, `PortResult`, `AvsiktsportOptions`, `ProvningsportOptions`, `FilKrav`, `KonstruktionsportOptions`, `BesiktningsportOptions`, `PathRecipe`) och re-exportera dem i stället som `export type` från `../contracts/pathSchema`.
-- Ersätt alla otypade `z.custom<Function>()` i `src/features/path/contracts/pathSchema.ts` med typade anropssignaturer och körtidspredikatet `(val) => typeof val === 'function'`.
+- Radera manuella `interface`-dubbletter i `src/features/path/model/types.ts`: `AvsiktsportOptions`, `ProvningsportOptions`, `FilKrav`, `KonstruktionsportOptions` och `BesiktningsportOptions`.
+- Ersätt `z.array(z.custom<any>())` i `PathRecipeSchema` med ett strukturerat nodschema (`id: z.string().min(1)`, `name: z.string().min(1)`, `type: z.enum(['STEP', 'PORT'])` med `.passthrough()`).
 
 ## Misstagsäkring & Systemiska Invarianter
-1. Håll `pathSchema.ts` under 215 rader och `types.ts` under 90 rader.
-2. Behåll samtliga befintliga typnamn i domänen (`Prompter`, `TestKorselResultat`, `TestExekverare`, `FilInspektion`, `FilInspekterare`, `BesiktningResultat`, `BesiktningsInspekterare`, `Port`, `BaseNode`, `StepResult`, `StepNode`, `PortNode`, `PathNode`, `SessionAdapter`).
-3. Använd aldrig `vi.fn()` eller `vi.spyOn()` i transient-testet, och anropa inte portfabriker (`skapaProvningsport` m.fl.) i testet.
+1. I `src/features/path/contracts/pathSchema.ts` (< 215 rader): exportera `z.infer`-typer för `PathContext`, `PortResult`, `FilKrav`, `AvsiktsportOptions`, `ProvningsportOptions`, `KonstruktionsportOptions` och `BesiktningsportOptions`.
+2. I `src/features/path/model/types.ts` (< 80 rader): använd `import type { ... } from '../contracts/pathSchema'` OCH `export type { ... }` för samtliga schemahärledda typer inklusive `PathContext`, `PortResult`, `CompiledPrompt`, `PathPhase`, `PromptCompileInput`, `BidiLiveAdapterConfig`, `OrchestratorConfig`, `FilKrav`, `AvsiktsportOptions`, `ProvningsportOptions`, `KonstruktionsportOptions`, `BesiktningsportOptions`.
+3. Behåll `PathRecipe` (med `nodes: PathNode[]`), `Port`, `BaseNode`, `StepResult`, `StepNode`, `PortNode`, `PathNode`, `Prompter`, `TestKorselResultat`, `TestExekverare`, `FilInspektion`, `FilInspekterare`, `BesiktningResultat`, `BesiktningsInspekterare` och `SessionAdapter` i `types.ts`.
 
-## Ytterkontrakt (Zod SSOT)
-```typescript
-export function isCallableFn(val: unknown): val is (...args: any[]) => any {
-  return typeof val === 'function';
-}
-```
-
-**Mekanisk Acceptans:** Ett hermetiskt Vitest-test (utan `vi.fn` eller `vi.spyOn`) verifierar via `safeParse(` på `ProvningsportOptionsSchema`, `AvsiktsportOptionsSchema` och `BidiLiveAdapterConfigSchema` att icke-funktioner (sträng/tal) i funktionsfält avvisas med `success: false`, att giltiga asynkrona lambdafunktioner samt `testKod` godkänns med `success: true`, och att hela domänens regressionssvit passerar med exit 0.
+**Mekanisk Acceptans:** Ett hermetiskt Vitest-test (utan `vi.fn` eller `vi.spyOn`) verifierar via `safeParse(` på `PathRecipeSchema` att ett recept med en icke-nod (t.ex. `nodes: ['trasig-nod']`) avvisas med `success: false`, att ett giltigt recept med en `STEP`-nod godkänns med `success: true`, och att hela domänens regressionssvit passerar med exit 0.
 
 ```
 
 
 #### 1a Att följa: Intention & Nytta
-Det här uppdraget handlar om att skapa en starkare och tryggare grund för hela styrsystemet för våra vägar. Genom att gå över till en enhetlig Zod-modell och säkerställa att alla funktioner som skickas in faktiskt kan anropas, minimerar vi risken för oväntade fel och krascher i körtid. Det handlar verkligen om att skapa ordning och ge oss en stabil bas att bygga vidare på.
+Det här uppdraget handlar om att skapa en stabil och sanningsenlig grund för våra typdefinitioner i path-domänen. Genom att låta Zod styra typerna minskar vi risken för buggar och ser till att all data som flödar genom systemet följer samma strikta regelverk. Är det korrekt uppfattat att vi ska rensa bort dubbletter och göra valideringen mycket mer robust för att skapa en mer förutsägbar arkitektur?
 
 
 #### 0a Att vända om: Kontraktsaudit
-Jag påbörjar nu granskningen av era kontrakt i domänen `path`.
+Ja, precis så är det uppfattat. Genom att låta Zod styra våra typer centralt, och rensa bort manuella dubbletter, skapar vi en mycket mer robust och förutsägbar arkitektur för hela path-domänen.
 
 
 #### 0b Att förlikas: Vägval
@@ -60,16 +53,16 @@ STATUS: GODKÄND
 
 
 #### 2d Att förlikas: Mättnad
-Spänningsfältet är vägt, det semantiska deltat är mätt och det vinnande kontraktet är låst. MÄTTNAD: JA.
+
 
 
 #### 3a Att följa: Transient Testspecifikation
-För TCK-069A skapar jag testet `provningsport-contract.test.ts` under `src/features/path/contracts/`. Testet kommer att använda `safeParse` på schemana för att säkerställa att korrekta funktioner godkänns och att ogiltiga värden som strängar eller tal avvisas direkt utan att mockade hjälpfunktioner behövs.
+För TCK-069A2 formulerar jag följande transienta testspecifikation för `path`-domänen. Testet verifierar den nya nodvalideringen i `PathRecipeSchema` och säkerställer att typer re-exporteras korrekt utan dubbletter. Vi skapar `src/features/path/__tests__/pathSchema.test.ts` och kör det med Vitest.
 
 
 #### 3b Att följa: Källkodsspecifikation
-Jag kommer nu att uppdatera `pathSchema.ts` och `types.ts` för att realisera Zod SSOT och strikta funktionskontrakt, samt rensa dupliceringar i enlighet med TCK-069A.
+Jag har identifierat kraven och kommer nu att fastställa källkoden för att uppfylla TCK-069A2.
 
 
 #### 3c Att förlikas: Slutgiltigt Byggkontrakt
-Det slutgiltiga byggkontraktet för TCK-069A är nu kristalliserat i WAL. Vi etablerar Zod SSOT i pathSchema.ts och rensar bort alla duplicerade gränssnitt i types.ts. Samtliga funktionsfält valideras nu strikt mot körtidspredikatet isCallableFn. Nu övergår vi till exekveringsfasen där vi kör det mekaniska transient-testet före kodändringarna.
+Byggkontraktet för TCK-069A2 är fastställt. Vi raderar dubbletter i `types.ts` och inför strukturerad nodvalidering i `PathRecipeSchema`. Vi bibehåller stark typning genom Zod-inferenser för att säkra närhet och felfri exekvering. Fas 2 påbörjas nu.

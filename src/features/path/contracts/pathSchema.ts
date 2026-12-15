@@ -60,11 +60,25 @@ export const ClassicReceptOptionsSchema = z.object({
   stegExekverare: z.custom(isCallableFn).optional(),
 });
 
+export const BaseNodeSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  type: z.enum(['STEP', 'PORT']),
+});
+
+export const StepNodeSchema = BaseNodeSchema.extend({
+  execute: z.custom(isCallableFn).optional(),
+}).passthrough();
+
+export const PortNodeSchema = BaseNodeSchema.extend({
+  omvandelseKrav: z.string().min(1).optional(),
+}).passthrough();
+
 export const PathRecipeSchema = z.object({
   id: z.string(),
   name: z.string(),
   description: z.string(),
-  nodes: z.array(z.custom<any>()),
+  nodes: z.array(z.union([StepNodeSchema, PortNodeSchema])),
 });
 
 export const PathPhaseSchema = z.enum(['avsikt', 'provning', 'konstruktion', 'besiktning']);
@@ -98,6 +112,14 @@ export const CompiledPromptSchema = z.object({
 export type PathPhase = z.infer<typeof PathPhaseSchema>;
 export type PromptCompileInput = z.infer<typeof PromptCompileInputSchema>;
 export type CompiledPrompt = z.infer<typeof CompiledPromptSchema>;
+
+export type PathContext = z.infer<typeof PathContextSchema>;
+export type PortResult = z.infer<typeof PortResultSchema>;
+export type FilKrav = z.infer<typeof FilKravSchema>;
+export type AvsiktsportOptions = z.infer<typeof AvsiktsportOptionsSchema>;
+export type ProvningsportOptions = z.infer<typeof ProvningsportOptionsSchema>;
+export type KonstruktionsportOptions = z.infer<typeof KonstruktionsportOptionsSchema>;
+export type BesiktningsportOptions = z.infer<typeof BesiktningsportOptionsSchema>;
 
 export const BidiLiveAdapterConfigSchema = z.object({
   apiKey: z.string().optional(),

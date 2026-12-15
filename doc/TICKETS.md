@@ -88,7 +88,8 @@
 - [ ] **TCK-MAINT-003** (READY): Infrastrukturhärdning, Domänisolerad Typbesiktning och Kontraktsspeglare -> Se `doc/.TICKETS/TCK-MAINT-003.md`
 - [ ] **TCK-MAINT-002** (READY): Tillfredsställ Gate 2c i bidiLiveRunner.ts -> Se `doc/.TICKETS/TCK-MAINT-002.md`
 - [ ] **TCK-TEST-001** (READY): Verifiera v10.4 Livscykeln -> Se `doc/.TICKETS/TCK-TEST-001.md`
-- [x] **TCK-069A** (VERIFIED) (READY): Enhetlig Zod SSOT och anropsbara funktionskontrakt i pathSchema.ts och types.ts -> Se `doc/.TICKETS/TCK-069A.md`
+- [x] **TCK-069A2** (VERIFIED) (READY): Slutför Zod SSOT-typer, import/re-export i types.ts och nodvalidering i PathRecipeSchema -> Se `doc/.TICKETS/TCK-069A2.md`
+- [x] **TCK-069A** (VERIFIED): Enhetlig Zod SSOT och anropsbara funktionskontrakt i pathSchema.ts och types.ts -> Se `doc/.TICKETS/TCK-069A.md`
 - [x] **TCK-068** (VERIFIED): Uppgradera z.record till två argument (Zod v4-kompatibilitet) i a2uiSchema.ts -> Se `doc/.TICKETS/TCK-068.md`
 - [ ] **TCK-067** (READY): Delad 2-prompts 5-Varför-tratt i outerReconciliation.ts och MAINT-besiktning i pathOrchestrator.ts (Del 2/2) -> Se `doc/.TICKETS/TCK-067.md`
 - [ ] **TCK-066** (READY): Koppla 1-stegs kritikiteration och avvisade-historik i pathOrchestrator.ts (Del 2/2) -> Se `doc/.TICKETS/TCK-066.md`

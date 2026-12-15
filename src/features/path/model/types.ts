@@ -36,12 +36,6 @@ export interface PathRecipe {
 
 export type Prompter = (fraga: string) => Promise<string>;
 
-export interface AvsiktsportOptions {
-  prompter: Prompter;
-  beskrivning: string;
-  exempel?: string;
-}
-
 export interface TestKorselResultat {
   passerade: boolean;
   exitKod: number;
@@ -50,38 +44,33 @@ export interface TestKorselResultat {
 
 export type TestExekverare = (testFilVag: string) => Promise<TestKorselResultat>;
 
-export interface ProvningsportOptions {
-  testFilVag: string;
-  forvantatFel: string;
-  testExekverare: TestExekverare;
-}
-
-export interface FilKrav {
-  filVag: string;
-  maxRader?: number;
-  kravsExport?: boolean;
-}
 export interface FilInspektion {
   existerar: boolean;
   antalRader: number;
   exporteradIIndex?: boolean;
 }
 export type FilInspekterare = (krav: FilKrav, barrelVag?: string) => Promise<FilInspektion>;
-export interface KonstruktionsportOptions {
-  matris: FilKrav[];
-  inspekterare: FilInspekterare;
-  barrelVag?: string;
-}
+
 export interface BesiktningResultat {
   godkand: boolean;
   felmeddelande?: string;
 }
 export type BesiktningsInspekterare = (kontext: PathContext) => Promise<BesiktningResultat>;
-export interface BesiktningsportOptions {
-  inspekterare: BesiktningsInspekterare;
-}
 
-export type { PathPhase, PromptCompileInput, CompiledPrompt, BidiLiveAdapterConfig, OrchestratorConfig } from '../contracts/pathSchema';
+export type { 
+  PathPhase, 
+  PromptCompileInput, 
+  CompiledPrompt, 
+  BidiLiveAdapterConfig, 
+  OrchestratorConfig,
+  PathContext,
+  PortResult,
+  FilKrav,
+  AvsiktsportOptions,
+  ProvningsportOptions,
+  KonstruktionsportOptions,
+  BesiktningsportOptions
+} from '../contracts/pathSchema';
 
 export interface SessionAdapter {
   skicka: (prompt: CompiledPrompt) => Promise<{ svar: string; tokensAnvanda?: number }>;
