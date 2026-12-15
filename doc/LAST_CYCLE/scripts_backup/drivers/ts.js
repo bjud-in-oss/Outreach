@@ -16,76 +16,7 @@ const args = process.argv.slice(2);
 
 // GATE 2c: AST-KONTROLL MOT TYSTA CATCH-BLOCK (Kontroll 6 & 7)
 if (args.includes('--check-catch-blocks')) {
-  console.log('🔒 [Gate 2c AST] Skannar källkod efter tysta catch-block och produktionsmockar...');
-  const targetArg = args.find(a => !a.startsWith("--"));
-  const srcDir = targetArg ? path.resolve(ROOT_DIR, targetArg) : path.join(ROOT_DIR, "src");
-  console.log("   🎯 Målområde för Gate 2c: " + path.relative(ROOT_DIR, srcDir));
-  let catchViolations = 0;
-  let mockViolations = 0;
-
-  function checkProdNode(node, filePath, sourceFile) {
-    // Kontroll 6: Tysta catch-block
-    if (ts.isCatchClause(node)) {
-      const block = node.block;
-      if (!block || block.statements.length === 0) {
-        const { line } = sourceFile.getLineAndCharacterOfPosition(node.getStart());
-        const lineText = sourceFile.text.split('\n')[line]?.trim() || '';
-        console.error(`❌ GATE 2c BROTT: Tomt catch-block i ${path.relative(ROOT_DIR, filePath)}:${line + 1} -> ${lineText}`);
-        catchViolations++;
-      }
-    }
-
-    // Kontroll 7: Otillåtna testflaggor / mock-hjälpare i produktionskod (ej i __tests__)
-    if (!filePath.includes('__tests__') && !filePath.includes('.legacy.')) {
-      if (ts.isIdentifier(node)) {
-        if (node.text === 'isTestMode' || node.text === 'generateDeterministicFallback') {
-          const { line } = sourceFile.getLineAndCharacterOfPosition(node.getStart());
-          console.error(`❌ KONTROLL 7 BROTT: Otillåten testflagga '${node.text}' i produktionskod: ${path.relative(ROOT_DIR, filePath)}:${line + 1}`);
-          mockViolations++;
-        }
-      }
-    }
-
-    ts.forEachChild(node, n => checkProdNode(n, filePath, sourceFile));
-  }
-
-  function scan(targetPath) {
-    if (!fs.existsSync(targetPath)) return;
-    const stat = fs.statSync(targetPath);
-    if (!stat.isDirectory()) {
-      if (targetPath.endsWith('.ts') || targetPath.endsWith('.tsx')) {
-        const content = fs.readFileSync(targetPath, 'utf-8');
-        const sf = ts.createSourceFile(targetPath, content, ts.ScriptTarget.Latest, true);
-        checkProdNode(sf, targetPath, sf);
-      }
-      return;
-    }
-    for (const entry of fs.readdirSync(targetPath, { withFileTypes: true })) {
-      const full = path.join(targetPath, entry.name);
-      if (entry.isDirectory()) {
-        if (entry.name !== 'node_modules') scan(full);
-      } else if (entry.name.endsWith('.ts') || entry.name.endsWith('.tsx')) {
-        const content = fs.readFileSync(full, 'utf-8');
-        const sf = ts.createSourceFile(full, content, ts.ScriptTarget.Latest, true);
-        checkProdNode(sf, full, sf);
-      }
-    }
-  }
-
-  const targetArgs = args.filter(a => !a.startsWith("--"));
-  if (targetArgs.length === 0) {
-    scan(path.join(ROOT_DIR, "src"));
-  } else {
-    for (const t of targetArgs) {
-      scan(path.resolve(ROOT_DIR, t));
-    }
-  }
-  if (catchViolations > 0 || mockViolations > 0) {
-    console.error(`\n💥 Gate 2c underkändes: ${catchViolations} tysta catch, ${mockViolations} testmockar i prod.`);
-    process.exit(1);
-  }
-  console.log('✅ Gate 2c godkänd: Alla catch-block propagerar fel och produktionskoden är ren från mockar.');
-  process.exit(0);
+  process.exit(runGate2cCheck(ROOT_DIR, args));
 }
 
 // GATE 3a: ALIBI-SPÄRR (Kontroll 2, 3, 4, 5)

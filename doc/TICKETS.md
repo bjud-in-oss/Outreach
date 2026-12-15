@@ -13,7 +13,8 @@
 - [x] **TCK-MAINT-073** (VERIFIED): Slutför fas1Sweep.ts (återanvänd runMicroChannel 750ms + Steg 3a–3c), skapa fas2Recovery.ts och aktivera isFas2Complete-spärr i fas2Loop.ts -> Se `doc/.TICKETS/TCK-MAINT-073.md`
 - [x] **TCK-MAINT-072** (VERIFIED): Slutför Strangler Fig — banta run-planera-live.ts under 250 rader, full scripts/ + src/features/ skanning i sizeGate.js och negativt beteendetest -> Se `doc/.TICKETS/TCK-MAINT-072.md`
 - [x] **TCK-MAINT-071** (VERIFIED): Bryt ut fas1Sweep.ts, fas2Loop.ts & fas2Recovery.ts och koppla in contextBatcher.ts + diagnostiseraRotOrsak -> Se `doc/.TICKETS/TCK-MAINT-071.md`
-- [x] **TCK-MAINT-070D** (VERIFIED) (READY): Slutför ts.js-delegeringen till gate2cGuard.js med CLI-test -> Se `doc/.TICKETS/TCK-MAINT-070D.md`
+- [x] **TCK-MAINT-070E** (VERIFIED) (READY): Lås Fas 2-skrivräckvidden i fas2Tooling.ts via fas2ScopeGuard.js -> Se `doc/.TICKETS/TCK-MAINT-070E.md`
+- [x] **TCK-MAINT-070D** (VERIFIED): Slutför ts.js-delegeringen till gate2cGuard.js med CLI-test -> Se `doc/.TICKETS/TCK-MAINT-070D.md`
 - [x] **TCK-MAINT-070B** (VERIFIED): Rätta de 2 TypeScript-felen i scripts/samrad.ts och scripts/run-path.ts -> Se `doc/.TICKETS/TCK-MAINT-070B.md`
 - [x] **TCK-MAINT-070A** (VERIFIED): Bryt ut Gate 2c (--domain & 0-filsspärr) till gate2cGuard.js -> Se `doc/.TICKETS/TCK-MAINT-070A.md`
 - [ ] **TCK-MAINT-070** (READY): Aktivera global pnpm lint och synka critiqueTriage-rubriker + Papperskorg -> Se `doc/.TICKETS/TCK-MAINT-070.md`

@@ -1,0 +1,78 @@
+import * as fs from 'fs';
+import * as path from 'path';
+
+export function assertFas2WriteScope(
+  filePath, 
+  isMaint, 
+  targetDomain, 
+  ticketPath, 
+  allowPreFailFirstTransient = false, 
+  rootDir = process.cwd()
+) {
+  if (!filePath) {
+    throw new Error("KONTRAKTSBROTT: Ingen filväg angavs för skrivoperation.");
+  }
+
+  const normPath = path.normalize(filePath).replace(/\\/g, '/');
+  const fullPath = path.resolve(rootDir, normPath);
+  const relPath = path.relative(rootDir, fullPath).replace(/\\/g, '/');
+
+  if (relPath.startsWith('..') || path.isAbsolute(relPath) || relPath === '..') {
+    throw new Error(`KONTRAKTSBROTT: Försök att skriva utanför rotkatalogen: ${relPath}`);
+  }
+
+  const forbiddenSegments = ['.git', 'node_modules', '.agents', '.env'];
+  const pathSegments = relPath.split('/');
+  
+  for (const segment of pathSegments) {
+    if (forbiddenSegments.includes(segment) || segment.startsWith('.env.')) {
+      throw new Error(`KONTRAKTSBROTT: Otillåten sökväg innehåller skyddat segment '${segment}'.`);
+    }
+  }
+
+  const isTestFile = /__tests__|\.(test|spec|legacy)\./.test(relPath);
+
+  if (!isMaint) {
+    const ticketId = path.basename(ticketPath, '.md').replace(/^TCK-/, '');
+    const transientTestRegex = new RegExp(`^src/__tests__/transient_.*\\.test\\.(ts|tsx)$`);
+
+    if (isTestFile) {
+      if (allowPreFailFirstTransient && transientTestRegex.test(relPath)) {
+        return relPath;
+      }
+      throw new Error(`ADR-019: Direkt skrivning till testfiler är otillåten utanför transient Fail-First-kontext. Försökte skriva till: ${relPath}`);
+    }
+
+    if (!relPath.startsWith(`src/features/${targetDomain}/`)) {
+      throw new Error(`KONTRAKTSBROTT: Icke-MAINT agent måste hålla sig inom 'src/features/${targetDomain}/'. Försökte skriva till: ${relPath}`);
+    }
+  } else {
+    if (relPath.startsWith('src/features/') || relPath.startsWith('src/__tests__/')) {
+      throw new Error(`KONTRAKTSBROTT: MAINT agent får inte modifiera 'src/features/' eller 'src/__tests__/'. Försökte skriva till: ${relPath}`);
+    }
+
+    const allowedMaintPrefixes = ['scripts/', 'doc/', 'src/shared/', 'package.json', 'vite.config.ts', 'src/App.tsx'];
+    const isAllowed = allowedMaintPrefixes.some(prefix => relPath.startsWith(prefix) || relPath === prefix);
+
+    if (!isAllowed) {
+       throw new Error(`KONTRAKTSBROTT: MAINT agent försökte skriva till oskyddad/otillåten fil: ${relPath}`);
+    }
+
+    if (fs.existsSync(ticketPath)) {
+      const ticketPrompt = fs.readFileSync(ticketPath, 'utf-8');
+      const targetMatch = ticketPrompt.match(/\*\*Målfiler:\*\*\s*(.+)/);
+      if (targetMatch) {
+        const filesPart = targetMatch[1];
+        const fileMatches = filesPart.match(/`([^`]+)`/g);
+        if (fileMatches) {
+          const allowedFiles = fileMatches.map(m => m.replace(/`/g, ''));
+          if (!allowedFiles.includes(relPath)) {
+            throw new Error(`KONTRAKTSBROTT: Filen '${relPath}' finns inte med i biljettens **Målfiler:**.`);
+          }
+        }
+      }
+    }
+  }
+
+  return relPath;
+}
