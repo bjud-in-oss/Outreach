@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
+import { execFileSync } from 'child_process';
 import { runGate2cCheck } from '../lib/gate2cGuard.js';
 
 describe('gate2cGuard', () => {
