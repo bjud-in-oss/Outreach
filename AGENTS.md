@@ -24,7 +24,7 @@ Detta manifest styr verktygsanvändning och agentbeteende för autonoma och assi
 
 ### 1.2 Tillåtna Verktyg & Exekvering
 - **Filinspektion (JIT-laddning):** All domänkunskap hämtas runtime från repot via `read_file`, `list_dir` och `search_code`:
-  * Fullständigt körtidskontrakt & fasregler: `doc/SI_v10.4.md`
+  * Fullständigt körtidskontrakt & fasregler: `doc/SI_v10.5.md`
   * Modul- och exportöversikt: `doc/FEATURE_INDEX.json`
   * Biljettklyvning: `.agents/skills/decomposing-tickets/SKILL.md`
   * Augmented Coding Patterns: `.agents/skills/patterns/`

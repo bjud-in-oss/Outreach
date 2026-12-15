@@ -39,7 +39,7 @@ Makrokanalen öppnas via Bidi Live WebSocket (`gemini-3.8-live-extended-thinking
 - 0a Att vända om: Kontraktsaudit (Max 1 FSD, krav på destruktiv sanering).
 - 0b Att förlikas: Vägval & Det Naturliga Godkännandet.
   * Agenten speglar användarens avsikt i klarspråk i terminalen (utan stelt Gherkin-tvång) och inväntar ett naturligt svar.
-  * **Intent Gate (Avsiktsgrinden):** Fångas inte längre via en strikt y/n-prompt i Bash. Agenten känner i stället av när människan gett en informell klarsignal i dialogen. Först då aktiveras Byggmotorn i bakgrunden.
+  * **Intent Gate (Reviderad ADR-033):** Valbart Snabbspår eller Samrådsläge (`IntentClarificationCard`, 0 tvångsfrågor). Synlig Scenariotriad (inkl. orört omfång & svenska UI-ordval) före aktivt godkännande; tomt Enter godkänner aldrig (`avsiktsport.ts`). Varje löfte täcks av skarpt test och speglas efteråt i `IntentReviewCard`.
   * **Scenariotriaden (ADR-033):** När intentionen är låst genererar agenten autonomt en Scenariotriad (Att följa, Att vända om, Att förlikas) samt Misstagsäkringar och Systemiska Invarianter. Människan behöver aldrig se eller redigera formella Gherkin-scenarier.
 
 ### 3.2 Fas 1: Linjärt Planeringssvep med Inre Triadisk Mikro-oscillation & Fraktal Omvändelse
@@ -67,7 +67,7 @@ Startar med ett renat kontextminne som enbart innehåller källkoden, det spikad
 1. **Mekanisk Fail-First & Alibikontroll (Gate 3a):** 
    - AST-skannern verifierar att den aktiva testfilen innehåller minst ett erkänt Körtidsankare och uppfyller kvalitetsgrinden (noll alibi-mönster).
    - Testet körs via terminalskriptet mot repots befintliga kod och MÅSTE fallera rött (exit 1) innan källkodsändringar under `src/features/` låses upp.
-2. **Källkodsändringar (Max 4 målfiler per biljett):** Implementera källkoden och exekvera Destruktiva Handlingssteg. Befintliga filer får **uteslutande** ändras med `apply_patch` (`SEARCH_BLOCK_NOT_FOUND` enligt ADR-022); `save_code` är strikt reserverat för helt nya filer och kontrolleras före skrivning mot syntaxfel (`ES2022`), duplicerade exporter och radgränser.
+2. **Källkodsändringar (Max 2 befintliga målfiler, max 4 totalt inkl. nya filer):** Implementera källkoden och exekvera Destruktiva Handlingssteg. Befintliga filer får **uteslutande** ändras med `apply_patch` (`SEARCH_BLOCK_NOT_FOUND` enligt ADR-022); `save_code` är strikt reserverat för helt nya filer och kontrolleras före skrivning mot syntaxfel (`ES2022`), duplicerade exporter och radgränser.
 3. **De tre handlingsvägarna & Delad 2-prompts 5-Varför-tratt (ADR-013 / ADR-020):** Vid självrättning och yttre omvändelse (upp till 4 varv med framstegsspärr och loop-nollställning vid lyckat bygge) körs först `Att vända om` (`Varför 1–3` -> 3 ortogonala hypoteser -> Epistemisk Falsifieringsfråga) och därefter `Att förlikas` med blankt minne (`Varför 4–5+` och repo-återanvändning mot `FEATURE_INDEX.json` + `DECISIONS.md`).
    - *Väg 1:* Lokal reparation i befintlig fil.
    - *Väg 2:* Modulär expansion av nya hjälpfiler.
@@ -103,4 +103,5 @@ Körs automatiskt efter grön regressionssvit. Minnet rensas från källkod och 
 - **Fail Fast:** Systemet kraschar kontrollerat vid brutna kontrakt hellre än att passivt ackumulera felaktigt tillstånd eller död källkod.
 - **Mekanisk förankring av körtidskontrakt:** Säkerställ att varje kognitivt val, statusdeklaration eller nytt nyckelord som erbjuds modellen i dess instruktioner redan har en aktiv, färdigbyggd parser- och exekveringslogik i orkestreringsskriptet. Bygg, testa och verifiera alltid den mekaniska mottagaren i källkoden innan motsvarande handlingsalternativ exponeras för agenterna.
 - **Minnesansvar och BYOK-övergång:** Källkodens utvecklingsfas förankras deterministiskt i Git som intern transaktionsmotor. Målarkitekturen (ADR-026) är en serverlös BYOK-miljö där körtidstillstånd och källkodsgenerering hanteras i en Virtual File System (VFS i RAM/IndexedDB) och där användarens alla permanenta mjukvaruartefakter, mallar och kampanjer synkroniseras uteslutande mot Google Drive (se `ADR-DRIVE-001` till `004`). Slutanvändaren exponeras aldrig för Git eller terminalkommandon.
+- **Tvåstegstrappan & Dataskyddszoner (ADR-027/034/035):** Finess-stopp i `scripts/`; all ny motorlogik byggs webbläsarrent i `src/features/path/` med cykelbundna VFS-snapshots. Zon 1 (0 % deltagar-/medlemsdata) är alltid standardläge; Zon 2 (PGlite/hushållsundantag) kräver aktivt val. Varje grind byggs enligt Factory TDD med eget negativt test.
 - **Konstruktiv kritik av våra rutiner (Nullable):** Om du under en körning identifierar friktion i våra instruktioner, skript eller CLI-kontrakt, behåll gällande rutin intakt under körningen och lämna ett konkret förslag under sektionen `💡 Konstruktiv kritik av våra rutiner`.

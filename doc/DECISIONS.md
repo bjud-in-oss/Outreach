@@ -335,6 +335,9 @@ Vi upprättar en hermetiskt sluten VFS-körtid med tre mekaniska säkerhetsbarri
    - Testerna exekveras i en isolerad Web Worker med en ren JavaScript-testrunner kopplad till TypeScripts inbyggda Compiler API.
    - Grindarna Gate 2c (inga tysta catch) och Gate 3a (körtidsankare via WebSockets/Audio) körs mot källkodssträngar direkt ur RAM.
 
+5. **Cykelbunden VFS-snapshot-garanti (reviderad 2026-12-15):**
+   - En rollback får endast återställa en ögonblicksbild skapad inom samma aktiva byggcykel (bunden till cykel-ID i RAM/VFS) — aldrig en kvarliggande kopia från en tidigare körning.
+
 ### Konsekvenser
 - Testintegriteten blir starkare och mer deterministisk än i en Linux-miljö då filsystemsrättigheterna upprätthålls direkt av minnesarkitekturen.
 - Rollbacks vid omvändelse sker utan fördröjning eller risk för korrupta filer på hårddisken.
@@ -469,3 +472,24 @@ Tidigare biljetter i `doc/.TICKETS/` pendlade mellan två ytterligheter: antinge
 - Källkodsagenten får frihet att härleda den bästa programkoden inuti säkra systemramar.
 - Förhindrar att befintliga publika gränssnitt bryts av ogenomtänkta namnbyten.
 - Människan äger intentionen på sitt eget språk vid avsiktsgrinden, medan maskinen garanterar ordningen.
+
+### Revidering (2026-12-15 – Valbart läge & aktivt handslag)
+- **Två valbara lägen:** Snabbspår (kör direkt) och Samrådsläge (`IntentClarificationCard`, 0 tvångsfrågor när avsikten är tydlig).
+- **Synlig Scenariotriad & noll tyst Enter:** Scenariotriaden (inkl. orört omfång och exakta svenska UI-ordval) visas före aktivt godkännande; tomt Enter i `avsiktsport.ts` godkänner aldrig. Varje löfte täcks av minst ett skarpt test i bakgrunden.
+- **Symmetrisk `IntentReviewCard`:** Speglar efter gröna grindar vilka tre scenariolöften som bevisats (*Godkänn*, *Justera*, *Ångra*).
+
+## ADR-034: Tvåstegstrappan och Finess-stopp i scripts/
+- **Status:** Beslutad (2026-12-15)
+- **Beslut:**
+  1. **Finess-stopp i \`scripts/\`:** Under Etapp 0 lagas enbart akuta säkerhetsbälten i \`scripts/\`; inga nya funktioner byggs där.
+  2. **Steg 1 (Webb/VFS):** All ny motorlogik byggs 100 % webbläsarrent i \`src/features/path/\` utan Git- eller OS-binärer.
+  3. **Steg 2 (Windows-skal):** Ett framtida skrivskyddat ytterlager på Windows-dator med Go-dörrvakt (\`.exe\`) och enkel CI kör mot samma motor.
+  4. **Skrivskyddade grindar:** Kvalitetsgrindar ligger alltid utanför källkodsagentens skrivräckvidd.
+
+## ADR-035: Två Dataskyddszoner, EES-klargörande och Factory TDD
+- **Status:** Beslutad & reviderad (2026-12-14)
+- **Beslut:**
+  1. **Zon 1 – Kyrko- och missionszonen (alltid standardläge, t.ex. Mötesbryggan):** 0 % deltagar- och medlemsdata på server och lokalt. Tunn självraderande relä-databas tillåts enbart för aktivitetskort och anonyma Web Push-nycklar, där arrangören inte är anonym (egen SMS-verifierad kontaktväg med aktivt samtycke, kryssruta mot tredje parts uppgifter/hemadresser, ungefärligt område och automatisk radering efter sluttid). Anonyma lokala UI-val på besökarens enhet är tillåtna.
+  2. **Zon 2 – Privata familje- och enmansappar (kräver alltid aktivt val):** Varaktig lokal lagring (PGlite/IndexedDB + egen Drive) under GDPR:s hushållsundantag. AI får aldrig växla från Zon 1 till Zon 2 på egen hand. PGlite-tester körs mot äkta, självrensande PGlite i RAM med AST-spärr mot strängkonkatenerad SQL.
+  3. **EES-klargörande:** Google Free Tier inom Sverige/EES omfattas av samma skydd mot modellträning som betalnivån (teknisk kvotfråga inom EES; varning behålls utanför EES).
+  4. **Factory TDD ("Grind först, Skill sedan"):** Varje ny eller ändrad kvalitetsgrind kräver ett permanent negativt enhetstest i en egen fokuserad testfil.
