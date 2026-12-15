@@ -13,6 +13,7 @@
 - [x] **TCK-MAINT-073** (VERIFIED): Slutför fas1Sweep.ts (återanvänd runMicroChannel 750ms + Steg 3a–3c), skapa fas2Recovery.ts och aktivera isFas2Complete-spärr i fas2Loop.ts -> Se `doc/.TICKETS/TCK-MAINT-073.md`
 - [x] **TCK-MAINT-072** (VERIFIED): Slutför Strangler Fig — banta run-planera-live.ts under 250 rader, full scripts/ + src/features/ skanning i sizeGate.js och negativt beteendetest -> Se `doc/.TICKETS/TCK-MAINT-072.md`
 - [x] **TCK-MAINT-071** (VERIFIED): Bryt ut fas1Sweep.ts, fas2Loop.ts & fas2Recovery.ts och koppla in contextBatcher.ts + diagnostiseraRotOrsak -> Se `doc/.TICKETS/TCK-MAINT-071.md`
+- [x] **TCK-MAINT-070B** (VERIFIED) (READY): Rätta de 2 TypeScript-felen i scripts/samrad.ts och scripts/run-path.ts -> Se `doc/.TICKETS/TCK-MAINT-070B.md`
 - [ ] **TCK-MAINT-070** (READY): Aktivera global pnpm lint och synka critiqueTriage-rubriker + Papperskorg -> Se `doc/.TICKETS/TCK-MAINT-070.md`
 - [x] **TCK-MAINT-069** (VERIFIED): Vite/Oxc-säker re-export av contextBatcher.ts, felextraktion i maintValidation.ts, enhetstester och strikt isFas2Complete-spärr -> Se `doc/.TICKETS/TCK-MAINT-069.md`
 - [x] **TCK-MAINT-068** (VERIFIED): Modulär critiqueTriage.ts med auto-initierad Papperskorg, fullständig s-städning och återställd radgränsvakt i sizeGate.js -> Se `doc/.TICKETS/TCK-MAINT-068.md`

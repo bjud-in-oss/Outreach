@@ -54,7 +54,9 @@ export async function exekveraRunPath(options: {
     ticketId,
     malDoman: 'path',
     receptTyp,
-    uppdrag: ticketContent
+    uppdrag: ticketContent,
+    uppdragsTyp: ticketId.startsWith('TCK-MAINT') ? 'MAINT' : 'TCK',
+    maxYttreOmvandelseForsok: 4
   };
 
   const portar = skapaNodePathPortar({ ticketId, io, dryRun: isDryRun || !isLive });

@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { execSync } from 'child_process';
 import { getRequiredFiles, buildRetryAnchor, getCompactTicketWindow, validateTicketScope, selectRelevantRetryFiles, extractErrorSignature } from '../lib/ticketAndAnchor';
 import os from 'os';
 import path from 'path';
@@ -35,6 +36,29 @@ describe('scriptLibs', () => {
       const ticketPrompt = '# TCK-TEST\n**Målfiler:** `f1.ts`';
       const result = validateTicketScope(ticketPrompt, false, 'test');
       expect(result.valid).toBe(true);
+    });
+
+    it('should reject test file missing required function calls in Gate 3a', () => {
+      const tmpTest = path.join(os.tmpdir(), 'gate3a_missing_call.test.ts');
+      fs.writeFileSync(tmpTest, "import { expect, it } from 'vitest';\nit('x', () => { expect(1 + 1).toBe(2); });\n", 'utf-8');
+      try {
+        let failed = false;
+        try {
+          execSync(`node scripts/drivers/ts.js --check-alibi --file ${tmpTest} --require-calls omprioriteraBatchQueue`, { stdio: 'pipe' });
+        } catch {
+          failed = true;
+        }
+        expect(failed).toBe(true);
+      } finally {
+        if (fs.existsSync(tmpTest)) fs.unlinkSync(tmpTest);
+      }
+    });
+
+    it('should return false if a declared prerequisite ticket is not VERIFIED', () => {
+      const ticketPrompt = '# TCK-TEST\n**Målfiler:** `f1.ts`\n**Förutsättning:** `TCK-99999` måste vara `VERIFIED`.';
+      const result = validateTicketScope(ticketPrompt, false, 'test');
+      expect(result.valid).toBe(false);
+      expect(result.reason).toContain('Förutsättning ej uppfylld: TCK-99999');
     });
   });
 

@@ -47,6 +47,12 @@ export async function korFas2Loop(
   };
 
   if (!isMaint) {
+    const acceptPart = startAnchor.split('**Mekanisk Acceptans:**')[1] || '';
+    const backticks = acceptPart.match(/`([^`]+)`/g) || [];
+    const promisedFns = Array.from(new Set(
+      backticks.flatMap((m) => (m.match(/\b([a-z][a-zA-Z0-9_]*)\s*\(/g) || []).map((c) => c.replace(/\s*\($/, '')))
+    )).filter((fn) => !['expect', 'vi', 'fs', 'path', 'z', 'async', 'await', 'describe', 'it', 'test'].includes(fn));
+    const reqCallsFlag = promisedFns.length > 0 ? ` --require-calls ${promisedFns.join(',')}` : '';
     if (!fs.existsSync(transientTestFullPath)) {
       console.log(`📝 Skapar transient testfil: ${transientTestFile}...`);
       const initTestPrompt = `Skapa ett hermetiskt Vitest-test (utan vi.fn()/vi.spyOn()) och spara till '${transientTestFile}' med 'save_code'. Importera från '../features/${targetDomain}/...'.`;
@@ -64,7 +70,7 @@ export async function korFas2Loop(
       gate3aAttempts++;
       try {
         console.log(`🔒 Verifierar Gate 3a (Försök ${gate3aAttempts}/3)...`);
-        execCaptured(`node scripts/drivers/ts.js --check-alibi --file ${transientTestFile}`);
+        execCaptured(`node scripts/drivers/ts.js --check-alibi --file ${transientTestFile}${reqCallsFlag}`);
         gate3aPassed = true;
       } catch (err: any) {
         if (gate3aAttempts >= 3) {
