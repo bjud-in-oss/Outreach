@@ -1,8 +1,13 @@
 import { z } from 'zod';
 
-export function isCallableFn(val: unknown): val is (...args: any[]) => any {
+export type CallableFn = (...args: any[]) => any;
+export function isCallableFn(val: unknown): val is CallableFn {
   return typeof val === 'function';
 }
+export const CallableFnSchema = z.custom<CallableFn>(
+  isCallableFn,
+  'Förväntade en anropsbar funktion'
+);
 
 export const PathContextSchema = z.object({
   biljettDatum: z.string().datetime().optional(),
@@ -17,7 +22,7 @@ export const PortResultSchema = z.object({
 });
 
 export const AvsiktsportOptionsSchema = z.object({
-  prompter: z.custom(isCallableFn),
+  prompter: CallableFnSchema,
   beskrivning: z.string(),
   exempel: z.string().optional(),
 });
@@ -25,7 +30,7 @@ export const AvsiktsportOptionsSchema = z.object({
 export const ProvningsportOptionsSchema = z.object({
   testFilVag: z.string(),
   forvantatFel: z.string(),
-  testExekverare: z.custom(isCallableFn),
+  testExekverare: CallableFnSchema,
   testKod: z.string().optional(),
 });
 
@@ -37,27 +42,27 @@ export const FilKravSchema = z.object({
 
 export const KonstruktionsportOptionsSchema = z.object({
   matris: z.array(FilKravSchema),
-  inspekterare: z.custom(isCallableFn),
+  inspekterare: CallableFnSchema,
   barrelVag: z.string().optional(),
 });
 
 export const BesiktningsportOptionsSchema = z.object({
-  inspekterare: z.custom(isCallableFn),
+  inspekterare: CallableFnSchema,
 });
 
 export const LeanReceptOptionsSchema = z.object({
-  avsikt: z.custom(isCallableFn),
-  provning: z.custom(isCallableFn),
-  konstruktion: z.custom(isCallableFn),
-  besiktning: z.custom(isCallableFn),
+  avsikt: CallableFnSchema,
+  provning: CallableFnSchema,
+  konstruktion: CallableFnSchema,
+  besiktning: CallableFnSchema,
 });
 
 export const ClassicReceptOptionsSchema = z.object({
-  avsikt: z.custom(isCallableFn),
-  provning: z.custom(isCallableFn),
-  konstruktion: z.custom(isCallableFn),
-  besiktning: z.custom(isCallableFn),
-  stegExekverare: z.custom(isCallableFn).optional(),
+  avsikt: CallableFnSchema,
+  provning: CallableFnSchema,
+  konstruktion: CallableFnSchema,
+  besiktning: CallableFnSchema,
+  stegExekverare: CallableFnSchema.optional(),
 });
 
 export const BaseNodeSchema = z.object({
@@ -67,7 +72,7 @@ export const BaseNodeSchema = z.object({
 });
 
 export const StepNodeSchema = BaseNodeSchema.extend({
-  execute: z.custom(isCallableFn).optional(),
+  execute: CallableFnSchema.optional(),
 }).passthrough();
 
 export const PortNodeSchema = BaseNodeSchema.extend({
@@ -131,7 +136,7 @@ export const BidiLiveAdapterConfigSchema = z.object({
   maxJitterMs: z.number().default(1000),
   eventBus: z.custom<any>().optional(),
   tools: z.array(z.any()).optional(),
-  executeTool: z.custom(isCallableFn).optional(),
+  executeTool: CallableFnSchema.optional(),
 });
 
 export type BidiLiveAdapterConfig = z.infer<typeof BidiLiveAdapterConfigSchema>;

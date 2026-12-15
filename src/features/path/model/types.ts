@@ -1,3 +1,5 @@
+import type { PathContext, PortResult, FilKrav, CompiledPrompt, CallableFn } from '../contracts/pathSchema';
+
 export type Port = (kontext: PathContext) => Promise<PortResult>;
 
 export interface BaseNode {
@@ -69,7 +71,8 @@ export type {
   AvsiktsportOptions,
   ProvningsportOptions,
   KonstruktionsportOptions,
-  BesiktningsportOptions
+  BesiktningsportOptions,
+  CallableFn
 } from '../contracts/pathSchema';
 
 export interface SessionAdapter {
