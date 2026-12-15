@@ -35,10 +35,19 @@ export function skapaPathOrkestrerare(options: {
 }
 
 export async function korPathCykel(recipe: PathRecipe, kontextMinne: Record<string, unknown>) {
-  const result = await exekveraRecept(recipe, { minne: kontextMinne });
+  const logg: string[] = [];
+  const result = await exekveraRecept(recipe, { 
+    minne: kontextMinne,
+    onOmvandelse: (avvikelse: string) => logg.push(avvikelse)
+  });
+
+  if (result.success) {
+    logg.push(`Recept slutfört: ${recipe.id}`);
+  }
+
   return {
     success: result.success,
     slutfold: result.slutfold || false,
-    logg: result.logg || []
+    logg
   };
 }

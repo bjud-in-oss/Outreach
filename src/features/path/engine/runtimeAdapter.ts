@@ -13,10 +13,25 @@ export function skapaMockSessionAdapter(svarstabell: Record<string, string> = {}
   };
 }
 
-export function skapaStegExekverare(adapter: SessionAdapter, doman: string) {
+export interface StegExekverareConfig {
+  ticketId: string;
+  malDoman: string;
+  basUppdrag?: string;
+}
+
+export function skapaStegExekverare(adapter: SessionAdapter, domanEllerKonfig: string | StegExekverareConfig) {
   return async (stegId: string, input: Record<string, unknown>): Promise<StepResult> => {
+    let systemInstruction = 'Exekverar steg.';
+    if (typeof domanEllerKonfig !== 'string') {
+      const parts = [`Domän: ${domanEllerKonfig.malDoman}`, `Ticket: ${domanEllerKonfig.ticketId}`];
+      if (domanEllerKonfig.basUppdrag) {
+        parts.push(`Uppdrag: ${domanEllerKonfig.basUppdrag}`);
+      }
+      systemInstruction = parts.join(' | ');
+    }
+
     const prompt: CompiledPrompt = {
-      systemInstruction: 'Exekverar steg.',
+      systemInstruction,
       userPrompt: `StegId: ${stegId}\nInput: ${JSON.stringify(input)}`,
       beraknadeTokensUngefar: 50
     };

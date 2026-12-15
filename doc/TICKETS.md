@@ -88,7 +88,8 @@
 - [ ] **TCK-MAINT-003** (READY): Infrastrukturhärdning, Domänisolerad Typbesiktning och Kontraktsspeglare -> Se `doc/.TICKETS/TCK-MAINT-003.md`
 - [ ] **TCK-MAINT-002** (READY): Tillfredsställ Gate 2c i bidiLiveRunner.ts -> Se `doc/.TICKETS/TCK-MAINT-002.md`
 - [ ] **TCK-TEST-001** (READY): Verifiera v10.4 Livscykeln -> Se `doc/.TICKETS/TCK-TEST-001.md`
-- [x] **TCK-069B-BESIKTNINGSPORT** (VERIFIED) (READY): Ta bort dubblettexporter i besiktningsport.ts och provningsport.ts -> Se `doc/.TICKETS/TCK-069B-BESIKTNINGSPORT.md`
+- [x] **TCK-069C** (VERIFIED) (READY): Harmonisera skapaStegExekverare och korPathCykel i runtimeAdapter.ts och pathOrchestrator.ts -> Se `doc/.TICKETS/TCK-069C.md`
+- [x] **TCK-069B-BESIKTNINGSPORT** (VERIFIED): Ta bort dubblettexporter i besiktningsport.ts och provningsport.ts -> Se `doc/.TICKETS/TCK-069B-BESIKTNINGSPORT.md`
 - [x] **TCK-069B** (VERIFIED): Rätta kontextMinne i promptCompiler.ts och sanera TS2308-dubbletter i index.ts -> Se `doc/.TICKETS/TCK-069B.md`
 - [x] **TCK-069A3** (VERIFIED): Typat CallableFnSchema i pathSchema.ts och lokal import type i types.ts -> Se `doc/.TICKETS/TCK-069A3.md`
 - [x] **TCK-069A2** (VERIFIED): Slutför Zod SSOT-typer, import/re-export i types.ts och nodvalidering i PathRecipeSchema -> Se `doc/.TICKETS/TCK-069A2.md`

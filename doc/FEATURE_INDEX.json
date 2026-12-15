@@ -455,6 +455,7 @@
         "Prompter",
         "ProvningsportOptions",
         "SessionAdapter",
+        "StegExekverareConfig",
         "StepNode",
         "StepResult",
         "TestExekverare",
