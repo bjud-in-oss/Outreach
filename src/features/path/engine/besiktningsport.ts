@@ -1,10 +1,9 @@
-import { PathContext, Port, PortResult } from '../model/types';
-
-export interface BesiktningsportOptions {
-  inspekterare: (kontext: PathContext) => Promise<{ godkand: boolean; felmeddelande?: string }>;
-}
+import { PathContext, Port, PortResult, BesiktningsportOptions } from '../model/types';
+import { BesiktningsportOptionsSchema } from '../contracts/pathSchema';
 
 export function skapaBesiktningsport(options: BesiktningsportOptions): Port {
+  BesiktningsportOptionsSchema.parse(options);
+
   return async (kontext: PathContext): Promise<PortResult> => {
     const resultat = await options.inspekterare(kontext);
     

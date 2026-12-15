@@ -1,61 +1,51 @@
-# BYGGCYKEL LOGG: TCK-069B
-**Starttid:** 2026-12-15T13:00:57.595Z
+# BYGGCYKEL LOGG: TCK-069B-BESIKTNINGSPORT
+**Starttid:** 2026-12-15T13:28:20.064Z
 **Modell:** gemini-3.8-live
 
 ---
 ### INITIAL PROMPT
 ```
-# TCK-069B: Rätta kontextMinne i promptCompiler.ts och sanera TS2308-dubbletter i index.ts
+# TCK-069B-BESIKTNINGSPORT: Ta bort dubblettexporter i besiktningsport.ts och provningsport.ts
 
-- **id:** `TCK-069B`
+- **id:** `TCK-069B-BESIKTNINGSPORT`
 - **doman:** `path`
 - **målfiler (max 2 befintliga):**
-  1. `src/features/path/engine/promptCompiler.ts`
-  2. `src/features/path/index.ts`
+  1. `src/features/path/engine/besiktningsport.ts`
+  2. `src/features/path/engine/provningsport.ts`
 
 ## Syfte
-Stänger 5 kvarvarande TS-fel i `src/features/path/`:
-- 3× `TS2551` i `engine/promptCompiler.ts` (`konstextMinne` → `kontextMinne`).
-- 2× `TS2308` i `index.ts` (tvetydig re-export av `BesiktningsportOptions` och `knackaPaPorten`).
+Stänger rotorsaken till de 2 kvarvarande `TS2308`-felen i `src/features/path/index.ts`:
+- `BesiktningsportOptions` (manuell dubblett mot Zod SSOT i `pathSchema.ts`).
+- `knackaPaPorten` (dubblett mot kanonisk `engine/pathRunner.ts`).
 
 ## Scenariotriaden (ADR-033)
-- **ATT FÖLJA:** `kompileraPrompt` i fas `'konstruktion'` injicerar varje post i `kontextMinne` med `typ: 'systemisk_invariant'` i `systemInstruction`.
-- **ATT VÄNDA OM:** Poster med annan `typ` än `'systemisk_invariant'` läcker inte in, och ogiltig `fas` avvisas via `PromptCompileInputSchema`.
-- **ATT FÖRLIKAS:** `src/features/path/index.ts` exporterar `skapaBesiktningsport`, `skapaProvningsport`, `knackaPaPorten` (kanonisk från `pathRunner`) och `BesiktningsportOptions` (Zod SSOT) utan `TS2308`.
+- **ATT FÖLJA:** `skapaBesiktningsport` validerar options med `BesiktningsportOptionsSchema` och öppnar porten vid godkänd inspektion.
+- **ATT VÄNDA OM:** Ogiltig `inspekterare` avvisas direkt (ZodError), och `engine/provningsport` exporterar inte `knackaPaPorten`.
+- **ATT FÖRLIKAS:** `src/features/path/index.ts` kompilerar utan `TS2308`.
 
 ## Kontrakt & Ändringar
-1. I `src/features/path/engine/promptCompiler.ts` (case `'konstruktion'`):
-Ersätt alla 3 förekomster av `input.konstextMinne` med `input.kontextMinne`:
-```ts
-      if (input.kontextMinne && Array.isArray(input.kontextMinne)) {
-         const invarianter = input.kontextMinne.filter(m => m.typ === 'systemisk_invariant');
-         if (invarianter.length > 0) {
-           systemInstruction += ' ' + invarianter.map(i => i.innehåll).join(' ');
-         }
-      }
-```
+1. I `src/features/path/engine/besiktningsport.ts`:
+- Radera `export interface BesiktningsportOptions { ... }`.
+- Importera `BesiktningsportOptions` från `../model/types` och `BesiktningsportOptionsSchema` från `../contracts/pathSchema`.
+- Anropa `BesiktningsportOptionsSchema.parse(options)` överst i `skapaBesiktningsport(options: BesiktningsportOptions): Port`.
 
-2. I `src/features/path/index.ts`:
-Ersätt wildcard-rader för `besiktningsport` och `provningsport` med explicita exporter:
-```ts
-export { skapaBesiktningsport } from './engine/besiktningsport';
-export * from './engine/konstruktionsport';
-export { skapaProvningsport } from './engine/provningsport';
-```
+2. I `src/features/path/engine/provningsport.ts`:
+- Radera `export async function knackaPaPorten(...)` längst ned i filen.
+- Radera oanvänd `import { PortNekadError } from './pathRunner';`.
 
 ## Destruktiva Handlingssteg & Invarianter
-- **Ersätt:** `konstextMinne` i `promptCompiler.ts` samt `export *` för `besiktningsport`/`provningsport` i `index.ts`.
-- **Grindar:** Endast `apply_patch`, max 250 rader/fil, noll `vi.fn()`/`fs.readFileSync`. Fail-First anropar `kompileraPrompt` med `kontextMinne` (`systemisk_invariant`) och verifierar innehållet i `systemInstruction`.
+- **Radera:** `export interface BesiktningsportOptions` i `besiktningsport.ts` samt `export async function knackaPaPorten` och `PortNekadError`-import i `provningsport.ts`.
+- **Grindar:** Endast `apply_patch`, max 250 rader/fil, noll `vi.fn()`/`fs.readFileSync`. Fail-First verifierar `'knackaPaPorten' in provningsportMod === false` och att `skapaBesiktningsport({ inspekterare: 'ej-fn' as any })` kastar fel.
 
 ```
 
 
 #### 1a Att följa: Intention & Nytta
-Jag förstår uppdraget helt. Vi ska städa upp i `path`-domänen genom att rätta till en stavfel i tillståndshanteringen och rensa upp bland exportkontrakten. Det här gör att vi slipper irriterande TS-fel och säkerställer en stabilare grund att bygga vidare på, vilket verkligen främjar kvaliteten och pålitligheten i systemet.
+Det ser ut som en viktig uppstädning för att lösa de sista TS2308-felen i `path`-domänen. Genom att ta bort dubblettexporter och förlita oss på Zod-kontraktet i `pathSchema.ts` skapar vi en mycket stabilare och mer lättskött kodbas. Är du redo för mig att sätta igång och sanera detta?
 
 
 #### 0a Att vända om: Kontraktsaudit
-Kontraktsauditen är genomförd och godkänd. Uppdraget omfattar en domän, två målfiler och strikt följer våra regler. Vi går vidare till planeringssvepet helt enligt systemets designprinciper.
+Kontraktsaudit för TCK-069B är godkänd. Uppdraget rör en enskild FSD-domän och följer kraven på destruktiv sanering för att lösa de kvarvarande TS2308-felen. Jag är redo att låta byggmotorn ta över.
 
 
 #### 0b Att förlikas: Vägval
@@ -67,28 +57,38 @@ STATUS: GODKÄND
 
 
 #### 2b Att följa: 3 Alternativ
+För att lösa dubblettexfälten och rensa upp i arkitekturen för besiktningsport.ts och provningsport.ts formulerar jag härmed tre ortogonala alternativ.
 
+Alternativ ett innebär en direkt tillämpning av kontraktet: synkronisering av Zod SSOT samt validering per funktion, följt av borttagning av dubblettexporter.
+
+Alternativ två flyttar valideringslogiken till en övergripande orkestrering, vilket eliminerar behovet av att hantera options direkt i porten.
+
+Alternativ tre innebär en fullständig borttagning av de enskilda portfilerna och migration av dess funktionalitet till en centraliserad Path Runner.
 
 
 #### 2c Att vända om: Resiliensgranskning
-
+Granskning av alternativen mot resiliensmålen visar att alternativ ett är mest robust. Genom att behålla port-specifik validering nära källan upprätthåller vi FSD-isoleringen och följer principen om Fail Fast utan risk för latenta fel i centrala orkestreringslager.
 
 
 #### 2d Att förlikas: Mättnad
-
+Alternativ ett slås fast som det vinnande alternativet. Därmed deklareras MÄTTNAD: JA.
 
 
 #### 3a Att följa: Transient Testspecifikation
-För att verifiera ändringarna i TCK-069B kommer vi att skapa en transient testfil som anropar `kompileraPrompt` i fasen `'konstruktion'` direkt i minnet.
+För att verifiera ändringarna i kontraktet kommer vi skapa en transient testfil. Denna testsvit kommer säkerställa två kritiska punkter innan källkodsspecifikationen spikas.
 
-Testet kommer att skicka in en `kontextMinne` med poster av typen `systemisk_invariant` och verifiera att innehållet injiceras korrekt i `systemInstruction`. Vi kommer även att säkerställa att andra typer av metadata filtreras bort som förväntat.
+För det första verifierar vi genom funktionell exekvering att `knackaPaPorten` inte längre exporteras från `provningsport.ts`. Testet kontrollerar modulen statiskt och exekverat för att bekräfta att exporten saknas.
 
-Testsviten kommer att köras med Vitest via terminalskriptet och är utformad för att fallera innan patchen appliceras för att uppfylla fail-first-kontraktet.
+För det andra validerar vi att `skapaBesiktningsport` kastar ett förväntat valideringsfel vid felaktiga options. Vi anropar funktionen med en ogiltig inspekterare, exempelvis en sträng, för att säkerställa att Zod-schemat kastar ett valideringundantag exakt enligt våra invarianter.
 
 
 #### 3b Att följa: Källkodsspecifikation
-För TCK-069B kommer jag att tillämpa patchen i `src/features/path/engine/promptCompiler.ts` för att rätta stavningsfelet i tre förekomster av `kontextMinne`. Därefter sanerar jag `index.ts` genom att ersätta wildcard-exporter med explicita exporter för att lösa dubblettfel och definiera det transienta testet i `promptCompiler.test.ts`.
+Jag har fastställt den exakta källkodsspecifikationen för att stänga rotorsaken till TS2308-felen.
+
+Först uppdaterar jag `besiktningsport.ts` genom att ta bort den manuella interfacedefinitionen för `BesiktningsportOptions`, i stället importerar jag den typade och schemavaliderade varianten från våra kanoniska kontrakt. Vid anropet till `skapaBesiktningsport` lägger jag till en validering med Zod-schemat överst.
+
+Sedan rensar jag `provningsport.ts` genom att ta bort den överflödiga exporten av `knackaPaPorten` och dess oanvända beroenden.
 
 
 #### 3c Att förlikas: Slutgiltigt Byggkontrakt
-Byggkontraktet för TCK-069B är nu spikat och redo att exekveras. Vi åtgärdar stavfelet i `promptCompiler.ts` och sanerar de dubbla exportkällorna i `index.ts` för fullständig typsäkerhet.
+Byggkontraktet är nu kristalliserat och redo för exekvering. Vi stänger rotorsaken till de sista TS2308-felen genom att rensa dubbletter i besiktningsport.ts och provningsport.ts, och säkerställer full Zod-anpassning för framtida stabilitet. STATUS: GODKÄND.
