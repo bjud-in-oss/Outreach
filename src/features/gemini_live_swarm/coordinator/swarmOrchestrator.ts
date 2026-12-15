@@ -75,7 +75,7 @@ export class SwarmOrchestrator {
       this.session.sendTurnComplete('forlikas');
       this.eventBus.publishLiveEvent('swarm.live.vad.turn_complete', {
         silenceDurationMs, action: 'TURN_COMPLETE_SENT', channel: 'forlikas',
-      });
+      }, 'swarm.live.vad.turn_complete');
       return true;
     }
     return false;
@@ -165,7 +165,7 @@ export class SwarmOrchestrator {
       id: `evt-consensus-${Date.now()}`, source: 'outreach/swarm/live_consensus',
       type: 'swarm.consensus.completed', specversion: '1.0', datacontenttype: 'application/json',
       time: new Date().toISOString(), data: { task, consensusScore: 9.8, status: 'TOKEN_GATED_APPROVAL_REQUIRED' },
-    });
+    }, 'swarm.consensus.completed');
     return stages;
   }
 

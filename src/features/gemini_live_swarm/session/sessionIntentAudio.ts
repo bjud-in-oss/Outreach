@@ -127,13 +127,13 @@ export class SessionIntentManager {
     this.stopAudioStream();
     this.eventBus.publishLiveEvent('swarm.live.intent.deactivated', {
       intent: null, status: 'THINKING', activityText: '🟡 Agenter i dvala',
-    });
+    }, 'swarm.live.intent.deactivated');
     this.eventBus.emit('a2ui:clear');
   }
 
-  public emitAudioTalking(): void { this.eventBus.publishLiveEvent('swarm.live.audio.talking', { state: 'SWARM_TALKING', activityText: '🔊 Agenten talar' }); }
+  public emitAudioTalking(): void { this.eventBus.publishLiveEvent('swarm.live.audio.talking', { state: 'SWARM_TALKING', activityText: '🔊 Agenten talar' }, 'swarm.live.audio.talking'); }
 
-  public emitAudioThinking(): void { this.eventBus.publishLiveEvent('swarm.live.audio.thinking', { state: 'SWARM_THINKING', activityText: '🧠 Agenten reflekterar' }); }
+  public emitAudioThinking(): void { this.eventBus.publishLiveEvent('swarm.live.audio.thinking', { state: 'SWARM_THINKING', activityText: '🧠 Agenten reflekterar' }, 'swarm.live.audio.thinking'); }
 
   public async initUserGestureAudio(): Promise<void> {
     if (typeof window === 'undefined') return;
@@ -180,7 +180,7 @@ export class SessionIntentManager {
         if (this.isVadStreaming) {
           if (now - this.lastSpeechTime >= this.postRollMs) {
             this.isVadStreaming = false;
-            this.eventBus.publishLiveEvent('swarm.live.stream.audio_end', { streamId: `mic-${Date.now()}`, postRollMs: this.postRollMs, timestamp: new Date().toISOString() });
+            this.eventBus.publishLiveEvent('swarm.live.stream.audio_end', { streamId: `mic-${Date.now()}`, postRollMs: this.postRollMs, timestamp: new Date().toISOString() }, 'swarm.live.stream.audio_end');
             
             if (typeof window !== 'undefined' && (window as any).geminiSession?.setMicSpeechEnd) {
               (window as any).geminiSession.setMicSpeechEnd(Date.now());
@@ -219,7 +219,7 @@ export class SessionIntentManager {
       } else {
         this.isVadStreaming = false;
         this.preRollBuffer.push(target16k);
-        this.eventBus.publishLiveEvent('swarm.live.stream.audio_end', { streamId: `mic-${Date.now()}`, postRollMs: this.postRollMs, timestamp: new Date().toISOString() });
+        this.eventBus.publishLiveEvent('swarm.live.stream.audio_end', { streamId: `mic-${Date.now()}`, postRollMs: this.postRollMs, timestamp: new Date().toISOString() }, 'swarm.live.stream.audio_end');
         
         if (typeof window !== 'undefined' && (window as any).geminiSession?.setMicSpeechEnd) {
           (window as any).geminiSession.setMicSpeechEnd(Date.now());

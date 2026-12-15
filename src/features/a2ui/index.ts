@@ -1,4 +1,4 @@
-export * from './contracts/a2uiSchema';
+export { A2UIPayloadSchema } from './contracts/a2uiSchema';
 export * from './model/types';
 export * from './engine/renderer';
 export * from './engine/A2UIContainer';

@@ -13,9 +13,7 @@ import ts from 'typescript';
 const ROOT_DIR = process.cwd();
 const args = process.argv.slice(2);
 
-// ============================================================================
 // GATE 2c: AST-KONTROLL MOT TYSTA CATCH-BLOCK (Kontroll 6 & 7)
-// ============================================================================
 if (args.includes('--check-catch-blocks')) {
   console.log('🔒 [Gate 2c AST] Skannar källkod efter tysta catch-block och produktionsmockar...');
   const targetArg = args.find(a => !a.startsWith("--"));
@@ -89,9 +87,7 @@ if (args.includes('--check-catch-blocks')) {
   process.exit(0);
 }
 
-// ============================================================================
 // GATE 3a: ALIBI-SPÄRR (Kontroll 2, 3, 4, 5)
-// ============================================================================
 if (args.includes('--check-alibi')) {
   const fileIndex = args.indexOf('--file');
   const targetFile = fileIndex !== -1 ? args[fileIndex + 1] : null;
@@ -102,6 +98,9 @@ if (args.includes('--check-alibi')) {
   }
 
   console.log(`🔒 [Gate 3a AST] Granskar testfil mot alibi-mönster: ${targetFile}`);
+  const reqIdx = args.indexOf('--require-calls');
+  const requiredCalls = reqIdx !== -1 && args[reqIdx + 1] ? args[reqIdx + 1].split(',').filter(Boolean) : [];
+  const calledFns = new Set();
   const fullPath = path.resolve(ROOT_DIR, targetFile);
   const content = fs.readFileSync(fullPath, 'utf-8');
   const sf = ts.createSourceFile(fullPath, content, ts.ScriptTarget.Latest, true);
@@ -127,6 +126,8 @@ if (args.includes('--check-alibi')) {
     // Kontroll 2: Alibi-spioner
     if (ts.isCallExpression(node)) {
       const text = node.expression.getText(sf);
+      const callee = ts.isIdentifier(node.expression) ? node.expression.text : ts.isPropertyAccessExpression(node.expression) ? node.expression.name.text : '';
+      if (callee) calledFns.add(callee);
       if (text.includes('vi.fn') || text.includes('vi.spyOn') || text.includes('jest.fn')) {
         hasSpies = true;
       }
@@ -233,6 +234,11 @@ if (args.includes('--check-alibi')) {
     process.exit(1);
   }
 
+  const missingCalls = requiredCalls.filter(fn => !calledFns.has(fn));
+  if (missingCalls.length > 0) {
+    console.error(`❌ GATE 3a BROTT i ${targetFile}: Utlovade funktioner anropas inte i testet: ${missingCalls.join(', ')}`);
+    process.exit(1);
+  }
   console.log('✅ Gate 3a godkänd: Testet är fritt från alibin och förankrat mot körtid.');
   process.exit(0);
 }

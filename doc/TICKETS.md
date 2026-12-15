@@ -90,7 +90,7 @@
 - [x] **TCK-065** (VERIFIED): Harmonisera classicRecipe.ts och dubblettfri barrel-export i src/features/path/index.ts (Del 2/2) -> Se `doc/.TICKETS/TCK-065.md`
 - [x] **TCK-064** (VERIFIED): Harmonisera Zod-scheman och re-exporterade typer i src/features/path/ (Del 1/2) -> Se `doc/.TICKETS/TCK-064.md`
 - [ ] **TCK-063** (READY): 6:e WS-retry (60s) i bidiLiveAdapter.ts och AST/omfångs-spärrar i konstruktionsport.ts (Del 1/2) -> Se `doc/.TICKETS/TCK-063.md`
-- [x] **TCK-062** (VERIFIED) (READY): Enhetlig Wayfinder-kritik och 3-vägs triagering med papperskorg i metaReflection.ts (Del 1/2) -> Se `doc/.TICKETS/TCK-062.md`
+- [x] **TCK-062** (VERIFIED): Enhetlig Wayfinder-kritik och 3-vägs triagering med papperskorg i metaReflection.ts (Del 1/2) -> Se `doc/.TICKETS/TCK-062.md`
 - [ ] **TCK-061** (READY): Stöd för verktygsanrop (toolCall / sendToolResponse) i Vägmotorns BidiLiveAdapter -> Se `doc/.TICKETS/TCK-061.md`
 - [ ] **TCK-060** (READY): In-memory Gate 3a-tautologispärr och omvändelserollback i Vägmotorn (src/features/path/) -> Se `doc/.TICKETS/TCK-060.md`
 - [ ] **TCK-059** (READY): Exponentiell backoff och slumpad jitter i Vägmotorns BidiLiveAdapter -> Se `doc/.TICKETS/TCK-059.md`

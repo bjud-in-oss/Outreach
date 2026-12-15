@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { SwarmEventBus } from '@/shared/bus/swarmEventBus';
+import { SwarmEventBus } from '../../../shared/bus/swarmEventBus';
 import { A2UIPayload } from '../model/types';
 import { RenderA2UI } from './renderer';
 
