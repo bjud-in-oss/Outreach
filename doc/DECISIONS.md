@@ -493,3 +493,11 @@ Tidigare biljetter i `doc/.TICKETS/` pendlade mellan två ytterligheter: antinge
   2. **Zon 2 – Privata familje- och enmansappar (kräver alltid aktivt val):** Varaktig lokal lagring (PGlite/IndexedDB + egen Drive) under GDPR:s hushållsundantag. AI får aldrig växla från Zon 1 till Zon 2 på egen hand. PGlite-tester körs mot äkta, självrensande PGlite i RAM med AST-spärr mot strängkonkatenerad SQL.
   3. **EES-klargörande:** Google Free Tier inom Sverige/EES omfattas av samma skydd mot modellträning som betalnivån (teknisk kvotfråga inom EES; varning behålls utanför EES).
   4. **Factory TDD ("Grind först, Skill sedan"):** Varje ny eller ändrad kvalitetsgrind kräver ett permanent negativt enhetstest i en egen fokuserad testfil.
+
+## ADR-036: Enhetlig Gemini Live 1-körtid (gemini-live-1), v1beta och Fas-styrd Thinking Level
+- **Status:** Beslutad (2026-12-16) – Ersätter modellvalet i ADR-006
+- **Beslut:**
+  1. **Enhetlig standardmodell:** `gemini-live-1` över `httpOptions: { apiVersion: 'v1beta' }` etableras som operativ standardmotor för Byggmotorn, Vägmotorn (`src/features/path/`) och Mötesbryggan (128K input / 64K output, implicit context caching med 95 % rabatt på cachade indata-tokens).
+  2. **Fas-styrd `thinkingLevel`:** `MINIMAL` i Fas 0 (Avsiktsport/Samråd), Mötesbryggan och Fas 3 (Besiktning/Teater); `HIGH`/`MEDIUM` i Fas 1 (Prövning) och Fas 2 (Konstruktion/5-Varför) med obligatoriskt `behavior: 'NON_BLOCKING'` på alla verktyg och avslutningsbevakning via `serverContent.interactionStatus === 'IDLE'`.
+  3. **Minnesisolering & Caching:** Statiskt prefix hålls stabilt först i systeminstruktionen för cache-träffar, men *Att följa* och *Att vända om* förblir efemära sessioner med nollställt minne.
+  4. **Avgränsning mot Duplex 1:** `gemini-live-duplex-1` avvaktas tills Steg 1 (webb/WebRTC) och fullt svenskt stöd är på plats.

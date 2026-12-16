@@ -18,7 +18,7 @@ Detta manifest styr verktygsanvändning och agentbeteende för autonoma och assi
 ## 1. KÖRTID, VERKTYG & EXPLORATION BUDGET
 
 ### 1.1 Kognitiv Motor och Samverkansmodell
-- **Standardmotor:** Svärmen drivs uteslutande av Bidi Multimodal Live API över WebSockets med modellen `gemini-3.8-live-extended-thinking`.
+- **Standardmotor:** Svärmen drivs uteslutande av Bidi Multimodal Live API över WebSockets med modellen `gemini-live-1`.
 - **Kapacitetsram & JIT:** Svärmen är optimerad för att hantera 65K TPM (Tokens Per Minute) genom magra startankare och fasspecifik JIT-injektion (ADR-025).
 - **Mekanisk IPC:** Kommunikation mellan underprocesser sker uteslutande via filbaserad IPC (`doc/LAST_CYCLE/bidi_payload.json`) för att eliminera terminalrelaterade syntaxfel (ADR-022).
 

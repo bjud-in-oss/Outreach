@@ -34,7 +34,7 @@ Du har inga hårdkodade API-specifikationer i detta promptminne. När ett ämne 
 Körningen sker via det sammanhållna kommandot `pnpm bygg [TCK-XXX]` (eller `pnpm bygg` som läser `PROMPT.md`), vilket exekverar hela livscykeln i en obruten, deterministisk sekvens:
 
 ### 3.1 Fas 0: Premissvalidering & Dörrvakt (Intent Gate)
-Makrokanalen öppnas via Bidi Live WebSocket (`gemini-3.8-live-extended-thinking`) och behåller sitt kontextminne genom hela planeringen. Utförs i `doc/LAST_CYCLE/CYCLE_LOG.md` innan källkodsarbete påbörjas:
+Makrokanalen öppnas via Bidi Live WebSocket (`gemini-live-1`) och behåller sitt kontextminne genom hela planeringen. Utförs i `doc/LAST_CYCLE/CYCLE_LOG.md` innan källkodsarbete påbörjas:
 - 1a Att följa: Förstå Intention & Mänsklig Nytta via Samråd. I stället för tysta textdokument för agenten ett kortfattat, empatiskt klarspråkssamtal med användaren för att fånga uppdragets verkliga behov och risker.
 - 0a Att vända om: Kontraktsaudit (Max 1 FSD, krav på destruktiv sanering).
 - 0b Att förlikas: Vägval & Det Naturliga Godkännandet.

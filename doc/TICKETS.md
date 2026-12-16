@@ -2,7 +2,8 @@
 
 ## AKTIVA TICKETS
 
-- [x] **TCK-MAINT-083** (VERIFIED) (READY): Kortare muntlig Fas 1.5 i fas1Sweep.ts och 300s-marginal i bidiLiveRunner.ts -> Se `doc/.TICKETS/TCK-MAINT-083.md`
+- [ ] **TCK-MAINT-084** (READY): Syntaxspärr i Gate 3a (--check-alibi) med negativt Factory TDD-test (ADR-035) -> Se `doc/.TICKETS/TCK-MAINT-084.md`
+- [x] **TCK-MAINT-083** (VERIFIED): Kortare muntlig Fas 1.5 i fas1Sweep.ts och 300s-marginal i bidiLiveRunner.ts -> Se `doc/.TICKETS/TCK-MAINT-083.md`
 - [x] **TCK-MAINT-082** (VERIFIED): Grönfältsspärr i fas2Loop.ts via ren __tests__-katalogkoll -> Se `doc/.TICKETS/TCK-MAINT-082.md`
 - [x] **TCK-MAINT-081** (VERIFIED): Samla samtliga matchande felrader ur hela loggen i extractErrorSignature och verifiera med enhetstest -> Se `doc/.TICKETS/TCK-MAINT-081.md`
 - [ ] **TCK-MAINT-080** (READY): Full s-städning i fas3Consolidation.ts och AST await- + anti-stubb-spärr i verify-architecture.js -> Se `doc/.TICKETS/TCK-MAINT-080.md`
@@ -91,6 +92,8 @@
 - [ ] **TCK-MAINT-003** (READY): Infrastrukturhärdning, Domänisolerad Typbesiktning och Kontraktsspeglare -> Se `doc/.TICKETS/TCK-MAINT-003.md`
 - [ ] **TCK-MAINT-002** (READY): Tillfredsställ Gate 2c i bidiLiveRunner.ts -> Se `doc/.TICKETS/TCK-MAINT-002.md`
 - [ ] **TCK-TEST-001** (READY): Verifiera v10.4 Livscykeln -> Se `doc/.TICKETS/TCK-TEST-001.md`
+- [ ] **TCK-073** (READY): Fas-styrd thinkingLevel och cache-stabilt prefix i promptCompiler.ts -> Se `doc/.TICKETS/TCK-073.md`
+- [ ] **TCK-072** (READY): Uppgradera Vägmotorns BidiLiveAdapter till gemini-live-1 (v1beta & thinkingLevel) -> Se `doc/.TICKETS/TCK-072.md`
 - [ ] **TCK-071** (READY): Zod-kontrakt, 1-timmes TTL, 13 församlingsområden samt sms:/tel:- och .ics-hjälpare för Mötesbryggan Skiva 1 -> Se `doc/.TICKETS/TCK-071.md`
 - [x] **TCK-070B** (VERIFIED): Deterministisk snapshot-tidsstämpel i TransientRingBuffer (bota 1 ms-flaken i tck-070) -> Se `doc/.TICKETS/TCK-070B.md`
 - [x] **TCK-070** (VERIFIED): Webbläsarren transientRingBuffer, Zod SSOT och parent_seq/portRelation i wal_logger -> Se `doc/.TICKETS/TCK-070.md`
