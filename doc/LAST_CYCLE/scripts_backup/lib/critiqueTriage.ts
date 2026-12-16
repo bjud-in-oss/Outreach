@@ -1,11 +1,14 @@
 import * as fs from 'fs';
-import * as path from 'path';
 
 export interface KritikPost {
   prioritet: 'HOG' | 'MEDEL' | 'LAG';
   text: string;
   raw: string;
 }
+
+const H2_BATCH = '## 2. Köade Batch-förbättringar';
+const H3_AVVISADE = '## 3. Avvisade & Vederlagda Förslag';
+const H4_PAPPERSKORG = '## 4. Papperskorg (Makulerade & Inaktuella Beslut)';
 
 export function omprioriteraBatchForbattringar(improvementsPath: string, obsoletePatterns?: string[]): void {
   if (!fs.existsSync(improvementsPath)) {
@@ -21,51 +24,69 @@ export function omprioriteraBatchForbattringar(improvementsPath: string, obsolet
   const papperskorg: string[] = [];
 
   let currentSection = '';
-  const sectionHeaders = [
-    '## 1. Förbättringsförslag under process',
-    '## 2. Inga pågående förbättringar',
-    '## 3. Framtida förbättringsförslag',
-    '## 4. Papperskorg'
-  ];
-
   let activeContentStartIndex = -1;
+  let preH2Content: string[] = [];
+  let avvisadeContent: string[] = [];
+  let inAvvisadeSection = false;
+  let inPapperskorgSection = false;
+  let passedH2 = false;
 
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i].trim();
+    const line = lines[i];
+    const trimmed = line.trim();
 
-    if (line.startsWith('## ')) {
-      const headerIndex = sectionHeaders.findIndex(h => line.startsWith(h));
-      if (headerIndex !== -1) {
-        currentSection = sectionHeaders[headerIndex];
+    if (trimmed.startsWith('## ')) {
+      if (trimmed.startsWith(H2_BATCH)) {
+        currentSection = H2_BATCH;
+        passedH2 = true;
+        inAvvisadeSection = false;
+        inPapperskorgSection = false;
+        continue;
+      } else if (trimmed.startsWith(H3_AVVISADE)) {
+        currentSection = H3_AVVISADE;
+        inAvvisadeSection = true;
+        inPapperskorgSection = false;
+        continue;
+      } else if (trimmed.startsWith(H4_PAPPERSKORG)) {
+        currentSection = H4_PAPPERSKORG;
+        inAvvisadeSection = false;
+        inPapperskorgSection = true;
+        continue;
+      } else {
+        if (!passedH2) {
+          preH2Content.push(line);
+        }
+        currentSection = '';
+        inAvvisadeSection = false;
+        inPapperskorgSection = false;
         continue;
       }
     }
 
-    if (currentSection === '## 4. Papperskorg') {
-      if (line && !line.startsWith('## ')) {
-        papperskorg.push(lines[i]);
-      }
-    } else if (currentSection === '## 1. Förbättringsförslag under process' || currentSection === '## 3. Framtida förbättringsförslag') {
-      if (line.startsWith('* ') || line.startsWith('- ')) {
+    if (!passedH2 && currentSection === '') {
+      preH2Content.push(line);
+    } else if (currentSection === H2_BATCH) {
+      if (trimmed.startsWith('* ') || trimmed.startsWith('- ')) {
         let isObsolete = false;
         if (obsoletePatterns) {
-          isObsolete = obsoletePatterns.some(pattern => line.includes(pattern));
+          isObsolete = obsoletePatterns.some(pattern => trimmed.includes(pattern));
         }
 
         if (isObsolete) {
-          papperskorg.push(lines[i]);
+          papperskorg.push(line);
         } else {
           let prioritet: 'HOG' | 'MEDEL' | 'LAG' = 'LAG';
-          if (line.toUpperCase().includes('HOG') || line.toUpperCase().includes('HÖG')) {
+          const upper = trimmed.toUpperCase();
+          if (upper.includes('HOG') || upper.includes('HÖG')) {
             prioritet = 'HOG';
-          } else if (line.toUpperCase().includes('MEDEL')) {
+          } else if (upper.includes('MEDEL')) {
             prioritet = 'MEDEL';
           }
 
           const post: KritikPost = {
             prioritet,
-            text: line,
-            raw: lines[i]
+            text: trimmed,
+            raw: line
           };
 
           if (prioritet === 'HOG') hog.push(post);
@@ -73,22 +94,33 @@ export function omprioriteraBatchForbattringar(improvementsPath: string, obsolet
           else lag.push(post);
         }
       }
+    } else if (inAvvisadeSection) {
+      if (trimmed.startsWith('* ') || trimmed.startsWith('- ')) {
+        avvisadeContent.push(line);
+      }
     }
   }
 
-  const sortedLines: string[] = [];
-  sortedLines.push(sectionHeaders[0]);
+  const sortedLines: string[] = [...preH2Content];
+  if (!preH2Content[preH2Content.length - 1]?.trim()) {
+    // Already has newline
+  } else {
+    sortedLines.push('');
+  }
+
+  sortedLines.push(H2_BATCH);
   sortedLines.push('');
   hog.forEach(p => sortedLines.push(p.raw));
   medel.forEach(p => sortedLines.push(p.raw));
   lag.forEach(p => sortedLines.push(p.raw));
   sortedLines.push('');
 
-  sortedLines.push(sectionHeaders[1]);
+  sortedLines.push(H3_AVVISADE);
   sortedLines.push('');
-  sortedLines.push(sectionHeaders[2]);
+  avvisadeContent.forEach(line => sortedLines.push(line));
   sortedLines.push('');
-  sortedLines.push(sectionHeaders[3]);
+
+  sortedLines.push(H4_PAPPERSKORG);
   sortedLines.push('');
   papperskorg.forEach(p => sortedLines.push(p));
   sortedLines.push('');
@@ -103,28 +135,45 @@ export function hanteraKonstruktivKritik(kritik: string, improvementsPath: strin
   }
 
   const lines = content.split('\n');
-  const targetHeader = '## 1. Förbättringsförslag under process';
-  let targetIndex = lines.findIndex(l => l.trim().startsWith(targetHeader));
 
-  if (targetIndex === -1) {
-    const newContent = `## 1. Förbättringsförslag under process\n\n* ${kritik}\n\n${content}`;
-    fs.writeFileSync(improvementsPath, newContent);
-    return;
+  let hasH2 = lines.some(l => l.trim().startsWith(H2_BATCH));
+  let hasH3 = lines.some(l => l.trim().startsWith(H3_AVVISADE));
+  let hasH4 = lines.some(l => l.trim().startsWith(H4_PAPPERSKORG));
+
+  if (!hasH2 || !hasH3 || !hasH4) {
+    if (!hasH2) lines.push('', H2_BATCH, '');
+    if (!hasH3) lines.push('', H3_AVVISADE, '');
+    if (!hasH4) lines.push('', H4_PAPPERSKORG, '');
   }
 
-  let insertIndex = -1;
-  for (let i = targetIndex + 1; i < lines.length; i++) {
-    if (lines[i].trim().startsWith('## ')) {
-      insertIndex = i;
-      break;
+  let targetSection = H2_BATCH;
+  const upperKritik = kritik.toUpperCase();
+  if (upperKritik.includes('AVVISAD_FELAKTIG')) {
+    targetSection = H3_AVVISADE;
+  } else if (upperKritik.includes('MAKULERAD_INAKTUELL')) {
+    targetSection = H4_PAPPERSKORG;
+  }
+
+  let targetIndex = lines.findIndex(l => l.trim().startsWith(targetSection));
+  if (targetIndex !== -1) {
+    let insertIndex = -1;
+    for (let i = targetIndex + 1; i < lines.length; i++) {
+      const trimmed = lines[i].trim();
+      if (trimmed.startsWith('## ') && (trimmed.startsWith('## 2.') || trimmed.startsWith('## 3.') || trimmed.startsWith('## 4.'))) {
+        insertIndex = i;
+        break;
+      }
     }
-  }
 
-  if (insertIndex === -1) {
-    lines.push(`* ${kritik}`);
+    if (insertIndex === -1) {
+      lines.push(`* ${kritik}`);
+    } else {
+      lines.splice(insertIndex, 0, `* ${kritik}`);
+    }
   } else {
-    lines.splice(insertIndex, 0, `* ${kritik}`);
+    lines.push(`* ${kritik}`);
   }
 
   fs.writeFileSync(improvementsPath, lines.join('\n'));
 }
+

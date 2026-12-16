@@ -7,6 +7,10 @@ import { getRequiredFiles } from './ticketAndAnchor.js';
 import { planContextBatches } from './contextBatcher.js';
 import { hanteraFas2TestFel, RecoveryState, korMaintValidering } from './fas2Recovery.js';
 
+export function shouldRunDomainRegression(rootDir: string, targetDomain: string): boolean {
+  return fs.existsSync(path.join(rootDir, 'src', 'features', targetDomain, '__tests__'));
+}
+
 export async function korFas2Loop(
   ai: any,
   modelName: string,
@@ -134,7 +138,11 @@ export async function korFas2Loop(
         syncDomainBarrel();
         execCaptured(`node scripts/drivers/ts.js --check-catch-blocks --domain ${targetDomain}`);
         execCaptured(`npx vitest run ${transientTestFile}`);
-        execCaptured(`npx vitest run src/features/${targetDomain}/__tests__/`);
+        if (shouldRunDomainRegression(process.cwd(), targetDomain)) {
+          execCaptured(`npx vitest run src/features/${targetDomain}/__tests__/`);
+        } else {
+          console.log(`ℹ️ [FAS 2]: Hoppar över domänregression för grönfältsdomän (src/features/${targetDomain}/__tests__/ saknas ännu).`);
+        }
         state.reversals = 0;
         green = true;
       } catch (err: any) {

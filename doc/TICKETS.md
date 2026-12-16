@@ -2,6 +2,7 @@
 
 ## AKTIVA TICKETS
 
+- [x] **TCK-MAINT-082** (VERIFIED) (READY): Grönfältsspärr i fas2Loop.ts via ren __tests__-katalogkoll -> Se `doc/.TICKETS/TCK-MAINT-082.md`
 - [x] **TCK-MAINT-081** (VERIFIED): Samla samtliga matchande felrader ur hela loggen i extractErrorSignature och verifiera med enhetstest -> Se `doc/.TICKETS/TCK-MAINT-081.md`
 - [ ] **TCK-MAINT-080** (READY): Full s-städning i fas3Consolidation.ts och AST await- + anti-stubb-spärr i verify-architecture.js -> Se `doc/.TICKETS/TCK-MAINT-080.md`
 - [x] **TCK-MAINT-079** (VERIFIED): Koppla extractErrorSignature, asynkron diagnostiseraRotOrsak, ADR-019 Fail-First-generering & recovery-loopar i fas2Recovery.ts och fas2Loop.ts -> Se `doc/.TICKETS/TCK-MAINT-079.md`
