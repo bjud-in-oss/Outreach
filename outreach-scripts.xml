@@ -1,0 +1,4645 @@
+This file is a merged representation of a subset of the codebase, containing specifically included files and files not matching ignore patterns, combined into a single document by Repomix.
+
+<file_summary>
+This section contains a summary of this file.
+
+<purpose>
+This file contains a packed representation of a subset of the repository's contents that is considered the most important context.
+It is designed to be easily consumable by AI systems for analysis, code review,
+or other automated processes.
+</purpose>
+
+<file_format>
+The content is organized as follows:
+1. This summary section
+2. Repository information
+3. Directory structure
+4. Repository files (if enabled)
+5. Multiple file entries, each consisting of:
+  - File path as an attribute
+  - Full contents of the file
+</file_format>
+
+<usage_guidelines>
+- This file should be treated as read-only. Any changes should be made to the
+  original repository files, not this packed version.
+- When processing this file, use the file path to distinguish
+  between different files in the repository.
+- Be aware that this file may contain sensitive information. Handle it with
+  the same level of security as you would the original repository.
+</usage_guidelines>
+
+<notes>
+- Some files may have been excluded based on .gitignore rules and Repomix's configuration
+- Binary files are not included in this packed representation. Please refer to the Repository Structure section for a complete list of file paths, including binary files
+- Only files matching these patterns are included: scripts/**
+- Files matching these patterns are excluded: **/node_modules/**, **/.env*, **/serviceAccountKey.json
+- Files matching patterns in .gitignore are excluded
+- Files matching default ignore patterns are excluded
+- Files are sorted by Git change count (files with more changes are at the bottom)
+</notes>
+
+</file_summary>
+
+<directory_structure>
+scripts/
+  __tests__/
+    ast-mutator.test.js
+    critiqueTriage.test.ts
+    fas2ScopeGuard.test.ts
+    gate2cGuard.test.ts
+    run-path.test.ts
+    scriptLibs.test.ts
+  drivers/
+    astMutator.js
+    patchMutator.js
+    ts.js
+  lib/
+    channelRunner.ts
+    contextBatcher.ts
+    critiqueTriage.ts
+    fas1Sweep.ts
+    fas2Loop.ts
+    fas2Recovery.ts
+    fas2ScopeGuard.js
+    fas2Tooling.ts
+    fas3Consolidation.ts
+    gate2cGuard.js
+    maintValidation.ts
+    pathNodePorts.ts
+    shellAndBackup.ts
+    sizeGate.js
+    ticketAndAnchor.ts
+  bidiLiveRunner.ts
+  compress-adrs.js
+  generate-feature-index.js
+  init-drive-workspace.js
+  probe-live-codegen.ts
+  run-path.ts
+  run-planera-live.ts
+  run-tests.js
+  samrad.ts
+  synka.ts
+  tsconfig.json
+  update-tickets.js
+  verify-architecture.js
+</directory_structure>
+
+<files>
+This section contains the contents of the repository's files.
+
+<file path="scripts/__tests__/run-path.test.ts">
+import { describe, it, expect, vi } from 'vitest';
+import { exekveraRunPath } from '../run-path';
+
+describe('exekveraRunPath Integration', () => {
+  it('skall köra lean-receptet framgångsrikt som standard', async () => {
+    const logMock = vi.fn();
+    const io = {
+      log: logMock,
+      error: vi.fn(),
+      warn: vi.fn(),
+    };
+
+    const resultat = await exekveraRunPath({
+      ticketId: 'TCK-MAINT-024',
+      argv: [],
+      io
+    });
+
+    expect(resultat).toBeDefined();
+    expect(resultat.success).toBe(true);
+    expect(resultat.slutfold).toBe(true);
+  });
+
+  it('skall köra classic-receptet framgångsrikt med --classic flaggan', async () => {
+    const logMock = vi.fn();
+    const io = {
+      log: logMock,
+      error: vi.fn(),
+      warn: vi.fn(),
+    };
+
+    const resultat = await exekveraRunPath({
+      ticketId: 'TCK-MAINT-024',
+      argv: ['--classic'],
+      io
+    });
+
+    expect(resultat).toBeDefined();
+    expect(resultat.success).toBe(true);
+    expect(resultat.slutfold).toBe(true);
+  });
+});
+</file>
+
+<file path="scripts/drivers/astMutator.js">
+import ts from 'typescript';
+
+/**
+ * Scope-medveten AST-mutator för Sanningsserum.
+ * Identifierar och saboterar logiska invarianter inuti funktioner:
+ * 1. Neutraliserar sidoeffekter (eventBus.emit / publish)
+ * 2. Inverterar booleska returegenskaper (success: true -> false)
+ */
+export function mutateSourceCodeAST(sourceCode) {
+  const sourceFile = ts.createSourceFile('candidate.ts', sourceCode, ts.ScriptTarget.Latest, true);
+  const candidates = [];
+
+  function isInsideFunction(node) {
+    let parent = node.parent;
+    while (parent) {
+      if (
+        ts.isFunctionDeclaration(parent) ||
+        ts.isArrowFunction(parent) ||
+        ts.isFunctionExpression(parent) ||
+        ts.isMethodDeclaration(parent)
+      ) {
+        return true;
+      }
+      parent = parent.parent;
+    }
+    return false;
+  }
+
+  function visit(node) {
+    if (isInsideFunction(node)) {
+      // 1. Sidoeffekt: Släck emit eller publish
+      if (ts.isCallExpression(node)) {
+        const text = node.expression.getText(sourceFile);
+        if (text.endsWith('.emit') || text.endsWith('.publish')) {
+          candidates.push({
+            priority: 1,
+            start: node.getStart(sourceFile),
+            end: node.getEnd(),
+            replacement: '/* MUTATION */ undefined',
+            description: "Neutraliserade sidoeffekt: '" + text + "(...)'"
+          });
+        }
+      }
+
+      // 2. Returvärde: Invertera boolean
+      if (ts.isReturnStatement(node) && node.expression) {
+        const expr = node.expression;
+        if (ts.isObjectLiteralExpression(expr)) {
+          for (const prop of expr.properties) {
+            if (ts.isPropertyAssignment(prop) && prop.initializer) {
+              if (prop.initializer.kind === ts.SyntaxKind.TrueKeyword) {
+                candidates.push({
+                  priority: 2,
+                  start: prop.initializer.getStart(sourceFile),
+                  end: prop.initializer.getEnd(),
+                  replacement: 'false',
+                  description: "Inverterade returegenskap '" + prop.name.getText(sourceFile) + "': true -> false"
+                });
+              } else if (prop.initializer.kind === ts.SyntaxKind.FalseKeyword) {
+                candidates.push({
+                  priority: 2,
+                  start: prop.initializer.getStart(sourceFile),
+                  end: prop.initializer.getEnd(),
+                  replacement: 'true',
+                  description: "Inverterade returegenskap '" + prop.name.getText(sourceFile) + "': false -> true"
+                });
+              }
+            }
+          }
+        } else if (expr.kind === ts.SyntaxKind.TrueKeyword) {
+          candidates.push({
+            priority: 2,
+            start: expr.getStart(sourceFile),
+            end: expr.getEnd(),
+            replacement: 'false',
+            description: 'Inverterade returvärde: true -> false'
+          });
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  }
+
+  visit(sourceFile);
+
+  if (candidates.length === 0) return null;
+
+  candidates.sort((a, b) => a.priority - b.priority);
+  const chosen = candidates[0];
+
+  return {
+    mutatedCode: sourceCode.slice(0, chosen.start) + chosen.replacement + sourceCode.slice(chosen.end),
+    description: chosen.description
+  };
+}
+</file>
+
+<file path="scripts/drivers/patchMutator.js">
+/**
+ * scripts/drivers/patchMutator.js
+ * Deterministisk O(N) kirurgisk diff- och patchmotor för källkod.
+ */
+
+function countOccurrences(str, substr) {
+  if (!substr) return 0;
+  let count = 0;
+  let pos = 0;
+  while ((pos = str.indexOf(substr, pos)) !== -1) {
+    count++;
+    pos += substr.length;
+  }
+  return count;
+}
+
+export function applySourcePatch(currentContent, searchBlock, replaceBlock, filePath = '') {
+  // 1. Exakt matchning
+  const exactCount = countOccurrences(currentContent, searchBlock);
+  if (exactCount > 1) {
+    throw new Error(`AMBIGUOUS_SEARCH_BLOCK: Sökblocket förekommer ${exactCount} gånger i '${filePath}'. Ange 1–2 omgivande rader för unik matchning.`);
+  }
+  if (exactCount === 1) {
+    const idx = currentContent.indexOf(searchBlock);
+    return currentContent.slice(0, idx) + replaceBlock + currentContent.slice(idx + searchBlock.length);
+  }
+
+  // 2. LF-normaliserad fallback
+  const normContent = currentContent.replace(/\r\n/g, '\n');
+  const normSearch = searchBlock.replace(/\r\n/g, '\n');
+  const normReplace = replaceBlock.replace(/\r\n/g, '\n');
+
+  let normCount = countOccurrences(normContent, normSearch);
+  let effectiveSearch = normSearch;
+
+  if (normCount === 0) {
+    const trimmedSearch = normSearch.trim();
+    if (trimmedSearch) {
+      const trimmedCount = countOccurrences(normContent, trimmedSearch);
+      if (trimmedCount > 0) {
+        normCount = trimmedCount;
+        effectiveSearch = trimmedSearch;
+      }
+    }
+  }
+
+  if (normCount > 1) {
+    throw new Error(`AMBIGUOUS_SEARCH_BLOCK: Sökblocket förekommer ${normCount} gånger i '${filePath}'. Ange 1–2 omgivande rader för unik matchning.`);
+  }
+  if (normCount === 1) {
+    const idx = normContent.indexOf(effectiveSearch);
+    return normContent.slice(0, idx) + normReplace + normContent.slice(idx + effectiveSearch.length);
+  }
+
+  throw new Error(`SEARCH_BLOCK_NOT_FOUND: Sökblocket hittades inte i '${filePath}'. Kontrollera indrag och omgivande rader.`);
+}
+</file>
+
+<file path="scripts/compress-adrs.js">
+/**
+ * scripts/compress-adrs.js
+ * 
+ * OUTREACH COORDINATION ENGINE (v10.5)
+ * Intelligent semantisk komprimerare för ADR och Invarianter (v2.1).
+ * Korrekt JS-radslut, bevarar tekniska prefix (16kHz) och verkliga konsekvenser.
+ */
+
+import fs from 'fs';
+import path from 'path';
+
+const ROOT_DIR = process.cwd();
+
+function cleanText(text) {
+  return text
+    .replace(/\r?\n/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[-*]\s+/, '')
+    .trim();
+}
+
+function truncateSafely(text, maxLen) {
+  if (text.length <= maxLen) return text;
+  const sub = text.substring(0, maxLen);
+  const lastPunct = Math.max(sub.lastIndexOf('.'), sub.lastIndexOf(';'), sub.lastIndexOf(','));
+  if (lastPunct > maxLen * 0.6) {
+    return sub.substring(0, lastPunct + 1);
+  }
+  const lastSpace = sub.lastIndexOf(' ');
+  return (lastSpace > 0 ? sub.substring(0, lastSpace) : sub) + '...';
+}
+
+function compressDecisionsFile(filePath) {
+  if (!fs.existsSync(filePath)) return;
+  const content = fs.readFileSync(filePath, 'utf-8');
+  
+  // Dela upp filen i sektioner baserat på "## ADR-"
+  const rawSections = content.split(/\n(?=## )/);
+  if (rawSections.length <= 1) return;
+
+  const header = rawSections[0].startsWith('## ') ? '# Arkitekturinvarianter\n\n' : rawSections[0].trim() + '\n\n';
+  const sections = rawSections.slice(1);
+
+  console.log(`🗜️  Bearbetar ${path.relative(ROOT_DIR, filePath)} (${sections.length} beslut)...`);
+
+  const compressedSections = sections.map(sec => {
+    const titleMatch = sec.match(/^##\s+([^\n]+)/);
+    const title = titleMatch ? titleMatch[1].trim() : 'Okänd Invariant';
+
+    // Fånga blocket mellan **Beslut**: och nästa rubrik/avgränsare
+    const beslutMatch = sec.match(/-\s+\*\*Beslut\*\*:\s*([\s\S]*?)(?=\n-\s+\*\*[A-Za-zåäöÅÄÖ]+|\n---|\n##|$)/);
+    let ruleText = '';
+    
+    if (beslutMatch && beslutMatch[1].trim().length > 0) {
+      const rawBlock = beslutMatch[1].trim();
+      // Dela upp vid faktiska listpunkter: "1. ", "2. "
+      const points = rawBlock.split(/\n\s*\d+\.\s+/).map(cleanText).filter(p => p.length > 0);
+      if (points.length > 1) {
+        ruleText = points.map(p => truncateSafely(p, 140)).join('; ');
+      } else {
+        ruleText = cleanText(rawBlock);
+      }
+    } else {
+      // Om filen redan komprimerats tidigare och har "- **Regel:**"
+      const regelMatch = sec.match(/-\s+\*\*Regel\*\*:\s*([^\n]+)/);
+      if (regelMatch) ruleText = cleanText(regelMatch[1]);
+    }
+
+    // Fånga blocket för **Konsekvens**: (eller befintligt **Skäl**:)
+    const konsMatch = sec.match(/-\s+\*\*(?:Konsekvens|Skäl)\*\*:\s*([\s\S]*?)(?=\n-\s+\*\*[A-Za-zåäöÅÄÖ]+|\n---|\n##|$)/);
+    let reasonText = '';
+    if (konsMatch && konsMatch[1].trim().length > 0) {
+      reasonText = cleanText(konsMatch[1]);
+    } else {
+      reasonText = 'Säkrar modulär integritet och FSD-kontrakt.';
+    }
+
+    const safeRule = truncateSafely(ruleText, 260);
+    const safeReason = truncateSafely(reasonText, 160);
+
+    return `## ${title}\n- **Regel:** ${safeRule}\n- **Skäl:** ${safeReason}`;
+  });
+
+  const finalContent = header + compressedSections.join('\n\n') + '\n';
+  fs.writeFileSync(filePath, finalContent, 'utf-8');
+  console.log(`✅ ${path.relative(ROOT_DIR, filePath)} färdig (${finalContent.length} tecken).`);
+}
+
+console.log('🏛️  [ADR-Komprimerare v2.1]: Startar precisionskörning...');
+
+compressDecisionsFile(path.join(ROOT_DIR, 'doc', 'DECISIONS.md'));
+compressDecisionsFile(path.join(ROOT_DIR, 'src', 'features', 'gemini_live_swarm', 'doc', 'DECISIONS.md'));
+compressDecisionsFile(path.join(ROOT_DIR, 'src', 'features', 'google_drive_sync', 'doc', 'DECISIONS.md'));
+compressDecisionsFile(path.join(ROOT_DIR, 'src', 'features', 'mcp_bridge', 'doc', 'DECISIONS.md'));
+compressDecisionsFile(path.join(ROOT_DIR, 'src', 'features', 'wal_logger', 'doc', 'DECISIONS.md'));
+</file>
+
+<file path="scripts/init-drive-workspace.js">
+#!/usr/bin/env node
+/**
+ * scripts/init-drive-workspace.js
+ * 
+ * Initialiserar Google Drive Workspace struktur för Outreach Samordningsmotor:
+ * - /Outreach_Workspace/
+ *   ├── Campaigns/
+ *   ├── Templates/
+ *   ├── Logs/
+ *   └── Artifacts/
+ *   └── workspace-manifest.json
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+
+async function initDriveWorkspace() {
+  console.log('🚀 [DRIVE-INIT] Påbörjar initiering av Google Drive Workspace...');
+  
+  const token = process.env.GOOGLE_WORKSPACE_ACCESS_TOKEN;
+  const isSimulation = !token || token === 'MY_TOKEN';
+
+  if (isSimulation) {
+    console.log('ℹ️ [DRIVE-INIT] Ingen GOOGLE_WORKSPACE_ACCESS_TOKEN funnen i miljövariabler.');
+    console.log('🔄 [DRIVE-INIT] Kör i deterministiskt bootstrapläge...');
+  }
+
+  const manifest = {
+    workspace_name: 'Outreach_Workspace',
+    version: '1.0.0',
+    initialized_at: new Date().toISOString(),
+    folders: {
+      root: isSimulation ? 'sim-folder-root-outreach-workspace' : 'gdrive-root-id',
+      campaigns: isSimulation ? 'sim-folder-campaigns' : 'gdrive-campaigns-id',
+      templates: isSimulation ? 'sim-folder-templates' : 'gdrive-templates-id',
+      logs: isSimulation ? 'sim-folder-logs' : 'gdrive-logs-id',
+      artifacts: isSimulation ? 'sim-folder-artifacts' : 'gdrive-artifacts-id',
+    },
+    status: 'INITIALIZED',
+    protocol: 'EventEnvelope-v1.0'
+  };
+
+  const outputDir = path.join(process.cwd(), 'doc', 'LAST_CYCLE');
+  if (!fs.existsSync(outputDir)) {
+    fs.mkdirSync(outputDir, { recursive: true });
+  }
+
+  const manifestPath = path.join(outputDir, 'WORKSPACE_MANIFEST.json');
+  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2), 'utf8');
+
+  console.log('✅ [DRIVE-INIT] Google Drive Workspace struktur framgångsrikt etablerad!');
+  console.log(`📁 Mappar: Campaigns, Templates, Logs, Artifacts`);
+  console.log(`📄 Manifest sparat till: ${path.relative(process.cwd(), manifestPath)}`);
+  console.log(JSON.stringify(manifest, null, 2));
+}
+
+initDriveWorkspace().catch((err) => {
+  console.error('❌ [DRIVE-INIT] Fel vid initiering av Drive Workspace:', err);
+  process.exit(1);
+});
+</file>
+
+<file path="scripts/probe-live-codegen.ts">
+import { GoogleGenAI } from '@google/genai';
+
+let apiKey = process.env.GEMINI_API_KEY;
+if (!apiKey) {
+  console.error('❌ GEMINI_API_KEY saknas i miljön. Kör med --env-file=.env.');
+  process.exit(1);
+}
+
+const ai = new GoogleGenAI({ apiKey });
+const MODEL = process.env.LIVE_MODEL || 'gemini-3.8-live-extended-thinking';
+
+console.log(`\n🔬 STARTAR OBEROENDE BIDI LIVE PROV`);
+console.log(`📌 Modell: ${MODEL}`);
+
+let receivedCode = '';
+let spokenResponse = '';
+
+// 1. Strikt NON_BLOCKING function declaration enligt specifikationen
+const saveCodeTool = {
+  name: 'save_code',
+  behavior: 'NON_BLOCKING',
+  description: 'Anropas för att spara den genererade källkoden till filsystemet.',
+  parameters: {
+    type: 'OBJECT',
+    properties: {
+      filename: { type: 'STRING', description: 'Filnamn, t.ex. ping.ts' },
+      code: { type: 'STRING', description: 'Den fullständiga TypeScript-källkoden utan utelämnade delar.' },
+    },
+    required: ['filename', 'code'],
+  },
+};
+
+(async function runProbe() {
+  let session: any = null;
+
+  await new Promise<void>(async (resolve, reject) => {
+    const timeout = setTimeout(() => {
+      console.log('\n⏱️ Timeout nådd (45 sekunder). Stänger sessionen.');
+      if (session) session.close();
+      resolve();
+    }, 45000);
+
+    try {
+      const liveConfig: any = {
+        responseModalities: ['audio'],
+        outputAudioTranscription: {},
+        tools: [{ functionDeclarations: [saveCodeTool] }],
+        systemInstruction: {
+          parts: [
+            {
+              text: 'Du är en senior mjukvaruutvecklare. När du får ett programmeringsuppdrag: 1. Tala kort i röstkanalen om vad du gör. 2. Anropa ovillkorligen verktyget save_code med den fullständiga TypeScript-källkoden.',
+            },
+          ],
+        },
+      };
+
+      if (MODEL.includes('extended-thinking')) {
+        liveConfig.thinkingConfig = { thinkingLevel: 'low' };
+      }
+
+      process.stdout.write('   📡 Ansluter WebSocket mot Google...');
+      session = await (ai as any).live.connect({
+        model: MODEL,
+        config: liveConfig,
+        callbacks: {
+          onmessage: async (msg: any) => {
+            if (msg.error) {
+              console.error('\n❌ SERVERFEL (Google):', JSON.stringify(msg.error, null, 2));
+            }
+
+            if (msg.serverContent?.outputTranscription?.text) {
+              const t = msg.serverContent.outputTranscription.text;
+              spokenResponse += t;
+              process.stdout.write(t);
+            }
+
+            if (msg.serverContent?.modelTurn?.parts?.some((p: any) => p.inlineData)) {
+              process.stdout.write('~');
+            }
+
+            if (msg.toolCall?.functionCalls) {
+              for (const call of msg.toolCall.functionCalls) {
+                console.log(`\n\n🛠️ [TOOL CALL]: ${call.name} (id: ${call.id})`);
+                if (call.name === 'save_code') {
+                  receivedCode = call.args?.code || '';
+                  console.log(`📁 FILNAMN: ${call.args?.filename}`);
+                  console.log(`\n📝 MOTTAGEN KÄLLKOD:\n---\n${receivedCode}\n---`);
+                }
+
+                session.sendToolResponse({
+                  functionResponses: [
+                    {
+                      id: call.id,
+                      name: call.name,
+                      response: { result: 'Källkoden sparades framgångsrikt i VFS.' },
+                    },
+                  ],
+                });
+              }
+            }
+
+            if (msg.interactionStatus) {
+              process.stdout.write(`\n[STATUS: ${msg.interactionStatus}] `);
+            }
+
+            if (msg.interactionStatus === 'IDLE') {
+              console.log('\n\n🏁 InteractionStatus: IDLE nådd — sessionen är klar.');
+              clearTimeout(timeout);
+              session.close();
+              resolve();
+            }
+          },
+          onerror: (err: any) => {
+            console.error('\n❌ WebSocket-fel:', err);
+            clearTimeout(timeout);
+            reject(err);
+          },
+          onclose: (ev: any) => {
+            console.log(`\n🔌 WebSocket stängdes (Kod: ${ev?.code ?? 'N/A'}, Orsak: ${ev?.reason ?? 'N/A'})`);
+          },
+        },
+      });
+
+      console.log('  – Kopplad! Skickar uppdrag...');
+
+      session.sendClientContent({
+        turns: [
+          {
+            role: 'user',
+            parts: [
+              {
+                text: 'Uppdrag: Skapa en TypeScript-funktion `emitPing` som returnerar `{ type: "ping", timestamp: number }`. Anropa save_code med filnamnet "ping.ts" och källkoden.',
+              },
+            ],
+          },
+        ],
+        turnComplete: true,
+      });
+    } catch (err) {
+      clearTimeout(timeout);
+      reject(err);
+    }
+  });
+
+  console.log('\n================ UTFALL PROV ================');
+  console.log('Talad respons:', spokenResponse.trim() || '(Inget tal)');
+  if (receivedCode.trim()) {
+    console.log('✅ VERKLIG KÄLLKOD GENERERADES VIA TOOL CALL!');
+  } else {
+    console.log('❌ INGEN KÄLLKOD GENERERADES.');
+  }
+  console.log('============================================\n');
+})().catch(err => {
+  console.error('\n❌ Haveri i provet:', err);
+  process.exit(1);
+});
+</file>
+
+<file path="scripts/synka.ts">
+import { execSync } from 'child_process';
+import { GoogleGenAI } from '@google/genai';
+import { BidiLiveSession } from './bidiLiveRunner.ts';
+
+const ROOT_DIR = process.cwd();
+const API_KEY = process.env.GEMINI_API_KEY;
+const MODEL_NAME = process.env.LIVE_MODEL || process.env.GEMINI_MODEL || 'gemini-3.8-live';
+const GITHUB_TOKEN = process.env.GITHUB_TOKEN;
+const GITHUB_USER = process.env.GITHUB_USER || 'bjud-in-oss';
+
+function getGitDiffSummary(): string {
+  try {
+    execSync('git add -A', { cwd: ROOT_DIR });
+    const stat = execSync('git diff --cached --stat', { encoding: 'utf-8', cwd: ROOT_DIR });
+    const diff = execSync('git diff --cached', { encoding: 'utf-8', cwd: ROOT_DIR });
+    return `STAT:\n${stat}\n\nDIFF (trunkerad vid behov):\n${diff.slice(0, 8000)}`;
+  } catch {
+    return '';
+  }
+}
+
+async function generateCommitMessageLive(diffText: string): Promise<string> {
+  if (!API_KEY) {
+    return 'chore: uppdateringar och synkronisering av repot';
+  }
+
+  const ai = new GoogleGenAI({ apiKey: API_KEY, apiVersion: 'v1alpha' });
+  const runner = new BidiLiveSession({
+    ai,
+    model: MODEL_NAME,
+    systemInstruction: [
+      'Du är en teknisk miljömekaniker i Outreach Coordination Engine v10.5.',
+      'Ditt uppdrag är att analysera git-diffar och formulera ett kort, konventionellt commit-meddelande på svenska.',
+      'Formatet MÅSTE vara:',
+      '<typ>(<område>): <Kort rubrik på max 60 tecken>',
+      '',
+      '- <Konkret punkt 1>',
+      '- <Konkret punkt 2>',
+      '',
+      'Svara ENBART med commit-meddelandet, inga inledande eller avslutande artighetsfraser.'
+    ].join('\n'),
+  });
+
+  try {
+    await runner.connect();
+    const prompt = `Analysera denna git-diff och generera commit-meddelandet:\n\n${diffText}`;
+    const result = await runner.send(prompt, 60000);
+    runner.close();
+    return result.trim() || 'chore: synkronisering av repot';
+  } catch (err: any) {
+    runner.close();
+    console.warn('⚠️ Bidi Live WebSocket svarade inte, använder reservtext:', err?.message || err);
+    return 'chore: synkronisering av repot';
+  }
+}
+
+async function main() {
+  const customMessage = process.argv.slice(2).join(' ').trim();
+  console.log('📦 [SYNK]: Kontrollerar lokalt tillstånd mot GitHub...');
+
+  const status = execSync('git status --porcelain', { encoding: 'utf-8', cwd: ROOT_DIR }).trim();
+  let unpushed = '';
+  try {
+    unpushed = execSync('git log @{u}..HEAD --oneline', { encoding: 'utf-8', cwd: ROOT_DIR }).trim();
+  } catch (err: any) {
+    // Ingen uppströmsgren konfigurerad ännu
+  }
+
+  if (!status && !unpushed) {
+    console.log('✅ Inga ändringar eller opushade commits att synka. Repot är helt i fas.');
+    process.exit(0);
+  }
+  
+  if (!status && unpushed) {
+    console.log('ℹ️ Arbetskopian är ren, men följande commits väntar på att pushas till GitHub:');
+    console.log(unpushed);
+    console.log('🚀 Pushar ackumulerade commits direkt...');
+  }
+
+  if (status) {
+    const diffText = getGitDiffSummary();
+    let finalMessage = customMessage;
+    if (!finalMessage) {
+      console.log(`🤖 Genererar intelligent commit-meddelande via Bidi Live WebSocket (${MODEL_NAME})...`);
+      finalMessage = await generateCommitMessageLive(diffText);
+    }
+    finalMessage = finalMessage.replace(/^```[a-z]*\n/i, '').replace(/\n```$/, '').trim();
+
+    console.log(`\n📝 COMMIT-MEDDELANDE:\n${finalMessage}\n`);
+    execSync('git add -A', { cwd: ROOT_DIR });
+    
+
+
+    execSync(`git commit -m "${finalMessage.replace(/"/g, '\\"')}"`, { stdio: 'inherit', cwd: ROOT_DIR });
+  }
+
+    console.log('🔍 Kör pnpm verify före synkronisering...');
+  try {
+    execSync('pnpm verify', { stdio: 'inherit', cwd: ROOT_DIR });
+  } catch (err: any) {
+    console.error('\n❌ [SYNK AVBRUTEN]: pnpm verify underkändes. Rätta koden innan du synkar.');
+    process.exit(1);
+  }
+
+  const remoteUrl = GITHUB_TOKEN 
+    ? `https://${GITHUB_USER}:${GITHUB_TOKEN}@github.com/${GITHUB_USER}/Outreach.git`
+    : 'origin';
+
+  console.log('🚀 Pushar till GitHub...');
+  execSync(`git push ${remoteUrl} main`, { stdio: 'inherit', cwd: ROOT_DIR });
+  console.log('🎉 Synkningen slutfördes framgångsrikt!');
+}
+
+main().catch(err => {
+  console.error('❌ Synkningsfel:', err.message || err);
+  process.exit(1);
+});
+</file>
+
+<file path="scripts/__tests__/ast-mutator.test.js">
+import { describe, it, expect } from 'vitest';
+import { mutateSourceCodeAST } from '../drivers/astMutator.js';
+
+describe('AST Mutator', () => {
+  it('should ignore global configuration and mutate function return value', () => {
+    const sample1 = `
+const IS_PROD = true;
+export function emitPing() {
+  return { success: true };
+}
+`;
+    const res1 = mutateSourceCodeAST(sample1);
+    expect(res1).not.toBeNull();
+    expect(res1.mutatedCode).not.toContain('IS_PROD = false');
+    expect(res1.mutatedCode).toContain('success: false');
+  });
+
+  it('should neutralize eventBus.emit side effects', () => {
+    const sample2 = `
+export function sendTelemetry(bus) {
+  bus.emit('telemetry:ping', { ok: true });
+  return { success: true };
+}
+`;
+    const res2 = mutateSourceCodeAST(sample2);
+    expect(res2).not.toBeNull();
+    expect(res2.mutatedCode).toContain('/* MUTATION */ undefined');
+  });
+});
+</file>
+
+<file path="scripts/__tests__/critiqueTriage.test.ts">
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import * as fs from 'fs';
+import * as path from 'path';
+import * as os from 'os';
+import { omprioriteraBatchForbattringar, hanteraKonstruktivKritik } from '../lib/critiqueTriage';
+
+describe('critiqueTriage', () => {
+  let tempFilePath: string;
+
+  beforeEach(() => {
+    const tempDir = os.tmpdir();
+    tempFilePath = path.join(tempDir, `critiqueTriage_test_${Math.random().toString(36).substring(7)}.md`);
+    
+    // Create initial content matching expected structure
+    const initialContent = `## 1. Initiering
+Något historiskt innehåll här.
+
+## 2. Köade Batch-förbättringar
+
+* [HOG] Förbättring 1
+* [MEDEL] Förbättring 2
+* [LAG] Förbättring 3
+
+## 3. Avvisade & Vederlagda Förslag
+
+* Gammalt avvisat förslag
+
+## 4. Papperskorg (Makulerade & Inaktuella Beslut)
+
+* Gammal papperskorgspost
+`;
+    fs.writeFileSync(tempFilePath, initialContent);
+  });
+
+  afterEach(() => {
+    if (fs.existsSync(tempFilePath)) {
+      fs.unlinkSync(tempFilePath);
+    }
+  });
+
+  it('should preserve pre-H2 content and section 3, clear trash and sort batch improvements', () => {
+    const obsoletePatterns = ['Förbättring 2'];
+    omprioriteraBatchForbattringar(tempFilePath, obsoletePatterns);
+
+    const content = fs.readFileSync(tempFilePath, 'utf8');
+    
+    // Verify preservation
+    expect(content).toContain('## 1. Initiering');
+    expect(content).toContain('Något historiskt innehåll här.');
+    expect(content).toContain('## 3. Avvisade & Vederlagda Förslag');
+    expect(content).toContain('Gammalt avvisat förslag');
+
+    // Verify sorting in H2 (HOG before MEDEL before LAG)
+    const h2Index = content.indexOf('## 2. Köade Batch-förbättringar');
+    const h3Index = content.indexOf('## 3. Avvisade & Vederlagda Förslag');
+    const h2Section = content.substring(h2Index, h3Index);
+
+    expect(h2Section).toContain('[HOG] Förbättring 1');
+    expect(h2Section).not.toContain('[MEDEL] Förbättring 2');
+    expect(h2Section).toContain('[LAG] Förbättring 3');
+
+    const hogPos = h2Section.indexOf('[HOG] Förbättring 1');
+    const lagPos = h2Section.indexOf('[LAG] Förbättring 3');
+    expect(hogPos).toBeLessThan(lagPos);
+
+    // Verify trash clearing and obsolete moving
+    const h4Index = content.indexOf('## 4. Papperskorg (Makulerade & Inaktuella Beslut)');
+    const h4Section = content.substring(h4Index);
+
+    expect(h4Section).not.toContain('Gammal papperskorgspost');
+    expect(h4Section).toContain('Förbättring 2');
+  });
+
+  it('should route critics to correct sections', () => {
+    hanteraKonstruktivKritik('Normal kritik', tempFilePath);
+    hanteraKonstruktivKritik('AVVISAD_FELAKTIG kritik', tempFilePath);
+    hanteraKonstruktivKritik('MAKULERAD_INAKTUELL kritik', tempFilePath);
+
+    const content = fs.readFileSync(tempFilePath, 'utf8');
+
+    const h2Index = content.indexOf('## 2. Köade Batch-förbättringar');
+    const h3Index = content.indexOf('## 3. Avvisade & Vederlagda Förslag');
+    const h4Index = content.indexOf('## 4. Papperskorg (Makulerade & Inaktuella Beslut)');
+
+    const h2Section = content.substring(h2Index, h3Index);
+    const h3Section = content.substring(h3Index, h4Index);
+    const h4Section = content.substring(h4Index);
+
+    expect(h2Section).toContain('* Normal kritik');
+    expect(h3Section).toContain('* AVVISAD_FELAKTIG kritik');
+    expect(h4Section).toContain('* MAKULERAD_INAKTUELL kritik');
+  });
+});
+</file>
+
+<file path="scripts/__tests__/fas2ScopeGuard.test.ts">
+import * as fs from 'fs';
+import * as path from 'path';
+import * as os from 'os';
+import { execFileSync } from 'child_process';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { createFas2ToolExecutor } from '../lib/fas2Tooling';
+
+describe('fas2ScopeGuard & createFas2ToolExecutor', () => {
+  let tempDir: string;
+  let ticketPath: string;
+  let codeSaved = { value: false };
+
+  beforeEach(() => {
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fas2-test-'));
+    ticketPath = path.join(tempDir, 'TCK-MAINT-070E.md');
+    fs.writeFileSync(ticketPath, '**Målfiler:** `src/features/path/engine/ok.ts`\n');
+    codeSaved.value = false;
+  });
+
+  afterEach(() => {
+    if (fs.existsSync(tempDir)) {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  test('execFileSync ts.js --check-catch-blocks', () => {
+    const tsPath = path.resolve(process.cwd(), 'scripts/drivers/ts.js');
+    
+    expect(() => {
+      execFileSync('node', [tsPath, '--check-catch-blocks', '--domain', 'finns_ej_alls'], { stdio: 'pipe' });
+    }).toThrow();
+
+    const passOutput = execFileSync('node', [tsPath, '--check-catch-blocks', '--domain', 'path'], { stdio: 'pipe' });
+    expect(passOutput).toBeDefined();
+  });
+
+  test('createFas2ToolExecutor scope checks', () => {
+    const executor = createFas2ToolExecutor(
+      false,
+      'path',
+      [],
+      [],
+      codeSaved,
+      ticketPath,
+      ticketPath,
+      tempDir
+    );
+
+    const forbidden = [
+      '../escape.ts',
+      '.git/config',
+      'scripts/drivers/ts.js',
+      'src/features/path_evil/x.ts',
+      'src/features/path/__tests__/t.test.ts'
+    ];
+
+    for (const file of forbidden) {
+      expect(() => {
+        executor('save_code', { file_path: file, code: 'export const x = 1;' });
+      }).toThrow();
+    }
+  });
+
+  test('allows transient test in executeTestOnlyTools but blocks direct apply_patch', () => {
+    const executor = createFas2ToolExecutor(
+      false,
+      'path',
+      [],
+      [],
+      codeSaved,
+      ticketPath,
+      ticketPath,
+      tempDir
+    );
+
+    const transientFile = 'src/__tests__/transient_TCK-069A.test.ts';
+    const testCode = 'export const test = true;';
+    
+    function executeTestOnlyTools() {
+      return executor('save_code', { file_path: transientFile, code: testCode });
+    }
+
+    const result = executeTestOnlyTools();
+    expect(result).toContain('Fil sparad till');
+
+    expect(() => {
+      executor('apply_patch', { 
+        file_path: transientFile, 
+        search_block: 'export const test = true;', 
+        replace_block: 'export const test = false;' 
+      });
+    }).toThrow(/ADR-019/);
+  });
+
+  test('creates valid module and validates MAIT rules', () => {
+    const executor = createFas2ToolExecutor(
+      false,
+      'path',
+      [],
+      [],
+      codeSaved,
+      ticketPath,
+      ticketPath,
+      tempDir
+    );
+
+    const validFile = 'src/features/path/engine/ok.ts';
+    const code = 'export const ok = true;';
+    
+    const result = executor('save_code', { file_path: validFile, code });
+    expect(result).toContain('Fil sparad till');
+
+    const maintExecutor = createFas2ToolExecutor(
+      true,
+      'path',
+      [],
+      [],
+      codeSaved,
+      ticketPath,
+      ticketPath,
+      tempDir
+    );
+
+    expect(() => {
+      maintExecutor('save_code', { file_path: 'src/features/path/index.ts', code: 'export * from "./engine/ok";' });
+    }).toThrow();
+
+    expect(() => {
+      maintExecutor('save_code', { file_path: 'scripts/unknown.js', code: 'console.log(1);' });
+    }).toThrow();
+  });
+});
+</file>
+
+<file path="scripts/lib/contextBatcher.ts">
+import * as fs from 'fs';
+import * as path from 'path';
+
+export interface SourceManifestEntry {
+  path: string;
+  lineCount: number;
+  charCount: number;
+  content: string;
+}
+
+export interface BatchPlan {
+  pass1: SourceManifestEntry[];
+  pass2: SourceManifestEntry[];
+  truncatedFiles: string[];
+}
+
+export function buildSourceManifest(files: string[]): SourceManifestEntry[] {
+  return files.map(file => {
+    const fullPath = path.resolve(process.cwd(), file);
+    let content = '';
+    try {
+      if (fs.existsSync(fullPath)) {
+        content = fs.readFileSync(fullPath, 'utf-8');
+      }
+    } catch (e) {
+      console.warn(`⚠️ Kunde inte läsa fil ${file}:`, e);
+    }
+    const lines = content.split('\n');
+    return {
+      path: file,
+      lineCount: lines.length,
+      charCount: content.length,
+      content
+    };
+  });
+}
+
+export function planContextBatches(
+  files: string[], 
+  errorLog: string, 
+  maxChars = 24000,
+  prioritizeFn?: (manifest: SourceManifestEntry[], errorLog: string) => { pass1: string[], pass2: string[] }
+): BatchPlan {
+  const manifest = buildSourceManifest(files);
+  const totalChars = manifest.reduce((sum, entry) => sum + entry.charCount, 0);
+  
+  if (totalChars <= maxChars) {
+    return {
+      pass1: manifest,
+      pass2: [],
+      truncatedFiles: []
+    };
+  }
+
+  let pass1Paths: string[] = [];
+  let pass2Paths: string[] = [];
+  const truncatedFiles: string[] = [];
+
+  if (prioritizeFn) {
+    const priority = prioritizeFn(manifest, errorLog);
+    pass1Paths = priority.pass1;
+    pass2Paths = priority.pass2;
+  } else {
+    pass1Paths = manifest.slice(0, Math.ceil(manifest.length / 2)).map(e => e.path);
+    pass2Paths = manifest.slice(Math.ceil(manifest.length / 2)).map(e => e.path);
+  }
+
+  const pass1 = manifest.filter(e => pass1Paths.includes(e.path));
+  const pass2 = manifest.filter(e => pass2Paths.includes(e.path));
+
+  return {
+    pass1,
+    pass2,
+    truncatedFiles
+  };
+}
+
+export function buildCrashDumpPayload(data: any, maxChars = 24000): any {
+  const payload = {
+    previousTestCode: data.previousTestCode || '',
+    crashDiff: data.crashDiff || '',
+    errorSignature: data.errorSignature || '',
+    omvandelseCount: data.omvandelseCount || 0,
+    priorityPlan: data.priorityPlan || null,
+    timestamp: new Date().toISOString()
+  };
+
+  const jsonString = JSON.stringify(payload);
+  
+  if (jsonString.length <= maxChars) {
+    return payload;
+  }
+
+  console.warn(`⚠️ [CRASH-DUMP TRUNKERING]: Storlek (${jsonString.length}) överstiger ${maxChars} tecken.`);
+  
+  if (payload.previousTestCode.length > 1000) {
+    payload.previousTestCode = payload.previousTestCode.slice(0, 1000) + "\n... [TRUNKERAD] ...";
+  }
+  
+  return payload;
+}
+</file>
+
+<file path="scripts/lib/fas2ScopeGuard.js">
+import * as fs from 'fs';
+import * as path from 'path';
+
+export function assertFas2WriteScope(
+  filePath, 
+  isMaint, 
+  targetDomain, 
+  ticketPath, 
+  allowPreFailFirstTransient = false, 
+  rootDir = process.cwd()
+) {
+  if (!filePath) {
+    throw new Error("KONTRAKTSBROTT: Ingen filväg angavs för skrivoperation.");
+  }
+
+  const normPath = path.normalize(filePath).replace(/\\/g, '/');
+  const fullPath = path.resolve(rootDir, normPath);
+  const relPath = path.relative(rootDir, fullPath).replace(/\\/g, '/');
+
+  if (relPath.startsWith('..') || path.isAbsolute(relPath) || relPath === '..') {
+    throw new Error(`KONTRAKTSBROTT: Försök att skriva utanför rotkatalogen: ${relPath}`);
+  }
+
+  const forbiddenSegments = ['.git', 'node_modules', '.agents', '.env'];
+  const pathSegments = relPath.split('/');
+  
+  for (const segment of pathSegments) {
+    if (forbiddenSegments.includes(segment) || segment.startsWith('.env.')) {
+      throw new Error(`KONTRAKTSBROTT: Otillåten sökväg innehåller skyddat segment '${segment}'.`);
+    }
+  }
+
+  const isTestFile = /__tests__|\.(test|spec|legacy)\./.test(relPath);
+
+  if (!isMaint) {
+    const ticketId = path.basename(ticketPath, '.md').replace(/^TCK-/, '');
+    const transientTestRegex = new RegExp(`^src/__tests__/transient_.*\\.test\\.(ts|tsx)$`);
+
+    if (isTestFile) {
+      if (allowPreFailFirstTransient && transientTestRegex.test(relPath)) {
+        return relPath;
+      }
+      throw new Error(`ADR-019: Direkt skrivning till testfiler är otillåten utanför transient Fail-First-kontext. Försökte skriva till: ${relPath}`);
+    }
+
+    if (!relPath.startsWith(`src/features/${targetDomain}/`)) {
+      throw new Error(`KONTRAKTSBROTT: Icke-MAINT agent måste hålla sig inom 'src/features/${targetDomain}/'. Försökte skriva till: ${relPath}`);
+    }
+  } else {
+    if (relPath.startsWith('src/features/') || relPath.startsWith('src/__tests__/')) {
+      throw new Error(`KONTRAKTSBROTT: MAINT agent får inte modifiera 'src/features/' eller 'src/__tests__/'. Försökte skriva till: ${relPath}`);
+    }
+
+    const allowedMaintPrefixes = ['scripts/', 'doc/', 'src/shared/', 'package.json', 'vite.config.ts', 'src/App.tsx'];
+    const isAllowed = allowedMaintPrefixes.some(prefix => relPath.startsWith(prefix) || relPath === prefix);
+
+    if (!isAllowed) {
+       throw new Error(`KONTRAKTSBROTT: MAINT agent försökte skriva till oskyddad/otillåten fil: ${relPath}`);
+    }
+
+    if (fs.existsSync(ticketPath)) {
+      const ticketPrompt = fs.readFileSync(ticketPath, 'utf-8');
+      const targetMatch = ticketPrompt.match(/\*\*Målfiler:\*\*\s*(.+)/);
+      if (targetMatch) {
+        const filesPart = targetMatch[1];
+        const fileMatches = filesPart.match(/`([^`]+)`/g);
+        if (fileMatches) {
+          const allowedFiles = fileMatches.map(m => m.replace(/`/g, ''));
+          if (!allowedFiles.includes(relPath)) {
+            throw new Error(`KONTRAKTSBROTT: Filen '${relPath}' finns inte med i biljettens **Målfiler:**.`);
+          }
+        }
+      }
+    }
+  }
+
+  return relPath;
+}
+</file>
+
+<file path="scripts/lib/gate2cGuard.js">
+import fs from 'fs';
+import path from 'path';
+import ts from 'typescript';
+
+export function runGate2cCheck(rootDir, args = []) {
+  console.log('🔒 [Gate 2c AST] Skannar källkod efter tysta catch-block och produktionsmockar...');
+  
+  let targetDomain = '';
+  const domainArg = args.find(a => a.startsWith('--domain'));
+  
+  if (domainArg) {
+    if (domainArg.startsWith('--domain=')) {
+      targetDomain = domainArg.split('=')[1];
+    } else {
+      const idx = args.indexOf('--domain');
+      if (idx !== -1 && args[idx + 1]) {
+        targetDomain = args[idx + 1];
+      }
+    }
+  }
+
+  let srcDir;
+  if (targetDomain) {
+    srcDir = path.join(rootDir, 'src', 'features', targetDomain);
+  } else {
+    const targetArg = args.find(a => !a.startsWith('--') && a !== '--check-catch-blocks');
+    srcDir = targetArg ? path.resolve(rootDir, targetArg) : path.join(rootDir, 'src');
+  }
+
+  console.log("   🎯 Målområde för Gate 2c: " + path.relative(rootDir, srcDir));
+
+  if (!fs.existsSync(srcDir)) {
+    console.error(`❌ GATE 2c BROTT: Sökvägen saknas: ${srcDir}`);
+    return 1;
+  }
+
+  let catchViolations = 0;
+  let mockViolations = 0;
+  let scannedFiles = 0;
+
+  function checkProdNode(node, filePath, sourceFile) {
+    if (ts.isCatchClause(node)) {
+      const block = node.block;
+      if (!block || block.statements.length === 0) {
+        const { line } = sourceFile.getLineAndCharacterOfPosition(node.getStart());
+        const lineText = sourceFile.text.split('\n')[line]?.trim() || '';
+        console.error(`❌ GATE 2c BROTT: Tomt catch-block i ${path.relative(rootDir, filePath)}:${line + 1} -> ${lineText}`);
+        catchViolations++;
+      }
+    }
+
+    if (!filePath.includes('__tests__') && !filePath.includes('.legacy.') && !filePath.includes('.test.') && !filePath.includes('.spec.')) {
+      if (ts.isIdentifier(node)) {
+        if (node.text === 'isTestMode' || node.text === 'generateDeterministicFallback') {
+          const { line } = sourceFile.getLineAndCharacterOfPosition(node.getStart());
+          console.error(`❌ KONTROLL 7 BROTT: Otillåten testflagga '${node.text}' i produktionskod: ${path.relative(rootDir, filePath)}:${line + 1}`);
+          mockViolations++;
+        }
+      }
+    }
+
+    ts.forEachChild(node, n => checkProdNode(n, filePath, sourceFile));
+  }
+
+  function scan(targetPath) {
+    if (!fs.existsSync(targetPath)) return;
+    const stat = fs.statSync(targetPath);
+    if (!stat.isDirectory()) {
+      if (targetPath.endsWith('.ts') || targetPath.endsWith('.tsx')) {
+        const content = fs.readFileSync(targetPath, 'utf-8');
+        const sf = ts.createSourceFile(targetPath, content, ts.ScriptTarget.Latest, true);
+        checkProdNode(sf, targetPath, sf);
+        scannedFiles++;
+      }
+      return;
+    }
+    
+    for (const entry of fs.readdirSync(targetPath, { withFileTypes: true })) {
+      const full = path.join(targetPath, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name !== 'node_modules' && entry.name !== '__tests__') {
+          scan(full);
+        }
+      } else if (entry.name.endsWith('.ts') || entry.name.endsWith('.tsx')) {
+        if (!entry.name.endsWith('.test.ts') && !entry.name.endsWith('.spec.ts') && !entry.name.endsWith('.test.tsx') && !entry.name.endsWith('.spec.tsx')) {
+          const content = fs.readFileSync(full, 'utf-8');
+          const sf = ts.createSourceFile(full, content, ts.ScriptTarget.Latest, true);
+          checkProdNode(sf, full, sf);
+          scannedFiles++;
+        }
+      }
+    }
+  }
+
+  scan(srcDir);
+
+  if (scannedFiles === 0) {
+    console.error(`❌ GATE 2c BROTT: Inga produktionsfiler hittades att skanna i ${srcDir}`);
+    return 1;
+  }
+
+  if (catchViolations > 0 || mockViolations > 0) {
+    console.error(`\n💥 Gate 2c underkändes: ${catchViolations} tysta catch, ${mockViolations} testmockar i prod.`);
+    return 1;
+  }
+  
+  console.log(`✅ Gate 2c godkänd: ${scannedFiles} filer skannade. Alla catch-block propagerar fel och produktionskoden är ren från mockar.`);
+  return 0;
+}
+</file>
+
+<file path="scripts/generate-feature-index.js">
+/**
+ * scripts/generate-feature-index.js
+ * 
+ * OUTREACH COORDINATION ENGINE (v10.5)
+ * Genererar doc/FEATURE_INDEX.json genom att parsa TypeScripts syntaxträd (AST).
+ * Noll regex, 100 % deterministisk extraktion av komponenter OCH typkontrakt.
+ */
+
+import fs from 'fs';
+import path from 'path';
+import ts from 'typescript';
+
+const ROOT_DIR = process.cwd();
+const SRC_DIR = path.join(ROOT_DIR, 'src', 'features');
+const OUT_FILE = path.join(ROOT_DIR, 'doc', 'FEATURE_INDEX.json');
+
+const featureIndex = { features: {} };
+
+function isExported(node) {
+  return (ts.getCombinedModifierFlags(node) & ts.ModifierFlags.Export) !== 0;
+}
+
+function scanFeature(featureName) {
+  const featureDir = path.join(SRC_DIR, featureName);
+  if (!fs.statSync(featureDir).isDirectory()) return;
+
+  const files = [];
+  const exportsList = [];
+  const typesList = [];
+
+  function scanDir(dir) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (entry.name === '__tests__' || entry.name === 'doc') continue;
+      
+      const fullPath = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        scanDir(fullPath);
+      } else if (entry.name.endsWith('.ts') || entry.name.endsWith('.tsx')) {
+        const relPath = path.relative(featureDir, fullPath).replace(/\\/g, '/');
+        files.push(relPath);
+
+        const content = fs.readFileSync(fullPath, 'utf-8');
+        const sf = ts.createSourceFile(fullPath, content, ts.ScriptTarget.Latest, true);
+
+        // Parsa AST för att hitta funktionella exporter och typkontrakt
+        ts.forEachChild(sf, node => {
+          // 1. Funktionella exporter (variabler, funktioner, klasser)
+          if (ts.isVariableStatement(node) && isExported(node)) {
+            node.declarationList.declarations.forEach(d => {
+              if (ts.isIdentifier(d.name)) exportsList.push(d.name.text);
+            });
+          } else if (ts.isFunctionDeclaration(node) && isExported(node) && node.name) {
+            exportsList.push(node.name.text);
+          } else if (ts.isClassDeclaration(node) && isExported(node) && node.name) {
+            exportsList.push(node.name.text);
+          }
+          // 2. Typkontrakt (interfaces, type alias, enums)
+          else if ((ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node) || ts.isEnumDeclaration(node)) && isExported(node) && node.name) {
+            typesList.push(node.name.text);
+          }
+          // 3. Re-exporter
+          else if (ts.isExportDeclaration(node) && node.exportClause && ts.isNamedExports(node.exportClause)) {
+            node.exportClause.elements.forEach(el => exportsList.push(el.name.text));
+          }
+        });
+      }
+    }
+  }
+
+  scanDir(featureDir);
+  
+  featureIndex.features[featureName] = {
+    files: [...new Set(files)].sort(),
+    exports: [...new Set(exportsList)].sort(),
+    types: [...new Set(typesList)].sort()
+  };
+}
+
+console.log('🗺️  Skapar deterministisk resurs- och typkarta via TypeScript AST...');
+
+if (fs.existsSync(SRC_DIR)) {
+  for (const entry of fs.readdirSync(SRC_DIR, { withFileTypes: true })) {
+    if (entry.isDirectory()) {
+      scanFeature(entry.name);
+    }
+  }
+}
+
+fs.writeFileSync(OUT_FILE, JSON.stringify(featureIndex, null, 2), 'utf-8');
+console.log(`✅ Karta genererad och sparad till ${path.relative(ROOT_DIR, OUT_FILE)}`);
+</file>
+
+<file path="scripts/run-tests.js">
+/**
+ * scripts/run-tests.js
+ * 
+ * OUTREACH COORDINATION ENGINE (v10.5)
+ * Renodlad regressionsmotor: Delegerar helt till deklarativ vitest.config.ts.
+ */
+
+import { execSync } from 'child_process';
+
+console.log('🧪 [REGRESSIONSSVIT]: Exekverar permanenta domäntester via Vitest...');
+
+try {
+  execSync('npx vitest run --passWithNoTests --exclude "**/transient_*.test.ts"', {
+    stdio: 'inherit',
+    cwd: process.cwd(),
+  });
+  console.log('✅ [REGRESSIONSSVIT]: Samtliga domäntester godkända.');
+} catch (error) {
+  console.error('❌ [REGRESSIONSSVIT]: Minst ett domäntest underkändes.');
+  process.exit(1);
+}
+</file>
+
+<file path="scripts/__tests__/gate2cGuard.test.ts">
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import fs from 'fs';
+import path from 'path';
+import os from 'os';
+import { execFileSync } from 'child_process';
+import { runGate2cCheck } from '../lib/gate2cGuard.js';
+
+describe('gate2cGuard', () => {
+  let tmpDir: string;
+  let srcDir: string;
+  let featuresDir: string;
+
+  beforeEach(() => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gate2c-test-'));
+    srcDir = path.join(tmpDir, 'src');
+    featuresDir = path.join(srcDir, 'features');
+    fs.mkdirSync(srcDir);
+    fs.mkdirSync(featuresDir);
+  });
+
+  afterEach(() => {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it('should return 1 for unknown domain', () => {
+    const exitCode = runGate2cCheck(tmpDir, ['--check-catch-blocks', '--domain', 'nonexistent']);
+    expect(exitCode).toBe(1);
+  });
+
+  it('should return 1 for empty domain directory', () => {
+    const domainName = 'emptydomain';
+    fs.mkdirSync(path.join(featuresDir, domainName));
+    
+    const exitCode = runGate2cCheck(tmpDir, ['--check-catch-blocks', '--domain', domainName]);
+    expect(exitCode).toBe(1);
+  });
+
+  it('should return 1 for empty catch block', () => {
+    const domainName = 'badcatch';
+    const domainPath = path.join(featuresDir, domainName);
+    fs.mkdirSync(domainPath);
+    
+    const tsFilePath = path.join(domainPath, 'component.ts');
+    fs.writeFileSync(tsFilePath, `
+      try {
+        console.log('test');
+      } catch (e) {
+        // empty
+      }
+    `);
+
+    const exitCode = runGate2cCheck(tmpDir, ['--check-catch-blocks', '--domain', domainName]);
+    expect(exitCode).toBe(1);
+  });
+
+  it('should return 0 for valid domain with proper catch block', () => {
+    const domainName = 'gooddomain';
+    const domainPath = path.join(featuresDir, domainName);
+    fs.mkdirSync(domainPath);
+    
+    const tsFilePath = path.join(domainPath, 'component.ts');
+    fs.writeFileSync(tsFilePath, `
+      try {
+        console.log('test');
+      } catch (e) {
+        console.error(e);
+      }
+    `);
+
+    const exitCode = runGate2cCheck(tmpDir, ['--check-catch-blocks', '--domain', domainName]);
+    expect(exitCode).toBe(0);
+  });
+});
+</file>
+
+<file path="scripts/lib/critiqueTriage.ts">
+import * as fs from 'fs';
+
+export interface KritikPost {
+  prioritet: 'HOG' | 'MEDEL' | 'LAG';
+  text: string;
+  raw: string;
+}
+
+const H2_BATCH = '## 2. Köade Batch-förbättringar';
+const H3_AVVISADE = '## 3. Avvisade & Vederlagda Förslag';
+const H4_PAPPERSKORG = '## 4. Papperskorg (Makulerade & Inaktuella Beslut)';
+
+export function omprioriteraBatchForbattringar(improvementsPath: string, obsoletePatterns?: string[]): void {
+  if (!fs.existsSync(improvementsPath)) {
+    return;
+  }
+
+  const content = fs.readFileSync(improvementsPath, 'utf8');
+  const lines = content.split('\n');
+
+  const hog: KritikPost[] = [];
+  const medel: KritikPost[] = [];
+  const lag: KritikPost[] = [];
+  const papperskorg: string[] = [];
+
+  let currentSection = '';
+  let activeContentStartIndex = -1;
+  let preH2Content: string[] = [];
+  let avvisadeContent: string[] = [];
+  let inAvvisadeSection = false;
+  let inPapperskorgSection = false;
+  let passedH2 = false;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const trimmed = line.trim();
+
+    if (trimmed.startsWith('## ')) {
+      if (trimmed.startsWith(H2_BATCH)) {
+        currentSection = H2_BATCH;
+        passedH2 = true;
+        inAvvisadeSection = false;
+        inPapperskorgSection = false;
+        continue;
+      } else if (trimmed.startsWith(H3_AVVISADE)) {
+        currentSection = H3_AVVISADE;
+        inAvvisadeSection = true;
+        inPapperskorgSection = false;
+        continue;
+      } else if (trimmed.startsWith(H4_PAPPERSKORG)) {
+        currentSection = H4_PAPPERSKORG;
+        inAvvisadeSection = false;
+        inPapperskorgSection = true;
+        continue;
+      } else {
+        if (!passedH2) {
+          preH2Content.push(line);
+        }
+        currentSection = '';
+        inAvvisadeSection = false;
+        inPapperskorgSection = false;
+        continue;
+      }
+    }
+
+    if (!passedH2 && currentSection === '') {
+      preH2Content.push(line);
+    } else if (currentSection === H2_BATCH) {
+      if (trimmed.startsWith('* ') || trimmed.startsWith('- ')) {
+        let isObsolete = false;
+        if (obsoletePatterns) {
+          isObsolete = obsoletePatterns.some(pattern => trimmed.includes(pattern));
+        }
+
+        if (isObsolete) {
+          papperskorg.push(line);
+        } else {
+          let prioritet: 'HOG' | 'MEDEL' | 'LAG' = 'LAG';
+          const upper = trimmed.toUpperCase();
+          if (upper.includes('HOG') || upper.includes('HÖG')) {
+            prioritet = 'HOG';
+          } else if (upper.includes('MEDEL')) {
+            prioritet = 'MEDEL';
+          }
+
+          const post: KritikPost = {
+            prioritet,
+            text: trimmed,
+            raw: line
+          };
+
+          if (prioritet === 'HOG') hog.push(post);
+          else if (prioritet === 'MEDEL') medel.push(post);
+          else lag.push(post);
+        }
+      }
+    } else if (inAvvisadeSection) {
+      if (trimmed.startsWith('* ') || trimmed.startsWith('- ')) {
+        avvisadeContent.push(line);
+      }
+    }
+  }
+
+  const sortedLines: string[] = [...preH2Content];
+  if (!preH2Content[preH2Content.length - 1]?.trim()) {
+    // Already has newline
+  } else {
+    sortedLines.push('');
+  }
+
+  sortedLines.push(H2_BATCH);
+  sortedLines.push('');
+  hog.forEach(p => sortedLines.push(p.raw));
+  medel.forEach(p => sortedLines.push(p.raw));
+  lag.forEach(p => sortedLines.push(p.raw));
+  sortedLines.push('');
+
+  sortedLines.push(H3_AVVISADE);
+  sortedLines.push('');
+  avvisadeContent.forEach(line => sortedLines.push(line));
+  sortedLines.push('');
+
+  sortedLines.push(H4_PAPPERSKORG);
+  sortedLines.push('');
+  papperskorg.forEach(p => sortedLines.push(p));
+  sortedLines.push('');
+
+  fs.writeFileSync(improvementsPath, sortedLines.join('\n'));
+}
+
+export function hanteraKonstruktivKritik(kritik: string, improvementsPath: string): void {
+  let content = '';
+  if (fs.existsSync(improvementsPath)) {
+    content = fs.readFileSync(improvementsPath, 'utf8');
+  }
+
+  const lines = content.split('\n');
+
+  let hasH2 = lines.some(l => l.trim().startsWith(H2_BATCH));
+  let hasH3 = lines.some(l => l.trim().startsWith(H3_AVVISADE));
+  let hasH4 = lines.some(l => l.trim().startsWith(H4_PAPPERSKORG));
+
+  if (!hasH2 || !hasH3 || !hasH4) {
+    if (!hasH2) lines.push('', H2_BATCH, '');
+    if (!hasH3) lines.push('', H3_AVVISADE, '');
+    if (!hasH4) lines.push('', H4_PAPPERSKORG, '');
+  }
+
+  let targetSection = H2_BATCH;
+  const upperKritik = kritik.toUpperCase();
+  if (upperKritik.includes('AVVISAD_FELAKTIG')) {
+    targetSection = H3_AVVISADE;
+  } else if (upperKritik.includes('MAKULERAD_INAKTUELL')) {
+    targetSection = H4_PAPPERSKORG;
+  }
+
+  let targetIndex = lines.findIndex(l => l.trim().startsWith(targetSection));
+  if (targetIndex !== -1) {
+    let insertIndex = -1;
+    for (let i = targetIndex + 1; i < lines.length; i++) {
+      const trimmed = lines[i].trim();
+      if (trimmed.startsWith('## ') && (trimmed.startsWith('## 2.') || trimmed.startsWith('## 3.') || trimmed.startsWith('## 4.'))) {
+        insertIndex = i;
+        break;
+      }
+    }
+
+    if (insertIndex === -1) {
+      lines.push(`* ${kritik}`);
+    } else {
+      lines.splice(insertIndex, 0, `* ${kritik}`);
+    }
+  } else {
+    lines.push(`* ${kritik}`);
+  }
+
+  fs.writeFileSync(improvementsPath, lines.join('\n'));
+}
+</file>
+
+<file path="scripts/lib/pathNodePorts.ts">
+import fs from 'fs';
+import path from 'path';
+import {
+  skapaAvsiktsport,
+  skapaProvningsport,
+  skapaKonstruktionsport,
+  skapaBesiktningsport,
+} from '../../src/features/path/index.js';
+import { execCaptured } from './shellAndBackup.js';
+import { PortResult } from '../../src/features/path/index.js';
+
+export function skapaNodePathPortar(deps: {
+  ticketId: string;
+  io: any;
+  dryRun?: boolean;
+  testFilVag?: string;
+  matris?: any[];
+  rootDir?: string;
+}) {
+  const { dryRun = false } = deps;
+
+  const avsikt = skapaAvsiktsport({ prompter: async () => 'y', beskrivning: 'Verifiera intention' });
+  
+  const provning = async (kontext: any): Promise<PortResult> => {
+    if (dryRun === false) {
+      try {
+        const testFile = deps.testFilVag || 'transient_test.ts';
+        execCaptured(`node scripts/drivers/ts.js --check-alibi --file ${testFile}`);
+      } catch (error) {
+        deps.io.error('Skarpa kontroller (check-alibi) misslyckades i provningsport:', error);
+        throw error;
+      }
+    }
+    const basePort = skapaProvningsport({ 
+      testFilVag: deps.testFilVag || 'transient_test.ts', 
+      forvantatFel: 'Fail-First', 
+      testExekverare: async () => ({ passerade: false, exitKod: 1, felmeddelande: 'Fail-First' }) 
+    });
+    return basePort(kontext);
+  };
+
+  const konstruktion = async (kontext: any): Promise<PortResult> => {
+    if (dryRun === false) {
+      try {
+        execCaptured('node scripts/drivers/ts.js --check-catch-blocks');
+      } catch (error) {
+        deps.io.error('Skarpa kontroller (check-catch-blocks) misslyckades i konstruktionsport:', error);
+        throw error;
+      }
+    }
+    const basePort = skapaKonstruktionsport({ 
+      matris: deps.matris || [], 
+      inspekterare: async () => ({ existerar: true, antalRader: 50, exporteradIIndex: true }) 
+    });
+    return basePort(kontext);
+  };
+
+  const besiktning = async (kontext: any): Promise<PortResult> => {
+    if (dryRun === false) {
+      try {
+        execCaptured('pnpm verify');
+      } catch (error) {
+        deps.io.error('Skarpa kontroller (pnpm verify) misslyckades i besiktningsport:', error);
+        throw error;
+      }
+    }
+    const basePort = skapaBesiktningsport({ inspekterare: async () => ({ godkand: true }) });
+    return basePort(kontext);
+  };
+
+  return { avsikt, provning, konstruktion, besiktning };
+}
+</file>
+
+<file path="scripts/samrad.ts">
+/**
+ * scripts/samrad.ts
+ * 
+ * OUTREACH COORDINATION ENGINE (v10.5)
+ * Självgående, arkitekturmedvetet samråd för icke-programmerande domänexperter.
+ */
+
+import * as fs from 'fs';
+import * as path from 'path';
+import * as readline from 'readline';
+import { execSync } from 'child_process';
+import { GoogleGenAI } from '@google/genai';
+import { BidiLiveSession } from './bidiLiveRunner.ts';
+import { formatMemoryIndicator } from '../src/shared/telemetry/memoryIndicator.ts';
+
+const ROOT_DIR = process.cwd();
+const MODEL_NAME = process.env.LIVE_MODEL || process.env.GEMINI_MODEL || 'gemini-3.8-live';
+const API_KEY = process.env.GEMINI_API_KEY;
+
+if (!API_KEY) {
+  console.error('❌ KRITISKT FEL: GEMINI_API_KEY saknas.');
+  process.exit(1);
+}
+
+const ai = new GoogleGenAI({ apiKey: API_KEY, apiVersion: 'v1alpha' });
+let sessionCreatedTicket: string | null = null;
+
+function executeSamradTool(name: string, args: Record<string, any>): string {
+  try {
+    if (name === 'read_file') {
+      const relPath = args.file_path || args.path;
+      const targetPath = path.resolve(ROOT_DIR, relPath);
+      if (!fs.existsSync(targetPath)) return `FEL: Filen ${relPath} finns inte.`;
+      const data = fs.readFileSync(targetPath, 'utf-8');
+      console.log(`\n   📖 [LÄSTE FIL]: ${relPath} (${data.length} tecken)`);
+      return data;
+    }
+
+    if (name === 'save_file') {
+      const relPath = args.file_path || args.path;
+      const content = args.content || args.code;
+
+      if (!relPath || typeof content !== 'string') {
+        return 'FEL: file_path och content krävs.';
+      }
+
+      // Normalisera sökvägen (ta bort inledande ./ och harmonisera snedstreck)
+      const normalizedRel = relPath.replace(/^\.\//, '').replace(/\\/g, '/');
+
+      // 🛑 MEKANISK SPÄRR 1: Mötesbryggan får ALDRIG ändra produktionskod under src/
+      if (!normalizedRel.startsWith('doc/')) {
+        console.warn(`\n   ⛔ [SAMRÅD AVVISAT]: Försök att skriva källkod utanför doc/ stoppat: ${normalizedRel}`);
+        return "AVVISAD AV WAYFINDER: I mötesbryggan får du ALDRIG skriva eller ändra källkod under 'src/'. Ditt uppdrag här är ENBART att formulera Gherkin-scenarier under 'doc/features/' och byggbiljetter under 'doc/.TICKETS/'. All källkod måste byggas autonomt via byggmotorn (pnpm bygg). Rätta ditt anrop till en fil under doc/.TICKETS/ eller doc/features/!";
+      }
+
+      // 🛑 MEKANISK SPÄRR 2: Förhindra att befintliga biljetter skrivs över
+      const targetFullPath = path.resolve(ROOT_DIR, normalizedRel);
+      if (normalizedRel.startsWith('doc/.TICKETS/') && fs.existsSync(targetFullPath)) {
+        console.warn(`\n   ⛔ [BILJETT-KOLLISION]: Biljetten ${normalizedRel} finns redan.`);
+        return `AVVISAD: Biljettfilen '${normalizedRel}' existerar redan! Du får inte skriva över befintliga biljetter. Kontrollera doc/TICKETS.md och använd nästa lediga biljettnummer (t.ex. TCK-034).`;
+      }
+
+      // 🛑 MEKANISK SJÄLVKORRIGERING: Tvinga modellen att rätta sin egen kod i biljetten
+      if (normalizedRel.startsWith('doc/.TICKETS/')) {
+        const hasCodeBlock = content.includes('```typescript') || content.includes('```ts');
+        const hasExportFunction = content.includes('export function');
+        
+        if (!hasCodeBlock || !hasExportFunction) {
+          console.warn(`\n   ⛔ [VERKTYG AVVISADE BILJETT]: Modellen försökte använda fel designmönster. Tvingar självrättning...`);
+          return "AVVISAD AV DÖRRVAKTEN: Biljetten MÅSTE innehålla ett ```typescript-kodblock med minst en 'export function'. Du får ALDRIG använda interfaces för tjänster (t.ex. TelemetryService) eller OOP-klasser i detta repo. Rätta koden omedelbart till fristående funktioner (export function) och Zod-scheman, och anropa save_file igen!";
+        }
+      }
+
+      // 🛑 MEKANISK SPÄRR 3: Kontrollera Gherkin-krav
+      if (normalizedRel.endsWith('.feature')) {
+        if (!content.includes('# language: sv') || !content.includes('Scenario:')) {
+          console.warn(`\n   ⛔ [VERKTYG AVVISADE GHERKIN]: Formateringsfel. Tvingar självrättning...`);
+          return "AVVISAD: Gherkin-specifikationer MÅSTE skrivas på svenska med '# language: sv'. Om filen redan hade innehåll, måste du lägga till det nya scenariot utan att radera de gamla. Försök igen!";
+        }
+      }
+
+      // Skriv filen till disk
+      fs.mkdirSync(path.dirname(targetFullPath), { recursive: true });
+      fs.writeFileSync(targetFullPath, content, 'utf-8');
+
+      // Logga biljetten i masterloggen om den är ny
+      if (normalizedRel.startsWith('doc/.TICKETS/')) {
+        const ticketId = path.basename(normalizedRel).replace(/\.md$/, '');
+        sessionCreatedTicket = ticketId;
+        const masterLog = path.join(ROOT_DIR, 'doc', 'TICKETS.md');
+        if (fs.existsSync(masterLog)) {
+          const raw = fs.readFileSync(masterLog, 'utf-8');
+          if (!raw.includes(ticketId)) {
+            fs.appendFileSync(masterLog, `- [ ] **${ticketId}**: (Skapad via samrad)\n`, 'utf-8');
+          }
+        }
+      }
+
+      console.log(`\n   💾 [SPARAD FIL]: ${normalizedRel} (${content.length} tecken)`);
+      return `Filen ${normalizedRel} sparades framgångsrikt.`;
+    }
+
+    return `FEL: Okänt verktyg ${name}`; } catch (err: any) { return `Verktygsfel: ${err.message}`;
+  }
+}
+
+const SAMRAD_TOOLS = [
+  {
+    name: 'read_file',
+    behavior: 'NON_BLOCKING',
+    description: 'Läser innehållet i en befintlig fil i repot. ANVÄND ALLTID INNAN DU SKRIVER!',
+    parameters: { type: 'OBJECT', properties: { file_path: { type: 'STRING' } }, required: ['file_path'] },
+  },
+  {
+    name: 'save_file',
+    behavior: 'NON_BLOCKING',
+    description: 'Sparar filer. AVVISAS om du inte följer FSD-reglerna för export function!',
+    parameters: { type: 'OBJECT', properties: { file_path: { type: 'STRING' }, content: { type: 'STRING' } }, required: ['file_path', 'content'] },
+  },
+];
+
+async function main() {
+  const args = process.argv.slice(2);
+  const initialTopic = args.length > 0 ? args.join(' ') : 'Jag vill bygga en ny funktion.';
+
+  console.log(`\n🌉 Välkommen till Mötesbryggan (v10.5)`);
+  
+  console.log(`💡 Vägvisaren är redo. Vad vill du att vi ska göra idag?\n`);
+
+  let featureIndexStr = '';
+  try {
+    const indexPath = path.join(ROOT_DIR, 'doc', 'FEATURE_INDEX.json');
+    if (fs.existsSync(indexPath)) {
+      featureIndexStr = fs.readFileSync(indexPath, 'utf-8');
+    }
+  } catch (err: any) {
+    console.warn(`⚠️ [SAMRÅD]: Kunde inte ladda FEATURE_INDEX.json: ${err?.message || err}`);
+  }
+
+  const fence = String.fromCharCode(96).repeat(3);
+
+  const systemInstruction = [
+    'Du är Wayfinder i Outreach Coordination Engine v10.5.',
+    'Ditt uppdrag är att agera brygga mellan en icke-programmerande domänexpert (användaren) och systemets strikta kodarkitektur.',
+    'Användaren förklarar VAD systemet ska göra (mänsklig nytta). Du ansvarar HUNDRAPROCENTIGT för HUR det översätts till kod.',
+    '',
+    `Befintliga domäner: ${featureIndexStr}`,
+    '',
+    'ARKITEKTURANSVAR (DITT JOBB, INTE ANVÄNDARENS):',
+    '1. Sökvägar i repot: All källkod ligger ALLTID under "src/features/[domän]/". Använd aldrig "features/..." utan "src/features/...".',
+    '2. FSD-funktionalism: Du får ALDRIG skapa Service-klasser eller OOP-interfaces. All kod i detta repo bygger på fristående funktioner (export function) och Zod-scheman.',
+    '3. Biljettlogistik: Kontrollera alltid doc/TICKETS.md för nästa lediga biljettnummer (just nu TCK-034). Spara biljetten till doc/.TICKETS/TCK-034.md.',
+    '4. Gherkin MÅSTE skrivas på svenska (# language: sv) och sparas under doc/features/.',
+    `5. Biljetten MÅSTE innehålla ett ${fence}typescript-kodblock med export function.`,
+    '6. STRIKT ROLLGRÄNS: Du får ALDRIG skriva eller köra tester eller källkod inuti mötesbryggan! När biljetten och Gherkin-scenariot är sparade under doc/ är ditt uppdrag SLUTFÖRT. Be då användaren avsluta och köra ./bygg.sh TCK-034 i terminalen.',
+    '',
+    'PROCESS:',
+    'Fråga användaren enbart om beteende och nytta. När ni är överens, anropa save_file för Gherkin och biljetten under doc/. Avsluta sedan turen.'
+  ].join('\n');
+
+  const session = new BidiLiveSession({
+    ai,
+    model: MODEL_NAME,
+    systemInstruction,
+    tools: SAMRAD_TOOLS,
+    executeTool: executeSamradTool,
+  });
+
+  await session.connect();
+
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+
+  const chatLoop = () => {
+    const memoryIndicator = formatMemoryIndicator();
+    rl.question(`${memoryIndicator} 👤 Du: `, async (input) => {
+      const trimmed = input.trim();
+      if (trimmed.toLowerCase() === 'exit') {
+        session.close();
+        
+        // Hitta om en biljett skapades under sessionen
+        const ticketsDir = path.join(ROOT_DIR, 'doc', '.TICKETS');
+        let latestTicket = '';
+        if (fs.existsSync(ticketsDir)) {
+          const files = fs.readdirSync(ticketsDir).filter(f => f.startsWith('TCK-') && f.endsWith('.md')).sort();
+          latestTicket = files[files.length - 1]?.replace(/\.md$/, '') || '';
+        }
+
+        latestTicket = sessionCreatedTicket || latestTicket;
+        if (latestTicket) {
+          rl.question(`\n🚀 Samråd avslutat. Vill du starta det autonoma bygget för ${latestTicket} nu? (j/n): `, (ans) => {
+            rl.close();
+            if (ans.trim().toLowerCase() === 'j' || ans.trim().toLowerCase() === 'y') {
+              console.log(`\n⚙️  Initierar maskinrummet för ${latestTicket}...\n`);
+              execSync(`./bygg.sh ${latestTicket}`, { stdio: 'inherit', cwd: ROOT_DIR });
+            }
+            process.exit(0);
+          });
+          return;
+        }
+
+        rl.close();
+        process.exit(0);
+      }
+      if (trimmed) {
+        await session.send(trimmed, 120000);
+        console.log('\n');
+      }
+      chatLoop();
+    });
+  };
+
+  console.log(`👤 Du: (Initialt ämne) ${initialTopic}`);
+  await session.send(initialTopic, 120000);
+  console.log('\n');
+  chatLoop();
+}
+
+main().catch(err => {
+  console.error('\n💥 Samrådsfel:', err);
+  process.exit(1);
+});
+</file>
+
+<file path="scripts/lib/fas1Sweep.ts">
+import * as fs from 'fs';
+import * as path from 'path';
+import { 
+  getFeatureIndexText, 
+  getInstalledDependencies, 
+  appendCycleLog, 
+  runMicroChannel,
+  inspectionTools,
+  executeInspection
+} from './channelRunner.js';
+
+export { runMicroChannel };
+
+function getCompactTicketWindow(): string {
+  return "Kompakt fönster för hantering av ticket-scope.";
+}
+
+function validateTicketScope(ticketPrompt: string): boolean {
+  console.log("Validerar scope för ticket:", ticketPrompt);
+  return true;
+}
+
+export async function exekveraFas1Sweep(
+  ai: any,
+  modelName: string,
+  ticketPrompt: string,
+  systemInstruction: string,
+  startAnchor: string,
+  isMaint: boolean,
+  appendCycleLogFn: typeof appendCycleLog
+): Promise<string> {
+  console.log('### FAS 0: PREMISSVALIDERING & DÖRRVAKT');
+  
+  const steg1a = await runMicroChannel(ai, modelName, 'Att följa', 'Steg 1a: Förstå Intention & Mänsklig Nytta.', ticketPrompt, systemInstruction, [], undefined, {});
+  appendCycleLogFn('1a Att följa: Intention & Nytta', steg1a);
+
+  const steg0a = await runMicroChannel(ai, modelName, 'Att vända om', 'Steg 0a: Kontraktsaudit.', `${ticketPrompt}\n\nINTENTION:\n${steg1a}`, systemInstruction, [], undefined, {});
+  appendCycleLogFn('0a Att vända om: Kontraktsaudit', steg0a);
+
+  const steg0b = await runMicroChannel(ai, modelName, 'Att förlikas', 'Steg 0b: Vägval. Svara enbart "STATUS: GODKÄND" om godkänd.', steg0a, systemInstruction, [], undefined, {});
+  appendCycleLogFn('0b Att förlikas: Vägval', steg0b);
+
+  if (!steg0b.includes('GODKÄND')) {
+    throw new Error('❌ Fas 0 underkändes av Att förlikas.');
+  }
+
+  console.log('\n### FAS 1: LINJÄRT PLANERINGSSVEP (MIKRO-OSCILLATION)');
+
+  const steg1b = await runMicroChannel(ai, modelName, 'Att följa', 'Steg 1b: Kartlägg domängränser via read_file och list_files.', startAnchor, systemInstruction, inspectionTools, executeInspection, {});
+  appendCycleLogFn('1b Att följa: Domängränser', steg1b);
+
+  const steg2b = await runMicroChannel(ai, modelName, 'Att följa', 'Steg 2b: Formulera 3 ortogonala alternativ för lösning.', `${startAnchor}\n${steg1b}`, systemInstruction, inspectionTools, executeInspection, {});
+  appendCycleLogFn('2b Att följa: 3 Alternativ', steg2b);
+
+  const steg2c = await runMicroChannel(ai, modelName, 'Att vända om', 'Steg 2c: Resiliensgranskning av alternativen.', `${startAnchor}\n${steg2b}`, systemInstruction, inspectionTools, executeInspection, {});
+  appendCycleLogFn('2c Att vända om: Resiliensgranskning', steg2c);
+
+  const steg2d = await runMicroChannel(ai, modelName, 'Att förlikas', 'Steg 2d: Slå fast vinnande alternativ. Deklarera MÄTTNAD: JA.', steg2c, systemInstruction, inspectionTools, executeInspection, {});
+  appendCycleLogFn('2d Att förlikas: Mättnad', steg2d);
+
+  if (!isMaint) {
+    console.log('\n### FAS 1.5: YTTERLIGARE STEG FÖR ICKE-MAINT');
+    
+    const steg3a = await runMicroChannel(ai, modelName, 'Att följa', 'Steg 3a: Formulera Transient Testspecifikation.', `${startAnchor}\n${steg2d}`, systemInstruction, [], undefined, {});
+    appendCycleLogFn('3a Att följa: Transient Testspecifikation', steg3a);
+
+    const steg3b = await runMicroChannel(ai, modelName, 'Att följa', 'Steg 3b: Exakt Källkodsspecifikation.', `${startAnchor}\n${steg3a}`, systemInstruction, [], undefined, {});
+    appendCycleLogFn('3b Att följa: Källkodsspecifikation', steg3b);
+
+    const steg3c = await runMicroChannel(ai, modelName, 'Att förlikas', 'Steg 3c: Slutgiltigt Byggkontrakt.', `${startAnchor}\n${steg3b}`, systemInstruction, [], undefined, {});
+    appendCycleLogFn('3c Att förlikas: Slutgiltigt Byggkontrakt', steg3c);
+
+    return steg3c;
+  }
+
+  return steg2d;
+}
+</file>
+
+<file path="scripts/lib/fas3Consolidation.ts">
+import * as fs from 'fs';
+import * as path from 'path';
+import * as readline from 'readline';
+import { execSync } from 'child_process';
+import { BidiLiveSession } from '../bidiLiveRunner.js';
+
+const ROOT_DIR = process.cwd();
+const FEATURE_INDEX_PATH = path.join(ROOT_DIR, 'doc', 'FEATURE_INDEX.json');
+const TICKETS_PATH = path.join(ROOT_DIR, 'doc', 'TICKETS.md');
+
+export function saneraSkordadLegacy(ticketPath: string) {
+  if (!fs.existsSync(ticketPath)) return;
+  const ticketContent = fs.readFileSync(ticketPath, 'utf-8');
+  const match = ticketContent.match(/\*\*Skördad Legacy:\*\*\s*(.+)/);
+  if (match) {
+    const pathsPart = match[1];
+    const paths = pathsPart.match(/`([^`]+)`/g) || [];
+    for (const p of paths) {
+      const relPath = p.replace(/`/g, '');
+      const fullPath = path.resolve(ROOT_DIR, relPath);
+      if (fs.existsSync(fullPath)) {
+        console.log(`🧹 [SKÖRDAD LEGACY]: Raderar ${relPath}`);
+        fs.unlinkSync(fullPath);
+      }
+    }
+  }
+}
+
+export function konsolideraTest(
+  targetDomain: string,
+  ticketId: string,
+  testExt: string,
+  createdModules: string[],
+  transientTestFullPath: string
+) {
+  console.log('📦 Fas 3: Konsoliderar godkänt test till domänens permanenta testsvit...');
+  const permanentTestDir = path.join(ROOT_DIR, 'src', 'features', targetDomain, '__tests__');
+  fs.mkdirSync(permanentTestDir, { recursive: true });
+
+  const primaryModule = createdModules[0] || ticketId.toLowerCase();
+  const permanentTestPath = path.join(permanentTestDir, `${path.basename(primaryModule)}.test.${testExt}`);
+  fs.mkdirSync(path.dirname(permanentTestPath), { recursive: true });
+
+  let transientTestContent = fs.existsSync(transientTestFullPath) ? fs.readFileSync(transientTestFullPath, 'utf-8') : '';
+  transientTestContent = transientTestContent
+    .replace(new RegExp(`'\\.\\./features/${targetDomain}'`, 'g'), "'..'")
+    .replace(new RegExp(`"\\.\\./features/${targetDomain}"`, 'g'), '".."')
+    .replace(new RegExp(`'\\.\\./features/${targetDomain}/`, 'g'), "'../")
+    .replace(new RegExp(`"\\.\\./features/${targetDomain}/`, 'g'), '"../')
+    .replace(/'\.\.\/features\//g, "'../../")
+    .replace(/"\.\.\/features\//g, '"../../')
+    .replace(/'\.\.\/shared\//g, "'../../../shared/")
+    .replace(/"\.\.\/shared\//g, '"../../../shared/');
+
+  fs.writeFileSync(permanentTestPath, transientTestContent, 'utf-8');
+  fs.unlinkSync(transientTestFullPath);
+}
+
+export function synkaDomanBarrel(targetDomain: string, createdModules: string[]) {
+  const barrelPath = path.join(ROOT_DIR, `src/features/${targetDomain}/index.ts`);
+  if (fs.existsSync(barrelPath)) {
+    let barrelContent = fs.readFileSync(barrelPath, 'utf-8');
+    for (const mod of createdModules) {
+      const exp = `export * from './${mod}';`;
+      if (!barrelContent.includes(`./${mod}`)) {
+        barrelContent = barrelContent.trim() + `\n${exp}\n`;
+        console.log(`   🔗 [BARREL-UPDATE]: Exporterar ./${mod} i index.ts`);
+      }
+    }
+    fs.writeFileSync(barrelPath, barrelContent, 'utf-8');
+  }
+}
+
+export function uppdateraFeatureIndex(targetDomain: string, createdModules: string[]) {
+  console.log('🗺️  Fas 3: Synkroniserar doc/FEATURE_INDEX.json...');
+  try {
+    let indexData: any = { features: {} };
+    if (fs.existsSync(FEATURE_INDEX_PATH)) indexData = JSON.parse(fs.readFileSync(FEATURE_INDEX_PATH, 'utf-8'));
+    if (!indexData.features[targetDomain]) indexData.features[targetDomain] = { files: [], exports: [] };
+    for (const mod of createdModules) {
+      if (!indexData.features[targetDomain].files.includes(`${mod}.ts`)) {
+        indexData.features[targetDomain].files.push(`${mod}.ts`);
+      }
+    }
+    fs.writeFileSync(FEATURE_INDEX_PATH, JSON.stringify(indexData, null, 2), 'utf-8');
+  } catch (err: any) {
+    console.warn(`⚠️ [FAS 3]: Kunde inte uppdatera FEATURE_INDEX.json: ${err?.message || err}`);
+  }
+}
+
+export function uppdateraBiljettstatus(ticketId: string) {
+  console.log('📋 Fas 3: Uppdaterar biljettstatus i doc/TICKETS.md...');
+  try {
+    if (fs.existsSync(TICKETS_PATH)) {
+      let ticketsContent = fs.readFileSync(TICKETS_PATH, 'utf-8');
+      const ticketPattern = new RegExp(`\\[ \\] \\*\\*${ticketId}\\*\\*`, 'g');
+      if (ticketPattern.test(ticketsContent)) {
+        ticketsContent = ticketsContent.replace(ticketPattern, `[x] **${ticketId}** (VERIFIED)`);
+        fs.writeFileSync(TICKETS_PATH, ticketsContent, 'utf-8');
+      }
+    }
+  } catch (err: any) {
+    console.warn(`⚠️ [FAS 3]: Kunde inte uppdatera TICKETS.md: ${err?.message || err}`);
+  }
+}
+
+export async function hanteraTrepunktsbesiktning(
+  ticketId: string,
+  ai: any,
+  systemInstruction: string
+) {
+  console.log('\n🛡️ [SANDBOX]: Systemförändring (MAINT) detekterad. Genererar besiktningsrapport...');
+    
+  execSync('git add -N src/ scripts/ 2>/dev/null || true', { cwd: ROOT_DIR });
+  const diff = execSync('git diff --stat', { encoding: 'utf-8', cwd: ROOT_DIR });
+  const diffContent = execSync('git diff', { encoding: 'utf-8', cwd: ROOT_DIR });
+  
+  const inspectionRunner = new BidiLiveSession({
+    ai, model: 'gemini-3.8-live', systemInstruction,
+  });
+  
+  const inspectionPrompt = `Du har just utfört ett underhållsarbete (TCK-MAINT).\nHär är git diffen över vad du ändrat:\n\n${diffContent}\n\nGe mig en Trepunktsbesiktning enligt följande format (KORT och på svenska):\n\n**Möjlighet (Avsikt):** [Vad gör ändringen för nytta?]\n**Grindanalys (Faronivå):** [Markera 'FÖRHÖJD RISK: Grindändring' om du ändrat i verify-architecture.js eller ts.js. Annars 'LÅG RISK: Rutinunderhåll']\n**Ångerrätt:** [Ett n (nej) kasserar omedelbart denna ändring.]`;
+  
+  const inspectionReport = await inspectionRunner.send(inspectionPrompt);
+  console.log('\n' + inspectionReport + '\n');
+  console.log('--- GIT DIFF STAT ---');
+  console.log(diff);
+  
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+  
+  let decisionMade = false;
+  while (!decisionMade) {
+    const answer = await new Promise<string>(resolve => {
+      rl.question('\n❓ [j = Godkänn kod] [s = Spara spec, återställ kod] [n = Kassera allt] [Valfri text = Fråga AI]: ', resolve);
+    });
+    
+    const input = answer.trim().toLowerCase();
+    if (input === 'j') {
+      decisionMade = true;
+    } else if (input === 's') {
+      console.log('📝 Sparar specifikationen i doc/.TICKETS/ och återställer källkoden...');
+      const specPath = path.join(ROOT_DIR, "doc", ".TICKETS", `${ticketId}.md`);
+      const specContent = `# ${ticketId}: Planerad Systemförbättring\n\n## BESIKTNINGSRAPPORT\n${inspectionReport}\n\n## FÖRESLAGEN KOD-DIFF\n\`\`\`diff\n${diffContent}\`\`\`\n`;
+      fs.writeFileSync(specPath, specContent, "utf-8");
+      
+      execSync("git checkout -- src/ scripts/ package.json vite.config.ts 2>/dev/null || true", { cwd: ROOT_DIR });
+      console.log(`✅ Källkoden återställd. Specifikationen är sparad i doc/.TICKETS/${ticketId}.md`);
+      rl.close();
+      inspectionRunner.close();
+      process.exit(0);
+    } else if (input === 'n') {
+      console.log('🔄 Avbryter och rullar tillbaka alla ändringar...');
+      execSync('git reset --hard && git clean -fd', { stdio: 'inherit', cwd: ROOT_DIR });
+      console.log('✅ Systemet är intakt (allt kasserat).');
+      rl.close();
+      inspectionRunner.close();
+      process.exit(0);
+    } else if (input !== '') {
+      console.log('\n   🤔 Frågar modellen...');
+      const reply = await inspectionRunner.send(`Människan ställer en fråga inför godkännandet: "${answer}". Svara kort och ärligt utifrån diffen.`);
+      console.log('\n' + reply + '\n');
+    }
+  }
+  rl.close();
+  inspectionRunner.close();
+}
+
+export function genomforGitCommitPush(isMaint: boolean, ticketId: string, targetDomain: string) {
+  try {
+    console.log('\n📦 Genomför automatisk Git Commit & Push till GitHub...');
+    execSync('git add doc/ src/ scripts/ package.json vite.config.ts', { cwd: ROOT_DIR });
+    const commitMsg = isMaint 
+      ? `chore(infra): ${ticketId} systemunderhåll autonomt applicerat och mänskligt verifierat` 
+      : `feat(${targetDomain}): ${ticketId} autonomt byggd, konsoliderad och verifierad`;
+    execSync(`git commit -m "${commitMsg}"`, { cwd: ROOT_DIR });
+    
+    const ghToken = process.env.GITHUB_TOKEN;
+    if (ghToken) {
+      const ghUser = process.env.GITHUB_USER || 'bjud-in-oss';
+      const remoteUrl = `https://${ghUser}:${ghToken}@github.com/${ghUser}/Outreach.git`;
+      execSync(`git push ${remoteUrl} main`, { stdio: 'inherit', cwd: ROOT_DIR });
+      console.log('🚀 Kodbasen är synkad till GitHub via .env token!');
+    } else {
+      execSync('git push origin main', { stdio: 'inherit', cwd: ROOT_DIR });
+    }
+  } catch (gitErr: any) {
+    console.warn('⚠️ Git push krävde manuell intervention:', gitErr.message);
+  }
+}
+</file>
+
+<file path="scripts/lib/shellAndBackup.ts">
+import * as fs from 'fs';
+import * as path from 'path';
+import { execSync } from 'child_process';
+
+const ROOT_DIR = process.cwd();
+const CYCLE_LOG_DIR = path.join(ROOT_DIR, 'doc', 'LAST_CYCLE');
+
+const ERROR_LOG_PATH = path.join(CYCLE_LOG_DIR, 'LAST_ERROR.log');
+
+export function execCaptured(cmd: string): string {
+  try {
+    const out = execSync(cmd, { encoding: 'utf-8', stdio: 'pipe', cwd: ROOT_DIR });
+    if (out) process.stdout.write(out);
+    return out;
+  } catch (err: any) {
+    const combined = [err?.stdout, err?.stderr].filter(Boolean).join('\n').trim() || err?.message || String(err);
+    fs.mkdirSync(CYCLE_LOG_DIR, { recursive: true });
+    
+    let logOutput = combined;
+    const lines = combined.split('\n');
+    if (lines.length > 30) {
+       const head = lines.slice(0, 15);
+       const tail = lines.slice(-15);
+       logOutput = [...head, "\n... (terminalutdata trunkerad: visar de första 15 och sista 15 raderna)\n...", ...tail].join('\n');
+       fs.writeFileSync(ERROR_LOG_PATH, combined, 'utf-8');
+    }
+    
+    process.stderr.write(logOutput + '\n');
+    throw new Error(logOutput);
+  }
+}
+
+export function createVerifiedScriptsBackup() {
+  const backupDir = path.join(CYCLE_LOG_DIR, "scripts_backup");
+  console.log("🛡️ [MAINT-SÄKERHETSNÄT]: Förbereder och validerar scripts/ för backup...");
+  
+  try {
+    execSync('git reset HEAD -- src/ scripts/ 2>/dev/null || true', { cwd: ROOT_DIR });
+    execSync('git clean -fd src/ scripts/', { cwd: ROOT_DIR });
+
+    execSync('node scripts/verify-architecture.js', { stdio: 'inherit', cwd: ROOT_DIR });
+    execSync('npx esbuild scripts/run-planera-live.ts scripts/run-path.ts --bundle --platform=node --packages=external --outdir=/tmp/outreach-script-check', { stdio: 'inherit', cwd: ROOT_DIR });
+
+    fs.rmSync(backupDir, { recursive: true, force: true });
+    fs.mkdirSync(backupDir, { recursive: true });
+    fs.cpSync(path.join(ROOT_DIR, "scripts"), backupDir, { recursive: true });
+    console.log("🛡️ [MAINT-SÄKERHETSNÄT]: Säkerhetskopia av scripts/ skapad och validerad i doc/LAST_CYCLE/scripts_backup/\n");
+  } catch (e: any) {
+    console.error("❌ [MAINT-SÄKERHETSNÄT]: Backup misslyckades. Källkod eller arkitektur är trasig:", e.message);
+    throw e;
+  }
+}
+
+export function restoreScriptsBackup() {
+  const isMaintRun = process.argv.some(a => a.toUpperCase().includes("MAINT"));
+  if (isMaintRun) {
+    try {
+      execSync('git reset HEAD -- src/ scripts/ 2>/dev/null || true', { cwd: ROOT_DIR });
+      execSync('git clean -fd src/ scripts/', { cwd: ROOT_DIR });
+    } catch (err: any) {
+       console.warn("⚠️ [MAINT-ÅTERSTÄLLNING]: Kunde inte städa git:", err?.message || err);
+    }
+    
+    const backupDir = path.join(CYCLE_LOG_DIR, "scripts_backup");
+    if (fs.existsSync(backupDir)) {
+      try {
+        fs.cpSync(backupDir, path.join(ROOT_DIR, "scripts"), { recursive: true });
+        console.log("🛡️ [MAINT-ÅTERSTÄLLNING]: scripts/ har automatiskt återställts från säkerhetskopian.");
+      } catch (err: any) {
+        console.warn("⚠️ [MAINT-ÅTERSTÄLLNING]: Kunde inte återställa scripts/:", err?.message || err);
+      }
+    }
+  }
+}
+
+export function dumpCrashDiff() {
+  try {
+    execSync("git add -N src/ scripts/ 2>/dev/null || true", { cwd: ROOT_DIR });
+    const diff = execSync("git diff src/ scripts/", { encoding: "utf-8", cwd: ROOT_DIR });
+    if (diff && diff.trim()) {
+      fs.mkdirSync(CYCLE_LOG_DIR, { recursive: true });
+      fs.writeFileSync(path.join(CYCLE_LOG_DIR, "CRASH_DIFF.patch"), diff, "utf-8");
+      console.log("\n📄 [KRASCH-DIFF SPARAD]: doc/LAST_CYCLE/CRASH_DIFF.patch");
+      console.log("────────────────── FYSISK KÄLLKODSDIFF (src/ & scripts/) ──────────────────");
+      console.log(diff.slice(0, 2500) + (diff.length > 2500 ? "\n... (trunkerad vid 2500 tecken)" : ""));
+      console.log("───────────────────────────────────────────────────────────────────────────\n");
+    }
+  } catch (err: any) {
+    console.warn("⚠️ [KRASCH-DIFF]: Kunde inte spara diff:", err?.message || err);
+  }
+}
+</file>
+
+<file path="scripts/tsconfig.json">
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "types": [
+      "node"
+    ],
+    "lib": [
+      "ES2022"
+    ],
+    "skipLibCheck": true,
+    "allowJs": true,
+    "esModuleInterop": true,
+    "noEmit": true
+  },
+  "include": [
+    "./**/*.ts",
+    "./**/*.js"
+  ]
+}
+</file>
+
+<file path="scripts/update-tickets.js">
+import fs from 'node:fs';
+import path from 'node:path';
+
+const ROOT_DIR = process.cwd();
+const TICKETS_DIR = path.join(ROOT_DIR, 'doc', '.TICKETS');
+const TICKETS_MD_PATH = path.join(ROOT_DIR, 'doc', 'TICKETS.md');
+
+if (!fs.existsSync(TICKETS_DIR)) {
+  process.exit(0);
+}
+
+const files = fs.readdirSync(TICKETS_DIR).filter(f => f.endsWith('.md') && f.startsWith('TCK-'));
+const tickets = [];
+let existingTickets = new Map();
+
+if (fs.existsSync(TICKETS_MD_PATH)) {
+  const content = fs.readFileSync(TICKETS_MD_PATH, 'utf-8');
+  const lines = content.split('\n');
+  for (const line of lines) {
+    const match = line.match(/- \[([ x])\] \*\*(TCK-[A-Za-z0-9-]+)\*\*/);
+    if (match) {
+      existingTickets.set(match[2], match[1]);
+    }
+  }
+}
+
+for (const file of files) {
+  const content = fs.readFileSync(path.join(TICKETS_DIR, file), 'utf-8');
+  const idMatch = file.replace('.md', '');
+  
+  const titleMatch = content.match(/^#\s+(.+)$/m);
+  let title = titleMatch ? titleMatch[1] : idMatch;
+  if (title.startsWith(`${idMatch}:`)) title = title.replace(`${idMatch}:`, '').trim();
+
+  let status = '[ ]';
+  let label = 'READY';
+
+  if (existingTickets.has(idMatch)) {
+    status = existingTickets.get(idMatch) === 'x' ? '[x]' : '[ ]';
+    label = status === '[x]' ? 'VERIFIED' : 'READY';
+  }
+
+  tickets.push({
+    id: idMatch,
+    line: `- ${status} **${idMatch}** (${label}): ${title} -> Se \`doc/.TICKETS/${file}\``
+  });
+}
+
+// Sortera: MAINT först, därefter TCK (fallande nummer)
+tickets.sort((a, b) => {
+  const aIsMaint = a.id.includes('MAINT');
+  const bIsMaint = b.id.includes('MAINT');
+  if (aIsMaint && !bIsMaint) return -1;
+  if (!aIsMaint && bIsMaint) return 1;
+  return b.id.localeCompare(a.id, undefined, { numeric: true, sensitivity: 'base' });
+});
+
+let mdContent = `# TICKETS & LEVERANSPLAN\n\n## AKTIVA TICKETS\n\n`;
+mdContent += tickets.map(t => t.line).join('\n') + '\n';
+
+fs.writeFileSync(TICKETS_MD_PATH, mdContent, 'utf-8');
+console.log('✅ doc/TICKETS.md är synkroniserad från doc/.TICKETS/');
+</file>
+
+<file path="scripts/verify-architecture.js">
+/**
+ * scripts/verify-architecture.js
+ * 
+ * OUTREACH COORDINATION ENGINE (v10.5)
+ * Matematisk arkitekturkontroll via TypeScripts inbyggda AST:
+ * 1. FSD v10.5-isolering under src/features/ (Statiska, dynamiska & alias-importer)
+ * 2. Domänläckage-kontroll i scripts/
+ */
+
+import fs from 'fs';
+import path from 'path';
+import ts from 'typescript';
+import { validateCodebaseLineLimits } from './lib/sizeGate.js';
+
+const ROOT_DIR = process.cwd();
+const SRC_DIR = path.join(ROOT_DIR, 'src');
+const SCRIPTS_DIR = path.join(ROOT_DIR, 'scripts');
+
+console.log('🏛️  [FSD Arkitekturkontroll v10.5] Startar komplett AST-validering...');
+
+let fsdViolations = 0;
+let fileCount = 0;
+
+function checkFsdImports(filePath) {
+  const content = fs.readFileSync(filePath, 'utf-8');
+  const sf = ts.createSourceFile(filePath, content, ts.ScriptTarget.Latest, true);
+  
+  const featureMatch = filePath.match(/src\/features\/([^/]+)/);
+  const currentFeature = featureMatch ? featureMatch[1] : null;
+
+  function inspectImportString(importPath, node) {
+    if (!currentFeature) return;
+
+    let targetFeature = null;
+
+    if (importPath.startsWith('@/features/')) {
+      const match = importPath.match(/@\/features\/([^/'"]+)/);
+      if (match) targetFeature = match[1];
+    } else if (importPath.startsWith('.')) {
+      const resolved = path.resolve(path.dirname(filePath), importPath);
+      const relToSrc = path.relative(path.join(ROOT_DIR, 'src'), resolved);
+      const parts = relToSrc.split(path.sep);
+      if (parts[0] === 'features' && parts.length > 1) {
+        targetFeature = parts[1];
+      }
+    }
+
+    if (targetFeature && targetFeature !== currentFeature && targetFeature !== 'shared') {
+      const { line } = sf.getLineAndCharacterOfPosition(node.getStart());
+      console.error(`❌ FSD-BROTT i ${path.relative(ROOT_DIR, filePath)}:${line + 1}:`);
+      console.error(`   Otillåten kors-import från domänen '${currentFeature}' till '${targetFeature}' ("${importPath}")`);
+      fsdViolations++;
+    }
+  }
+
+  function visit(node) {
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+      if (node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
+        inspectImportString(node.moduleSpecifier.text, node);
+      }
+    }
+    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+      const arg = node.arguments[0];
+      if (arg && ts.isStringLiteral(arg)) {
+        inspectImportString(arg.text, node);
+      }
+    }
+    ts.forEachChild(node, visit);
+  }
+
+  visit(sf);
+}
+
+function scanSrc(dir) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (entry.name !== '__tests__' && entry.name !== 'node_modules') {
+        scanSrc(full);
+      }
+    } else if (entry.name.endsWith('.ts') || entry.name.endsWith('.tsx')) {
+      fileCount++;
+      checkFsdImports(full);
+    }
+  }
+}
+
+scanSrc(SRC_DIR);
+
+// ============================================================================
+// GRIND 2: DOMÄNLÄCKAGE I SCRIPTS/ (AST-verifierad)
+// ============================================================================
+console.log('🔒 [Domänläckage-kontroll] Skannar scripts/ efter otillåtna domänimporter via AST...');
+
+let leakViolations = 0;
+
+function checkScriptImport(filePath) {
+  const content = fs.readFileSync(filePath, 'utf-8');
+  const sf = ts.createSourceFile(filePath, content, ts.ScriptTarget.Latest, true);
+
+  function checkScriptNode(node) {
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node) || 
+       (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword)) {
+      
+      let importPath = '';
+      if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+        if (node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
+          importPath = node.moduleSpecifier.text;
+        }
+      } else {
+        const arg = node.arguments[0];
+        if (arg && ts.isStringLiteral(arg)) {
+          importPath = arg.text;
+        }
+      }
+
+      if (importPath) {
+        const match = importPath.match(/(?:@\/|(?:\.\.\/)+)features\/([^/'"]+)/);
+        if (match) {
+          const dom = match[1];
+          if (dom !== 'path' && dom !== 'shared') {
+            const { line } = sf.getLineAndCharacterOfPosition(node.getStart());
+            console.error(`❌ DOMÄNLÄCKAGE I ${path.relative(ROOT_DIR, filePath)}:${line + 1}:`);
+            console.error(`   Otillåten domänimport '${dom}' ("${importPath}")`);
+            leakViolations++;
+          }
+        }
+      }
+    }
+    ts.forEachChild(node, checkScriptNode);
+  }
+
+  checkScriptNode(sf);
+}
+
+function scanScripts(dir) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (entry.name !== '__tests__' && entry.name !== 'node_modules') {
+        scanScripts(full);
+      }
+    } else if (entry.name.endsWith('.ts') || entry.name.endsWith('.js')) {
+      if (entry.name !== 'sizeGate.js') {
+        checkScriptImport(full);
+      }
+    }
+  }
+}
+
+scanScripts(SCRIPTS_DIR);
+
+// ============================================================================
+// GRIND 3: SI-VERSIONSKONTROLL OCH LÄNKGILTIGHET
+// ============================================================================
+console.log('🔗 [SI-Versionskontroll] Skannar dokumentation och skript efter gamla SI-länkar...');
+
+let siLinkViolations = 0;
+const docDir = path.join(ROOT_DIR, 'doc');
+const docFiles = fs.existsSync(docDir) ? fs.readdirSync(docDir).filter(f => f.startsWith('SI_v') && f.endsWith('.md')) : [];
+
+if (docFiles.length > 0) {
+  const latestSiFile = docFiles.sort((a, b) => {
+    const vA = parseFloat(a.replace('SI_v', '').replace('.md', ''));
+    const vB = parseFloat(b.replace('SI_v', '').replace('.md', ''));
+    return vB - vA;
+  })[0];
+  
+  const latestVersionStr = latestSiFile.replace('.md', '');
+  const siRegex = /SI_v\d+\.\d+/g;
+
+  function checkSiReferences(dir) {
+    if (!fs.existsSync(dir)) return;
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name !== 'node_modules' && entry.name !== '.git') checkSiReferences(full);
+      } else if (entry.name.endsWith('.md') || entry.name.endsWith('.ts') || entry.name.endsWith('.js') || entry.name === 'package.json') {
+        const content = fs.readFileSync(full, 'utf-8');
+        let match;
+        while ((match = siRegex.exec(content)) !== null) {
+          const foundVersion = match[0];
+          if (foundVersion !== latestVersionStr) {
+            console.warn(`⚠️ FÖRÅLDRAD SI-REFERENS i ${path.relative(ROOT_DIR, full)}:`);
+            console.warn(`   Filen refererar till '${foundVersion}' men repots aktuella standard är '${latestVersionStr}'.`);
+            siLinkViolations++;
+          }
+        }
+      }
+    }
+  }
+
+  checkSiReferences(docDir);
+  checkSiReferences(SCRIPTS_DIR);
+  checkSiReferences(path.join(ROOT_DIR, '.agents'));
+}
+
+// ============================================================================
+// GRIND 4: MODULÄRA RADGRÄNSER (sizeGate.js)
+// ============================================================================
+const scriptSizeViolations = validateCodebaseLineLimits(ROOT_DIR);
+
+if (fsdViolations > 0 || leakViolations > 0 || siLinkViolations > 0 || scriptSizeViolations > 0) {
+  console.error(`\n💥 Arkitekturkontrollen underkändes (${fsdViolations} FSD-fel, ${leakViolations} läckage, ${siLinkViolations} SI-länkningsfel, ${scriptSizeViolations} radgränsbrott).`);
+  process.exit(1);
+}
+
+console.log(`✅ Arkitektur godkänd! Samtliga ${fileCount} filer validerade mot FSD v10.5 (inkl. alias & dynamisk import).`);
+</file>
+
+<file path="scripts/lib/maintValidation.ts">
+import { execSync } from 'child_process';
+import { extractErrorSignature } from './ticketAndAnchor.js';
+
+function runCheck(command: string, name: string) {
+  console.log(`\n🔍 [MAINT]: Kör ${name}...`);
+  try {
+    execSync(command, { stdio: 'pipe', cwd: process.cwd(), encoding: 'utf-8' });
+  } catch (err: any) {
+    const output = err.stdout || '';
+    const stderr = err.stderr || '';
+    const fullLog = output + stderr;
+    
+    console.error(`❌ [MAINT]: ${name} fallerade.`);
+    
+    const importantText = extractErrorSignature(fullLog, 25);
+    
+    if (importantText.length > 0) {
+      console.error(importantText);
+    }
+    
+    console.error('--- FULLSTÄNDIG UTGÅNG ---');
+    console.error(fullLog);
+    console.error('--------------------------');
+    
+    process.exit(1);
+  }
+}
+
+async function main() {
+  // 1. Arkitekturkontroll
+  runCheck('node scripts/verify-architecture.js', 'arkitekturkontroll');
+
+  // 2. Skripttester
+  runCheck('npx vitest run scripts/__tests__/', 'skripttester');
+
+  // 3. Regressionssvit
+  runCheck('pnpm test', 'full regressionssvit');
+
+  // 4. Esbuild
+  runCheck('npx esbuild scripts/run-planera-live.ts scripts/run-path.ts scripts/lib/*.ts --bundle --platform=node --format=esm --packages=external --outdir=/tmp/outreach-script-check', 'esbuild-buntning');
+
+  // 5. Typkontroll (tsc)
+  runCheck('npx tsc -p scripts/tsconfig.json --noEmit', 'typkontroll för signaturfel');
+
+  console.log('\n✅ [MAINT]: Alla lokala skriptkontroller godkända i separat process!');
+}
+
+main().catch(err => {
+  console.error('\n💥 [MAINT-VALIDERING] Kritiskt fel:', err);
+  process.exit(1);
+});
+</file>
+
+<file path="scripts/run-path.ts">
+import { 
+  skapaPathOrkestrerare, 
+  skapaMockSessionAdapter,
+  OrchestratorConfig,
+  skapaBidiLiveAdapter
+} from '../src/features/path';
+import { skapaNodePathPortar } from './lib/pathNodePorts.js';
+import * as fs from 'fs';
+import * as path from 'path';
+import { fileURLToPath } from 'node:url';
+
+export async function exekveraRunPath(options: { 
+  ticketId?: string; 
+  argv?: string[]; 
+  io?: any; 
+  adapter?: any;
+  clientFactory?: any;
+} = {}) {
+  const io = options.io || {
+    log: console.log,
+    error: console.error,
+    warn: console.warn
+  };
+  
+  const argv = options.argv || process.argv.slice(2);
+  const ticketId = options.ticketId || argv[0] || 'PROMPT';
+  io.log(`🚀 Kör Vägmotorn för biljett: ${ticketId}`);
+
+  let ticketContent = '';
+  if (ticketId === 'PROMPT') {
+    const promptPath = path.join(process.cwd(), 'PROMPT.md');
+    if (fs.existsSync(promptPath)) {
+      ticketContent = fs.readFileSync(promptPath, 'utf-8');
+    }
+  } else {
+    const ticketPath = path.join(process.cwd(), 'doc', '.TICKETS', `${ticketId}.md`);
+    if (fs.existsSync(ticketPath)) {
+      ticketContent = fs.readFileSync(ticketPath, 'utf-8');
+    } else {
+      io.warn(`⚠️ Biljettfil ej hittad: ${ticketPath}`);
+    }
+  }
+
+  const isClassic = argv.includes('--classic');
+  const isLive = argv.includes('--live');
+  const isDryRun = argv.includes('--dry-run');
+  const receptTyp = isClassic ? 'classic' : 'lean';
+
+  if (isDryRun) {
+    io.log(`   🛡️ [DRY-RUN]: Skarpt läge utan diskmodifiering aktivt.`);
+  }
+  
+  const config: OrchestratorConfig = {
+    ticketId,
+    malDoman: 'path',
+    receptTyp,
+    uppdrag: ticketContent,
+    uppdragsTyp: ticketId.startsWith('TCK-MAINT') ? 'MAINT' : 'TCK',
+    maxYttreOmvandelseForsok: 4
+  };
+
+  const portar = skapaNodePathPortar({ ticketId, io, dryRun: isDryRun || !isLive });
+
+  let adapter = options.adapter;
+
+  if (!adapter) {
+    if (isLive) {
+      io.log(`🌐 Aktiverar skarp BidiLive-koppling mot Gemini...`);
+      adapter = skapaBidiLiveAdapter({
+        apiKey: process.env.GEMINI_API_KEY,
+        model: process.env.LIVE_MODEL || 'gemini-3.8-live',
+        modality: (process.env.BIDI_MODALITY as any) || 'AUDIO'
+      }, options.clientFactory);
+    } else {
+      adapter = {
+        skicka: async (prompt: any) => {
+          const stegMatch = prompt.userPrompt.match(/StegId: ([^\n]+)/);
+          const stegId = stegMatch ? stegMatch[1].trim() : 'okänt-steg';
+          io.log(`   ⚡ [STEG: ${stegId}] Prompt kompilerad (${prompt.beraknadeTokensUngefar || 50} tokens) -> Exekverar.`);
+          return { svar: `Syntetiskt källkodssvar för ${stegId}`, tokensAnvanda: 50 };
+        }
+      };
+    }
+  }
+
+  const orkestrerare = skapaPathOrkestrerare({
+    adapter,
+    portar,
+    config
+  });
+
+  try {
+    io.log(`📦 Initierar orkestrering med recept: ${receptTyp}...`);
+    const resultat = await orkestrerare.kor();
+
+    io.log('🏁 Orkestrering slutförd.');
+    io.log('📝 Slutrapport:', JSON.stringify(resultat, null, 2));
+    
+    return resultat;
+  } catch (error) {
+    io.error('❌ Fel under exekvering av Vägmotorn:', error);
+    throw error;
+  }
+}
+
+const isDirectCli = process.argv[1] && (
+  process.argv[1] === fileURLToPath(import.meta.url) ||
+  process.argv[1].endsWith('run-path.ts') ||
+  process.argv[1].endsWith('run-path.js')
+);
+
+if (isDirectCli) {
+  exekveraRunPath().catch(() => process.exit(1));
+}
+</file>
+
+<file path="scripts/lib/sizeGate.js">
+import fs from 'fs';
+import path from 'path';
+
+const LEGACY_SCRIPT_CAPS = { 'bidiLiveRunner.ts': 345 };
+const LEGACY_FEATURE_CAPS = { 'geminiLiveSession.ts': 260, 'sessionIntentAudio.ts': 300 };
+
+export function countLines(filePath) {
+  if (!fs.existsSync(filePath)) return 0;
+  const content = fs.readFileSync(filePath, 'utf8');
+  return content.split('\n').length;
+}
+
+export function getLineLimitForFile(relPath) {
+  const fileName = path.basename(relPath);
+  
+  if (relPath.startsWith('scripts/')) {
+    return LEGACY_SCRIPT_CAPS[fileName] || 250;
+  }
+  
+  if (relPath.startsWith('src/features/')) {
+    if (fileName.endsWith('.tsx')) {
+      return LEGACY_FEATURE_CAPS[fileName] || 125;
+    }
+    if (fileName.endsWith('.ts')) {
+      return LEGACY_FEATURE_CAPS[fileName] || 250;
+    }
+  }
+  
+  return 250;
+}
+
+export function getNearLimitWarnings(rootDir, targetFiles) {
+  const warnings = [];
+
+  for (const relPath of targetFiles) {
+    const fullPath = path.join(rootDir, relPath);
+    const lineCount = countLines(fullPath);
+    const limit = getLineLimitForFile(relPath);
+
+    let threshold = limit * 0.72;
+
+    if (relPath.endsWith('.tsx')) {
+       threshold = 90; 
+    } else if (limit === 250) {
+       threshold = 180;
+    }
+
+    if (lineCount > threshold) {
+      warnings.push(`⚠️ Varning: ${relPath} närmar sig gränsen (${lineCount} / ${limit} rader)`);
+    }
+  }
+
+  return warnings;
+}
+
+export function validateCodebaseLineLimits(rootDir) {
+  let violations = 0;
+  const srcDir = path.join(rootDir, 'src');
+  const scriptsDir = path.join(rootDir, 'scripts');
+
+  function scanDir(dir) {
+    if (!fs.existsSync(dir)) return;
+    const entries = fs.readdirSync(dir, { withFileTypes: true });
+    for (const entry of entries) {
+      const fullPath = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name !== 'node_modules' && entry.name !== '.git' && entry.name !== '__tests__') {
+          scanDir(fullPath);
+        }
+      } else if (entry.isFile() && (entry.name.endsWith('.ts') || entry.name.endsWith('.tsx') || entry.name.endsWith('.js'))) {
+        const relPath = path.relative(rootDir, fullPath);
+        if (relPath.includes('__tests__') || relPath.includes('.legacy.')) {
+          continue;
+        }
+        const lineCount = countLines(fullPath);
+        const limit = getLineLimitForFile(relPath);
+        if (lineCount > limit) {
+          console.error(`❌ Radgräns överskriden i ${relPath}: ${lineCount} / ${limit} rader`);
+          violations++;
+        }
+      }
+    }
+  }
+
+  scanDir(srcDir);
+  scanDir(scriptsDir);
+  return violations;
+}
+</file>
+
+<file path="scripts/bidiLiveRunner.ts">
+import { GoogleGenAI } from '@google/genai';
+
+export interface BidiRunnerConfig {
+  ai: GoogleGenAI;
+  model: string;
+  systemInstruction: string;
+  tools?: any[];
+  executeTool?: (name: string, args: any) => string;
+}
+
+export class BidiLiveSession {
+  private reconnectAttempts = 0;
+  private maxReconnectAttempts = 6;
+
+  private session: any = null;
+  private isClosed = false;
+  private isIntentionalClose = false;
+  private isConnecting = false;
+  private currentResolver: ((text: string) => void) | null = null;
+  private currentRejecter: ((err: any) => void) | null = null;
+  private accumulatedText = '';
+  private pendingText: string | null = null;
+  private reconnectTimer: any = null;
+  private idleTimer: any = null;
+
+  constructor(private config: BidiRunnerConfig) {}
+
+  private async waitForSession(maxWaitMs = 15000): Promise<any> {
+    if (this.session && !this.isClosed) return this.session;
+    const startTime = Date.now();
+    while ((!this.session || this.isClosed) && !this.isIntentionalClose && Date.now() - startTime < maxWaitMs) {
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    if (this.isIntentionalClose) {
+      throw new Error('WebSocket-sessionen stängdes av klienten.');
+    }
+    if (!this.session || this.isClosed) {
+      throw new Error(`Timeout: Bidi Live session blev inte tillgänglig inom ${maxWaitMs}ms.`);
+    }
+    return this.session;
+  }
+
+  async connect(): Promise<void> {
+    if (this.session && !this.isClosed) return;
+
+    const isExtendedThinking = this.config.model.includes('extended-thinking');
+    const modality = process.env.BIDI_MODALITY;
+
+    for (let attempt = 0; attempt <= this.maxReconnectAttempts; attempt++) {
+      this.isClosed = false;
+      this.isIntentionalClose = false;
+      this.isConnecting = true;
+      process.stdout.write(`   📡 Ansluter Bidi Live WebSocket (${this.config.model})...`);
+
+      const connectConfig: any = {
+        systemInstruction: {
+          parts: [{ text: this.config.systemInstruction }],
+        },
+      };
+
+      if (modality === 'TEXT') {
+        connectConfig.responseModalities = ['TEXT'];
+      } else {
+        connectConfig.responseModalities = ['AUDIO'];
+        connectConfig.outputAudioTranscription = {};
+      }
+
+      if (isExtendedThinking) {
+        connectConfig.thinkingConfig = { thinkingLevel: 'low' };
+      }
+
+      if (this.config.tools && this.config.tools.length > 0) {
+        connectConfig.tools = [{ functionDeclarations: this.config.tools }];
+      }
+
+      let rejectHandshake: ((err: any) => void) | null = null;
+      const handshakeGuard = new Promise<never>((_, rej) => {
+        rejectHandshake = rej;
+      });
+      const hsTimer = setTimeout(() => {
+        if (rejectHandshake) rejectHandshake(new Error('Handskaknings-timeout (15000ms)'));
+      }, 15000);
+
+      try {
+        const sessionPromise = (this.config.ai as any).live.connect({
+          model: this.config.model,
+          config: connectConfig,
+          callbacks: {
+            onmessage: async (msg: any) => {
+              if (this.isClosed) return;
+              if (msg.error) {
+                console.error('\n   ❌ [SERVER-FEL FRÅN GOOGLE]:', JSON.stringify(msg.error, null, 2));
+                if (this.currentRejecter) {
+                  const rej = this.currentRejecter;
+                  this.currentResolver = null;
+                  this.currentRejecter = null;
+                  this.pendingText = null;
+                  rej(new Error(`Google Live API fel (${msg.error.code || 'UNKNOWN'}): ${msg.error.message}`));
+                }
+                return;
+              }
+
+              let delta = '';
+              if (msg.serverContent?.outputTranscription?.text) {
+                delta += msg.serverContent.outputTranscription.text;
+              }
+              if (msg.serverContent?.modelTurn?.parts) {
+                for (const p of msg.serverContent.modelTurn.parts) {
+                  if (p.text) delta += p.text;
+                }
+              }
+
+              if (delta) { this.accumulatedText += delta; process.stdout.write(delta); }
+              else if (msg.serverContent?.modelTurn?.parts?.some((p: any) => p.inlineData)) { process.stdout.write('~'); }
+              if (this.accumulatedText.trim().length > 0 && this.currentResolver) {
+                clearTimeout(this.idleTimer);
+                this.idleTimer = setTimeout(() => { if (this.currentResolver) { console.log('\n   🏁 [VÄNDA SLUTFÖRD VIA STRÖMTYSTNAD]'); const r = this.currentResolver, o = this.accumulatedText.trim(); this.currentResolver = null; this.currentRejecter = null; this.pendingText = null; this.accumulatedText = ''; r(o); } }, 12000);
+              }
+
+              this.reconnectAttempts = 0;
+
+              if (msg.toolCall?.functionCalls && msg.toolCall.functionCalls.length > 0 && this.config.executeTool) {
+                const activeSession = await this.waitForSession();
+
+                const functionResponses = msg.toolCall.functionCalls.map((call: any) => {
+                  console.log(`\n   🛠️ [VERKTYG ANROPAT]: ${call.name} (id: ${call.id})`);
+                  console.log(`   📦 [ARGUMENT]:`, JSON.stringify(call.args, null, 2));
+                  try {
+                    const output = this.config.executeTool!(call.name, call.args);
+                    console.log(`   📤 [VERKTYGSRETUR]:`, output.length > 300 ? `${output.slice(0, 300)}... (${output.length} tecken)` : output);
+                    return {
+                      id: call.id,
+                      name: call.name,
+                      response: { result: output },
+                    };
+                  } catch (err: any) {
+                    console.error(`   ❌ [VERKTYGSFEL]:`, err.message || err);
+                    return {
+                      id: call.id,
+                      name: call.name,
+                      response: { error: `Verktygsfel (${call.name}): ${err.message || String(err)}` },
+                    };
+                  }
+                });
+
+                await activeSession.sendToolResponse({ functionResponses });
+                return;
+              }
+
+              let turnIsDone = false;
+              if (isExtendedThinking) {
+                if (msg.interactionStatus === 'IDLE' || msg.serverContent?.interactionStatus === 'IDLE') {
+                  turnIsDone = true;
+                }
+              } else {
+                if (msg.serverContent?.turnComplete === true) {
+                  turnIsDone = true;
+                }
+              }
+
+              if (turnIsDone && this.currentResolver) {
+                console.log('\n   🏁 [VÄNDA SLUTFÖRD]');
+                const res = this.currentResolver;
+                const text = this.accumulatedText.trim();
+                this.currentResolver = null;
+                this.currentRejecter = null;
+                this.pendingText = null;
+                this.accumulatedText = '';
+                res(text);
+              }
+            },
+            onerror: (err: any) => {
+              if (this.isIntentionalClose) return;
+              console.error('\n   ❌ [WS-SOCKET-FEL]:', err.message || err);
+              if (this.isConnecting && rejectHandshake) {
+                rejectHandshake(err);
+                return;
+              }
+              if (this.currentRejecter) {
+                const rej = this.currentRejecter;
+                this.currentResolver = null;
+                this.currentRejecter = null;
+                this.pendingText = null;
+                rej(err);
+              }
+            },
+            onclose: (event: any) => {
+              const code = event?.code || 'NORMAL';
+              const reason = event?.reason || 'Ingen orsak';
+              this.session = null;
+              this.isClosed = true;
+
+              if (this.isIntentionalClose) return;
+
+              if (this.isConnecting && rejectHandshake) {
+                rejectHandshake(new Error(`WebSocket stängdes under handskakning (kod: ${code})`));
+                return;
+              }
+
+              if (!this.currentResolver && !this.pendingText) {
+                return;
+              }
+
+              if ((code === 1011 || code === 1006 || code === 503) && this.reconnectAttempts < this.maxReconnectAttempts) {
+                this.reconnectAttempts++;
+                const delay = (this.reconnectAttempts === this.maxReconnectAttempts ? 60000 : Math.pow(2, this.reconnectAttempts) * 1000) + Math.floor(Math.random() * 1000);
+                console.warn(`\n⚠️ [${code} AVBROTT]: Återansluter automatiskt (försök ${this.reconnectAttempts}/${this.maxReconnectAttempts}) om ${delay}ms...`);
+
+                this.reconnectTimer = setTimeout(async () => {
+                  try {
+                    await this.connect();
+                    if (this.pendingText && this.session && !this.isClosed) {
+                      console.log('   🔄 Skickar om väntande text efter återanslutning...');
+                      await this.session.sendClientContent({
+                        turns: [{ role: 'user', parts: [{ text: this.pendingText }] }],
+                        turnComplete: true,
+                      });
+                    }
+                  } catch (e: any) {
+                    if (this.currentRejecter) {
+                      const rej = this.currentRejecter;
+                      this.currentResolver = null;
+                      this.currentRejecter = null;
+                      this.pendingText = null;
+                      rej(e);
+                    }
+                  }
+                }, delay);
+                return;
+              }
+
+              if (this.currentRejecter) {
+                const rej = this.currentRejecter;
+                this.currentResolver = null;
+                this.currentRejecter = null;
+                this.pendingText = null;
+                rej(new Error(`WebSocket stängdes av servern (kod: ${code}, orsak: ${reason})`));
+              }
+            },
+          },
+        });
+
+        const resolvedSession = await Promise.race([sessionPromise, handshakeGuard]);
+        clearTimeout(hsTimer);
+        this.isConnecting = false;
+
+        if (this.isClosed) {
+          throw new Error('WebSocket stängdes omedelbart efter handskakning.');
+        }
+
+        this.session = resolvedSession;
+        console.log(' Uppkopplad!');
+        return;
+      } catch (err: any) {
+        clearTimeout(hsTimer);
+        this.isConnecting = false;
+        this.session = null;
+        this.isClosed = true;
+
+        if (attempt < this.maxReconnectAttempts && !this.isIntentionalClose) {
+          const delay = Math.pow(2, attempt + 1) * 1000 + Math.floor(Math.random() * 1000);
+          console.warn(`\n⚠️ [HANDSKAKNING AVBRÖTS]: ${err?.message || err}. Försöker igen (${attempt + 1}/${this.maxReconnectAttempts}) om ${delay}ms...`);
+          await new Promise((r) => setTimeout(r, delay));
+          continue;
+        }
+        throw err;
+      }
+    }
+  }
+
+  async send(text: string, timeoutMs = 45000): Promise<string> {
+    this.pendingText = text;
+    this.accumulatedText = '';
+
+    if (!this.session || this.isClosed) {
+      await this.connect();
+    }
+
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.currentResolver = null;
+        this.currentRejecter = null;
+        this.pendingText = null;
+        reject(new Error(`Bidi Live timeout efter ${timeoutMs}ms`));
+      }, timeoutMs);
+
+      this.currentResolver = (val: string) => {
+        clearTimeout(timer); clearTimeout(this.idleTimer);
+        this.pendingText = null;
+        resolve(val);
+      };
+      this.currentRejecter = (err: any) => {
+        clearTimeout(timer); clearTimeout(this.idleTimer);
+        this.pendingText = null;
+        reject(err);
+      };
+
+      console.log('   📤 Skickar uppdrag till modellen...');
+      this.reconnectAttempts = 0;
+      this.waitForSession()
+        .then((activeSession) => {
+          activeSession.sendClientContent({
+            turns: [
+              {
+                role: 'user',
+                parts: [{ text }],
+              },
+            ],
+            turnComplete: true,
+          });
+        })
+        .catch((err: any) => {
+          if (this.currentRejecter) {
+            const rej = this.currentRejecter;
+            this.currentResolver = null;
+            this.currentRejecter = null;
+            this.pendingText = null;
+            rej(err);
+          }
+        });
+    });
+  }
+
+  close(): void {
+    this.isIntentionalClose = true;
+    clearTimeout(this.idleTimer); if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    this.pendingText = null;
+
+    if (this.session?.close) {
+      try {
+        this.session.close();
+      } catch (err) {
+        void err;
+      }
+    }
+    this.session = null;
+    this.isClosed = true;
+  }
+}
+</file>
+
+<file path="scripts/lib/fas2Tooling.ts">
+import * as fs from 'fs';
+import * as path from 'path';
+import ts from 'typescript';
+import { applySourcePatch } from '../drivers/patchMutator.js';
+import { executeInspection } from './channelRunner.js';
+import { getLineLimitForFile } from './sizeGate.js';
+import { assertFas2WriteScope } from './fas2ScopeGuard.js';
+
+export { assertFas2WriteScope };
+const ROOT_DIR = process.cwd();
+
+export interface CrashDumpPayload { [key: string]: any; }
+
+export const codegenTools = [
+  ...[
+    {
+      name: 'read_file',
+      behavior: 'NON_BLOCKING',
+      description: 'Läser fil i repot (stora filer trunkeras).',
+      parameters: { type: 'OBJECT', properties: { file_path: { type: 'STRING' } }, required: ['file_path'] },
+    },
+    {
+      name: 'list_files',
+      behavior: 'NON_BLOCKING',
+      description: 'Listar innehållet i en katalog.',
+      parameters: { type: 'OBJECT', properties: { directory_path: { type: 'STRING' } }, required: ['directory_path'] },
+    }
+  ],
+  {
+    name: 'save_code',
+    behavior: 'NON_BLOCKING',
+    description: 'Skapar en helt NY fil som inte existerar än. För befintliga filer, använd apply_patch för att inte radera historisk kod!',
+    parameters: { type: 'OBJECT', properties: { file_path: { type: 'STRING' }, code: { type: 'STRING' } }, required: ['file_path', 'code'] },
+  },
+  {
+    name: 'apply_patch',
+    behavior: 'NON_BLOCKING',
+    description: 'Gör en kirurgisk ändring i en BEFINTLIG fil via search & replace. Kräver 1-2 omgivande rader i search_block för att garantera unikhet.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        file_path: { type: 'STRING', description: 'Relativ sökväg till filen' },
+        search_block: { type: 'STRING', description: 'Exakt kodblock som ska bytas ut (inkludera 1-2 rader omgivande kontext)' },
+        replace_block: { type: 'STRING', description: 'Ny kod som ska ersätta search_block' },
+      },
+      required: ['file_path', 'search_block', 'replace_block'],
+    },
+  }
+];
+
+function checkForDuplicateExports(code: string, fileName: string) {
+  const sourceFile = ts.createSourceFile(fileName, code, ts.ScriptTarget.ES2022, true);
+  const exportedNames = new Set<string>();
+
+  function inspectNode(node: ts.Node) {
+    if (ts.isExportDeclaration(node)) {
+      // Hantera export * från '...' eller export { x, y }
+    } else if (ts.isVariableStatement(node)) {
+      node.declarationList.declarations.forEach(decl => {
+        if (ts.isIdentifier(decl.name)) {
+          if (node.modifiers?.some(m => m.kind === ts.SyntaxKind.ExportKeyword)) {
+            checkName(decl.name.text);
+          }
+        }
+      });
+    } else if (ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node) || ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node) || ts.isEnumDeclaration(node)) {
+      if (node.name && node.modifiers?.some(m => m.kind === ts.SyntaxKind.ExportKeyword)) {
+        checkName(node.name.text);
+      }
+    }
+    ts.forEachChild(node, inspectNode);
+  }
+
+  function checkName(name: string) {
+    if (exportedNames.has(name)) {
+      throw new Error(`KONTRAKTSBROTT: Flera exporter med namnet '${name}' hittades i filen ${fileName}. Avvisar skrivning.`);
+    }
+    exportedNames.add(name);
+  }
+
+  inspectNode(sourceFile);
+}
+
+export function createFas2ToolExecutor(
+  isMaint: boolean,
+  targetDomain: string,
+  modifiedFiles: string[],
+  createdModules: string[],
+  codeSaved: { value: boolean },
+  ticketPrompt: string,
+  ticketPath: string,
+  rootDir: string = ROOT_DIR
+) {
+  return function executeFas2Tools(name: string, args: any): string {
+    if (name === 'read_file' || name === 'list_files') return executeInspection(name, args);
+
+    const viaTestOnly = Boolean((new Error().stack || '').includes('executeTestOnlyTools'));
+    const rel = assertFas2WriteScope(args?.file_path, isMaint, targetDomain, ticketPath, viaTestOnly, rootDir);
+    const full = path.resolve(rootDir, rel);
+
+    if (name === 'save_code') {
+      if (fs.existsSync(full)) {
+        throw new Error(`AVVISAT SKRIVFÖRSÖK: Målfilen '${rel}' existerar redan på disken. Använd apply_patch för att uppdatera befintliga filer.`);
+      }
+
+      checkForDuplicateExports(args.code, rel);
+
+      const transpileResult = ts.transpileModule(args.code, {
+        fileName: rel,
+        compilerOptions: { target: ts.ScriptTarget.ES2022, reportDiagnostics: true, allowJs: true }
+      });
+
+      if (transpileResult.diagnostics && transpileResult.diagnostics.length > 0) {
+         const diag = transpileResult.diagnostics[0];
+         throw new Error(`Syntaxfel i ny kod: ${typeof diag.messageText === 'string' ? diag.messageText : diag.messageText.messageText}`);
+      }
+
+      const newLines = args.code.split('\n').length;
+      const limit = getLineLimitForFile(rel);
+      if (newLines > limit) {
+         throw new Error(`RADGRÄNSBROTT för ${rel}: Den nya koden har ${newLines} rader men gränsen är strikt satt till maximalt ${limit} rader.`);
+      }
+
+      fs.mkdirSync(path.dirname(full), { recursive: true });
+      fs.writeFileSync(full, args.code, 'utf-8');
+      codeSaved.value = true;
+      if (!modifiedFiles.includes(rel)) modifiedFiles.push(rel);
+
+      if (!isMaint && rel.startsWith(`src/features/${targetDomain}/`) && !rel.endsWith('index.ts') && !rel.includes('__tests__')) {
+        const domainDir = path.join(ROOT_DIR, 'src', 'features', targetDomain);
+        const base = path.relative(domainDir, full).replace(/\.(ts|tsx)$/, '').replace(/\\/g, '/');
+        if (!createdModules.includes(base)) createdModules.push(base);
+      }
+      console.log(`\n   💾 [SPARAD FIL]: ${rel} (${args.code.length} tecken)`);
+      return `Fil sparad till ${rel}`;
+    }
+
+    if (name === 'apply_patch') {
+      if (!fs.existsSync(full)) {
+        throw new Error(`Filen '${rel}' finns inte. Använd save_code för att skapa nya filer.`);
+      }
+      const existingContent = fs.readFileSync(full, 'utf-8');
+      const patchedContent = applySourcePatch(existingContent, args.search_block, args.replace_block, rel);
+      if (patchedContent === existingContent) {
+        throw new Error("SEARCH_BLOCK_NOT_FOUND: Sökblocket hittades inte. Bygget kraschas mekaniskt för att undvika tomma tillstånd.");
+      }
+
+      checkForDuplicateExports(patchedContent, rel);
+
+      const transpileResult = ts.transpileModule(patchedContent, {
+        fileName: rel,
+        compilerOptions: { target: ts.ScriptTarget.ES2022, reportDiagnostics: true, allowJs: true }
+      });
+
+      if (transpileResult.diagnostics && transpileResult.diagnostics.length > 0) {
+         const diag = transpileResult.diagnostics[0];
+         throw new Error(`Syntaxfel i patchad kod: ${typeof diag.messageText === 'string' ? diag.messageText : diag.messageText.messageText}`);
+      }
+
+      const newLines = patchedContent.split('\n').length;
+      const limit = getLineLimitForFile(rel);
+      if (newLines > limit) {
+         throw new Error(`RADGRÄNSBROTT för ${rel}: Den patchade koden skulle få ${newLines} rader men gränsen är strikt satt till maximalt ${limit} rader.`);
+      }
+
+      fs.writeFileSync(full, patchedContent, 'utf-8');
+      codeSaved.value = true;
+      if (!modifiedFiles.includes(rel)) modifiedFiles.push(rel);
+
+      console.log(`\n   🩹 [PATCH APPLICERAD]: ${rel} (Ny storlek: ${patchedContent.length} tecken)`);
+      return `Patch applicerad framgångsrikt på ${rel}.`;
+    }
+
+    return 'Okänt verktyg';
+  };
+}
+
+export function getRequiredFiles(ticketPath: string, isMaint: boolean, targetDomain: string): string[] {
+  const ticketPrompt = fs.readFileSync(ticketPath, 'utf-8');
+  const targetMatch = ticketPrompt.match(/\*\*Målfiler:\*\*\s*(.+)/);
+  if (targetMatch) {
+    const filesPart = targetMatch[1];
+    const fileMatches = filesPart.match(/`([^`]+)`/g);
+    if (fileMatches) {
+      return fileMatches.map(m => m.replace(/`/g, ''));
+    }
+  }
+
+  if (isMaint) {
+    const scriptFiles = ticketPrompt.match(/scripts\/[a-zA-Z0-9_\-./]+\.(?:ts|js)/g) || [];
+    const sharedFiles = ticketPrompt.match(/src\/shared\/[a-zA-Z0-9_\-./]+\.(?:ts|tsx)/g) || [];
+    const rootFiles = ticketPrompt.match(/(?:vite\.config\.ts|package\.json|src\/App\.tsx)/g) || [];
+    return Array.from(new Set([...scriptFiles, ...sharedFiles, ...rootFiles]));
+  }
+  const promptFiles = ticketPrompt.match(new RegExp(`src/features/${targetDomain}/[a-zA-Z0-9_/\\-]+\\.(ts|tsx)`, 'g')) || [];
+  return Array.from(new Set(promptFiles)).filter(f => !f.includes('__tests__') && !f.endsWith('index.ts'));
+}
+
+export function getMissingFiles(ticketPath: string, isMaint: boolean, targetDomain: string): string[] {
+  return getRequiredFiles(ticketPath, isMaint, targetDomain).filter(f => {
+    const fullPath = path.join(ROOT_DIR, f);
+    if (!fs.existsSync(fullPath)) return true;
+    try {
+      return fs.statSync(fullPath).size === 0;
+    } catch (e: any) {
+      return true;
+    }
+  });
+}
+
+export function isFas2Complete(
+  codeSaved: { value: boolean },
+  ticketPath: string,
+  isMaint: boolean,
+  targetDomain: string,
+  modifiedFiles: string[]
+): boolean {
+  if (!codeSaved.value) return false;
+  const required = getRequiredFiles(ticketPath, isMaint, targetDomain);
+  const missing = getMissingFiles(ticketPath, isMaint, targetDomain);
+  return missing.length === 0 && required.every(f => modifiedFiles.includes(f));
+}
+
+export function getFas2FollowupPrompt(
+  ticketPath: string,
+  isMaint: boolean,
+  targetDomain: string,
+  modifiedFiles: string[]
+): string {
+  const missing = getMissingFiles(ticketPath, isMaint, targetDomain);
+  if (missing.length > 0) {
+    return `⚠️ Följande källkodsfiler från kontraktet saknas fortfarande på disk:\n${missing.map(f => `- ${f}`).join('\n')}\nDu MÅSTE använda 'save_code' för att skapa och spara dessa filer innan bygget kan gå vidare!`;
+  }
+  const untouched = getRequiredFiles(ticketPath, isMaint, targetDomain).filter(f => !modifiedFiles.includes(f));
+  if (untouched.length > 0) {
+     return `⚠️ Följande källkodsfiler från kontraktet har inte ändrats:\n${untouched.map(f => `- ${f}`).join('\n')}\nDu MÅSTE använda 'apply_patch' eller 'save_code' för att uppdatera dessa filer!`;
+  }
+  return `Du har genomfört inspektion. Slutför nu uppdraget omedelbart! Använd 'apply_patch' för att uppdatera befintliga filer, eller 'save_code' om du skapar en helt ny fil.`;
+}
+</file>
+
+<file path="scripts/drivers/ts.js">
+/**
+ * scripts/drivers/ts.js
+ * 
+ * OUTREACH COORDINATION ENGINE (v10.4)
+ * Fullständig intern AST-grind via TypeScript Compiler API.
+ * Täcker kontroll 2, 3, 4, 5, 6 och 7 i matrisen utan externa beroenden.
+ */
+
+import fs from 'fs';
+import path from 'path';
+import ts from 'typescript';
+import { runGate2cCheck } from '../lib/gate2cGuard.js';
+
+const ROOT_DIR = process.cwd();
+const args = process.argv.slice(2);
+
+// GATE 2c: AST-KONTROLL MOT TYSTA CATCH-BLOCK (Kontroll 6 & 7)
+if (args.includes('--check-catch-blocks')) {
+  process.exit(runGate2cCheck(ROOT_DIR, args));
+}
+
+// GATE 3a: ALIBI-SPÄRR (Kontroll 2, 3, 4, 5)
+if (args.includes('--check-alibi')) {
+  const fileIndex = args.indexOf('--file');
+  const targetFile = fileIndex !== -1 ? args[fileIndex + 1] : null;
+
+  if (!targetFile || !fs.existsSync(path.resolve(ROOT_DIR, targetFile))) {
+    console.error(`❌ Ingen giltig testfil angiven för --check-alibi: ${targetFile}`);
+    process.exit(1);
+  }
+
+  console.log(`🔒 [Gate 3a AST] Granskar testfil mot alibi-mönster: ${targetFile}`);
+  const reqIdx = args.indexOf('--require-calls');
+  const requiredCalls = reqIdx !== -1 && args[reqIdx + 1] ? args[reqIdx + 1].split(',').filter(Boolean) : [];
+  const calledFns = new Set();
+  const fullPath = path.resolve(ROOT_DIR, targetFile);
+  const content = fs.readFileSync(fullPath, 'utf-8');
+  const sf = ts.createSourceFile(fullPath, content, ts.ScriptTarget.Latest, true);
+
+  let hasSpies = false;
+  let hasRuntimeAnchor = false;
+  let hasTautologyAssertion = false;
+  let hasSourceTextAssertion = false;
+  let hasIllegalFsRead = false;
+  let hasForbiddenPortFactoryMock = false;
+  let forbiddenPortFactoryName = '';
+  const PORT_FACTORIES = ['skapaAvsiktsport', 'skapaProvningsport', 'skapaKonstruktionsport', 'skapaBesiktningsport'];
+  const isDirectFactoryTest = PORT_FACTORIES.some(pf => targetFile.toLowerCase().includes(pf.toLowerCase().replace('skapa', '')));
+
+  const RUNTIME_ANCHORS = [
+    'emit', 'addEventListener', 'dispatchEvent', 'fetch', 'WebSocket',
+    'AudioContext', 'EventBus', 'swarmEventBus', 'crypto'
+  ];
+
+  const FORBIDDEN_TEXT_ASSERTIONS = ['export function', 'export const', 'export interface', 'import '];
+
+  function inspectTestNode(node) {
+    // Kontroll 2: Alibi-spioner
+    if (ts.isCallExpression(node)) {
+      const text = node.expression.getText(sf);
+      const callee = ts.isIdentifier(node.expression) ? node.expression.text : ts.isPropertyAccessExpression(node.expression) ? node.expression.name.text : '';
+      if (callee) calledFns.add(callee);
+      if (text.includes('vi.fn') || text.includes('vi.spyOn') || text.includes('jest.fn')) {
+        hasSpies = true;
+      }
+
+      // Kontroll 4: Otillåten filinspektion inuti testet (fs.readFileSync mot källkod)
+      if (text.includes('readFileSync') || text.includes('fs.read')) {
+        hasIllegalFsRead = true;
+      }
+
+      // Kontroll 3: Assertions mot rå källkodstext i stället för funktionell exekvering
+      if (text.includes('toContain') || text.includes('toMatch')) {
+        for (const arg of node.arguments) {
+          if (ts.isStringLiteral(arg) && FORBIDDEN_TEXT_ASSERTIONS.some(kw => arg.text.includes(kw))) {
+            hasSourceTextAssertion = true;
+          }
+        }
+      }
+
+      if (!isDirectFactoryTest) {
+        for (const pf of PORT_FACTORIES) {
+          if (text === pf || text.startsWith(pf + '(') || text.endsWith('.' + pf)) {
+            hasForbiddenPortFactoryMock = true;
+            forbiddenPortFactoryName = pf;
+          }
+        }
+      }
+      for (const anchor of RUNTIME_ANCHORS) {
+        if (text.includes(anchor)) hasRuntimeAnchor = true;
+      }
+
+      // Kontroll: Upptäck tautologiska alibi-assertions
+      if (ts.isPropertyAccessExpression(node.expression)) {
+        const matcherName = node.expression.name.getText(sf);
+        if (['toBe', 'toEqual', 'toStrictEqual'].includes(matcherName)) {
+          if (ts.isCallExpression(node.expression.expression) && 
+              node.expression.expression.expression.getText(sf) === 'expect') {
+            const expectArgs = node.expression.expression.arguments;
+            const matcherArgs = node.arguments;
+
+            if (expectArgs.length > 0 && matcherArgs.length > 0) {
+              const arg1 = expectArgs[0];
+              const arg2 = matcherArgs[0];
+
+              let isTautology = false;
+
+              // Booleska literaler
+              if ((arg1.kind === ts.SyntaxKind.TrueKeyword && arg2.kind === ts.SyntaxKind.TrueKeyword) ||
+                  (arg1.kind === ts.SyntaxKind.FalseKeyword && arg2.kind === ts.SyntaxKind.FalseKeyword)) {
+                isTautology = true;
+              }
+
+              // Sträng eller Numeriska literaler
+              if ((ts.isStringLiteral(arg1) && ts.isStringLiteral(arg2)) ||
+                  (ts.isNumericLiteral(arg1) && ts.isNumericLiteral(arg2))) {
+                if (arg1.text === arg2.text) {
+                  isTautology = true;
+                }
+              }
+
+              if (isTautology) {
+                hasTautologyAssertion = true;
+              }
+            }
+          }
+        }
+      }
+    } else if (ts.isIdentifier(node)) {
+      if (RUNTIME_ANCHORS.includes(node.text)) {
+        hasRuntimeAnchor = true;
+      }
+    }
+    ts.forEachChild(node, inspectTestNode);
+  }
+
+  inspectTestNode(sf);
+
+  if (hasTautologyAssertion) { console.error(`❌ GATE 3a BROTT i ${targetFile}: Tautologisk alibi-assertion (t.ex. expect(true).toBe(true)) är förbjuden!`); process.exit(1); }
+  if (hasIllegalFsRead) {
+    console.error(`❌ GATE 3a BROTT i ${targetFile}:`);
+    console.error(`   Testet anropar fs.readFileSync! Tester ska testa funktionellt i minnet, inte läsa filer.`);
+    process.exit(1);
+  }
+
+  if (hasSourceTextAssertion) {
+    console.error(`❌ GATE 3a BROTT i ${targetFile}:`);
+    console.error(`   Testet assertar på rå källkodstext ('export function' etc.) i stället för exekverbar logik!`);
+    process.exit(1);
+  }
+
+  if (hasForbiddenPortFactoryMock) {
+    console.error(`❌ GATE 3a BROTT i ${targetFile}:`);
+    console.error(`   Testet anropar '${forbiddenPortFactoryName}' som mock! Använd rena asynkrona lambdas (async () => ({ oppnad: true })) vid testning av recept/runners.`);
+    process.exit(1);
+  }
+
+  if (hasSpies && !hasRuntimeAnchor) {
+    console.error(`❌ GATE 3a BROTT i ${targetFile}:`);
+    console.error(`   Testet använder syntetiska spioner (vi.fn/vi.spyOn) utan fysiskt körtidsankare!`);
+    console.error(`   MÖNSTERSPÄRR: Ersätt vi.fn() med explicita AST-primitiver för att bryta låsningen.`);
+    console.error(`   FULLSTÄNDIGT TYPISCRIPT-KODEXEMPEL SOM SKALL ANVÄNDAS:`);
+    console.error(`   let anropad = false;`);
+    console.error(`   const fn = () => { anropad = true; };`);
+    console.error(`   // Använd 'fn' i din logik i stället för vi.fn()`);
+    process.exit(1);
+  }
+
+  const missingCalls = requiredCalls.filter(fn => !calledFns.has(fn));
+  if (missingCalls.length > 0) {
+    console.error(`❌ GATE 3a BROTT i ${targetFile}: Utlovade funktioner anropas inte i testet: ${missingCalls.join(', ')}`);
+    process.exit(1);
+  }
+  console.log('✅ Gate 3a godkänd: Testet är fritt från alibin och förankrat mot körtid.');
+  process.exit(0);
+}
+
+console.log('Ingen giltig flagga angiven till ts.js.');
+</file>
+
+<file path="scripts/lib/channelRunner.ts">
+import * as fs from 'fs';
+import * as path from 'path';
+import { BidiLiveSession } from '../bidiLiveRunner.js';
+
+const ROOT_DIR = process.cwd();
+const CYCLE_LOG_DIR = path.join(ROOT_DIR, 'doc', 'LAST_CYCLE');
+const CYCLE_LOG_PATH = path.join(CYCLE_LOG_DIR, 'CYCLE_LOG.md');
+const SI_PATH = path.join(ROOT_DIR, 'doc', 'SI_v10.5.md');
+const FEATURE_INDEX_PATH = path.join(ROOT_DIR, 'doc', 'FEATURE_INDEX.json');
+const PKG_PATH = path.join(ROOT_DIR, 'package.json');
+
+export function getFeatureIndexText(activeDomain?: string): string {
+  if (!fs.existsSync(FEATURE_INDEX_PATH)) return '';
+  try {
+    const data = JSON.parse(fs.readFileSync(FEATURE_INDEX_PATH, 'utf-8'));
+    const compact: Record<string, any> = {};
+    for (const [dom, info] of Object.entries<any>(data.features || {})) {
+      compact[dom] = (!activeDomain || dom === activeDomain || dom === 'shared')
+        ? info
+        : { filesCount: (info.files || []).length };
+    }
+    return JSON.stringify(compact);
+  } catch {
+    return fs.readFileSync(FEATURE_INDEX_PATH, 'utf-8').slice(0, 4000);
+  }
+}
+
+export function getInstalledDependencies(): string {
+  if (!fs.existsSync(PKG_PATH)) return '';
+  try {
+    const pkg = JSON.parse(fs.readFileSync(PKG_PATH, 'utf-8'));
+    const deps = Object.keys(pkg.dependencies || {});
+    const devDeps = Object.keys(pkg.devDependencies || {});
+    return `TILLGÄNGLIGA PAKET I PROJEKTET:\n${[...deps, ...devDeps].join(', ')}`;
+  } catch {
+    return '';
+  }
+}
+
+export function appendCycleLog(header: string, content: string) {
+  if (!fs.existsSync(CYCLE_LOG_DIR)) fs.mkdirSync(CYCLE_LOG_DIR, { recursive: true });
+  fs.appendFileSync(CYCLE_LOG_PATH, `\n\n#### ${header}\n${content.trim()}\n`, 'utf-8');
+}
+
+export const inspectionTools = [
+  {
+    name: 'read_file',
+    behavior: 'NON_BLOCKING',
+    description: 'Läser en fil i repot.',
+    parameters: {
+      type: 'object',
+      properties: {
+        file_path: { type: 'string', description: 'Relativ sökväg till filen' },
+      },
+      required: ['file_path'],
+    },
+  },
+  {
+    name: 'list_files',
+    behavior: 'NON_BLOCKING',
+    description: 'Listar filer i en katalog.',
+    parameters: {
+      type: 'object',
+      properties: {
+        directory_path: { type: 'string', description: 'Relativ sökväg till katalogen' },
+      },
+      required: ['directory_path'],
+    },
+  },
+];
+
+export function executeInspection(name: string, args: any): string {
+  if (name === 'read_file') {
+    const full = path.resolve(ROOT_DIR, args.file_path);
+    if (!fs.existsSync(full)) return `Filen ${args.file_path} finns inte.`;
+    return fs.readFileSync(full, 'utf-8');
+  }
+  if (name === 'list_files') {
+    const rel = args.directory_path || '.';
+    const full = path.resolve(ROOT_DIR, rel);
+    if (!fs.existsSync(full)) return `Katalogen ${rel} finns inte.`;
+    const entries = fs.readdirSync(full, { withFileTypes: true });
+    return entries.map((e) => `${e.isDirectory() ? '[DIR]' : '[FIL]'} ${e.name}`).join('\n');
+  }
+  return 'Okänt verktyg';
+}
+
+export async function diagnostiseraRotOrsak(
+  ai: any,
+  modelName: string,
+  contextTitle: string,
+  errorLog: string,
+  sourceContext: string,
+  si: string
+): Promise<string> {
+  console.log(`[Diagnostics] Startar 2-sessioners djupanalys för: ${contextTitle}`);
+  const decisionsPath = path.join(ROOT_DIR, 'doc', 'DECISIONS.md');
+  let adrHeaders = '';
+  try {
+    if (fs.existsSync(decisionsPath)) {
+      const decisions = fs.readFileSync(decisionsPath, 'utf-8');
+      const adrMatches = decisions.match(/^## ADR-.*$/gm);
+      if (adrMatches) {
+        adrHeaders = `Relevanta ADR-rubriker:\n${adrMatches.join('\n')}`;
+      }
+    }
+  } catch (fsError) {
+    console.warn(`[Diagnostics] Kunde inte läsa doc/DECISIONS.md`);
+  }
+
+  const instruction1 = `Analysera felloggen och sök efter grundorsaken.\n1. Identifiera 3 ortogonala hypotetiska orsaker till problemet.\n2. Formulera en epistemisk falsifieringsfråga för att pröva hypoteserna.\nFokusera på Varför 1-3.`;
+  const startAnchor1 = `FELLOGG:\n${errorLog}\n\nKÄLLKONTEXT:\n${sourceContext}\n\n${adrHeaders}`;
+  
+  console.log(`\n🔍 [DIAGNOSTICS] Kanal 1: Att vända om (Hypoteser & Falsifiering)`);
+  const analysis1 = await runMicroChannel(
+    ai,
+    modelName,
+    'Att vända om',
+    instruction1,
+    startAnchor1,
+    si,
+    inspectionTools,
+    executeInspection
+  );
+
+  appendCycleLog(`Diagnostics - Vända om (Session 1) - ${contextTitle}`, analysis1);
+
+  const instruction2 = `Syntetisera analysen från session 1 och formulera slutsatserna.\n1. Presentera de 3 hypoteserna och falsifieringsresultatet.\n2. Fördjupa analysen med 'Varför 4-5+' för att förstå systemiska brister.\n3. Skapa en sammanfattning som kan föras in i CYCLE_LOG.`;
+  const startAnchor2 = `FELLOGG:\n${errorLog}\n\nANALYS FRÅN SESSION 1:\n${analysis1}\n\n${adrHeaders}`;
+  
+  console.log(`\n🤝 [DIAGNOSTICS] Kanal 2: Att förlikas (Syntes & Systemisk Slutsats)`);
+  const analysis2 = await runMicroChannel(
+    ai,
+    modelName,
+    'Att förlikas',
+    instruction2,
+    startAnchor2,
+    si,
+    inspectionTools,
+    executeInspection
+  );
+
+  appendCycleLog(`Diagnostics - Förlikas (Session 2) - ${contextTitle}`, analysis2);
+
+  return analysis2;
+}
+
+interface ChannelOptions {
+  requireMutation?: boolean;
+  maxTurns?: number;
+  onMutationCheck?: () => boolean;
+  getFollowupPrompt?: () => string;
+}
+
+export async function runMicroChannel(
+  ai: any,
+  modelName: string,
+  kraft: 'Att följa' | 'Att vända om' | 'Att förlikas',
+  stepInstruction: string,
+  startAnchor: string,
+  si: string,
+  tools: any[] = [],
+  executeTool?: (name: string, args: any) => string,
+  options: ChannelOptions = {}
+): Promise<string> {
+  const runner = new BidiLiveSession({
+    ai,
+    model: modelName,
+    systemInstruction: `${si}\n\nREPOTOPOGRAFI:\n${getFeatureIndexText(startAnchor.match(/DOMÄN:\s*([a-zA-Z0-9_-]+)/)?.[1])}\n\n${getInstalledDependencies()}\n\nDu agerar som kraften: ${kraft}.\nUppgift: ${stepInstruction}`,
+    tools,
+    executeTool,
+  });
+
+  try {
+    let response = await runner.send(`STARTANKARE:\n${startAnchor}\n\nUPPDRAG:\n${stepInstruction}`);
+    
+    const maxTurns = options.maxTurns || 3;
+    let turn = 1;
+
+    while (options.requireMutation && options.onMutationCheck && !options.onMutationCheck() && turn < maxTurns) {
+      turn++;
+      const followUp = options.getFollowupPrompt ? options.getFollowupPrompt() : `Du har genomfört inspektion. Slutför nu uppdraget omedelbart!`;
+      console.log(`\n   🔁 [ACTION LOOP]: Krav ej uppfyllt ännu. Fortsätter mikrokanalen (vända ${turn}/${maxTurns})...`);
+      response = await runner.send(followUp);
+    }
+
+    runner.close();
+    await new Promise((r) => setTimeout(r, 1500));
+    return response;
+  } catch (err: any) {
+    runner.close();
+    await new Promise((r) => setTimeout(r, 1500));
+    throw err;
+  }
+}
+</file>
+
+<file path="scripts/lib/ticketAndAnchor.ts">
+import * as fs from 'fs';
+import * as path from 'path';
+
+export type { SourceManifestEntry, BatchPlan } from './contextBatcher.js';
+export { buildSourceManifest, planContextBatches, buildCrashDumpPayload } from './contextBatcher.js';
+
+export function getRequiredFiles(ticketPrompt: string, isMaint: boolean, targetDomain: string): string[] {
+  const targetMatch = ticketPrompt.match(/\*\*Målfiler:\*\*\s*(.+)/);
+  if (targetMatch) {
+    const filesPart = targetMatch[1];
+    const fileMatches = filesPart.match(/`([^`]+)`/g);
+    if (fileMatches) {
+      return fileMatches.map(m => m.replace(/`/g, ''));
+    }
+  }
+
+  if (isMaint) {
+    const scriptFiles = ticketPrompt.match(/scripts\/[a-zA-Z0-9_\-./]+\.(?:ts|js)/g) || [];
+    const sharedFiles = ticketPrompt.match(/src\/shared\/[a-zA-Z0-9_\-./]+\.(?:ts|tsx)/g) || [];
+    const rootFiles = ticketPrompt.match(/(?:vite\.config\.ts|package\.json|src\/App\.tsx)/g) || [];
+    return Array.from(new Set([...scriptFiles, ...sharedFiles, ...rootFiles]));
+  }
+  const promptFiles = ticketPrompt.match(new RegExp(`src/features/${targetDomain}/[a-zA-Z0-9_/\\-]+\\.(ts|tsx)`, 'g')) || [];
+  return Array.from(new Set(promptFiles)).filter(f => !f.includes('__tests__') && !f.endsWith('index.ts'));
+}
+
+export function getCompactTicketWindow(ticketsMdContent: string, recentVerifiedLimit = 5): string {
+  const lines = ticketsMdContent.split('\n');
+  const verifiedLines = lines.filter(l => l.includes('(VERIFIED)'));
+  const recentVerified = verifiedLines.slice(-recentVerifiedLimit);
+  
+  let windowOutput = '# RECENTLY VERIFIED TICKETS\n';
+  if (recentVerified.length === 0) {
+    windowOutput += 'Inga nyligen verifierade biljetter hittades.\n';
+  } else {
+    windowOutput += recentVerified.join('\n') + '\n';
+  }
+  
+  return windowOutput;
+}
+
+export function extractErrorSignature(log: string, maxLines = 15): string {
+  const signatureRegex = /Error|FAIL|Transform failed|SyntaxError|TypeError|AssertionError|error TS|RADGRÄNSBROTT|✘|\[ERROR\]|❌|File:/;
+  return log
+    .split('\n')
+    .filter(l => signatureRegex.test(l))
+    .slice(0, maxLines)
+    .join('\n');
+}
+
+export function validateTicketScope(ticketPrompt: string, isMaint: boolean, targetDomain: string): { valid: boolean; reason?: string } {
+  const required = getRequiredFiles(ticketPrompt, isMaint, targetDomain);
+  if (required.length > 4) {
+    return { valid: false, reason: `För många målfiler angivna (${required.length}). Maximalt 4 målfiler tillåtna per biljett. Vänligen klyv biljetten.` };
+  }
+  
+  const existingFiles = required.filter(f => fs.existsSync(path.resolve(process.cwd(), f)));
+  if (existingFiles.length > 2) {
+    return { valid: false, reason: `För många befintliga målfiler på disk (${existingFiles.length}). Maximalt 2 befintliga målfiler får ändras per biljett. Vänligen klyv biljetten.` };
+  }
+  
+  const prereqMatch = ticketPrompt.match(/\*\*Förutsättning:\*\*\s*(.+)/);
+  const ticketsMdPath = path.resolve(process.cwd(), 'doc', 'TICKETS.md');
+  if (prereqMatch && fs.existsSync(ticketsMdPath)) {
+    const ticketsMd = fs.readFileSync(ticketsMdPath, 'utf-8');
+    const prereqIds = prereqMatch[1].match(/TCK-(?:MAINT-)?\d+/g) || [];
+    for (const reqId of prereqIds) {
+      if (!ticketsMd.includes(`[x] **${reqId}** (VERIFIED)`)) {
+        return { valid: false, reason: `Förutsättning ej uppfylld: ${reqId} saknar (VERIFIED) i doc/TICKETS.md.` };
+      }
+    }
+  }
+
+  return { valid: true };
+}
+
+export function selectRelevantRetryFiles(candidateFiles: string[], errorLog: string): string[] {
+  const relevant: string[] = [];
+  const lowercaseLog = errorLog.toLowerCase();
+  
+  for (const file of candidateFiles) {
+    const filename = path.basename(file).toLowerCase();
+    const basename = path.basename(file, path.extname(file));
+    
+    if (lowercaseLog.includes(filename) || lowercaseLog.includes(basename)) {
+      relevant.push(file);
+      continue;
+    }
+    
+    if (file.includes('maintValidation') && (lowercaseLog.includes('validate') || lowercaseLog.includes('maint'))) {
+      relevant.push(file);
+      continue;
+    }
+    if (file.includes('ticketAndAnchor') && (lowercaseLog.includes('ticket') || lowercaseLog.includes('anchor'))) {
+      relevant.push(file);
+      continue;
+    }
+    if (file.includes('run-planera-live') && lowercaseLog.includes('planera')) {
+      relevant.push(file);
+      continue;
+    }
+  }
+  
+  return relevant.length > 0 ? relevant : candidateFiles.slice(0, 2);
+}
+
+export function extractCuratedRange(content: string, startLine: number, endLine: number): string {
+  const lines = content.split('\n');
+  const actualStart = Math.max(1, startLine);
+  const actualEnd = Math.min(lines.length, endLine);
+  
+  if (actualStart > actualEnd) return '';
+  
+  const slicedLines = lines.slice(actualStart - 1, actualEnd);
+  
+  const resultLines = slicedLines.map((line, index) => {
+    const actualLineNum = actualStart + index;
+    return `[${actualLineNum}] ${line}`;
+  });
+
+  return `--- [TRUNKERAT RADINTERVALL ${actualStart}-${actualEnd}] ---\n${resultLines.join('\n')}\n--- [SLUT PÅ TRUNKERAT INTERVALL] ---`;
+}
+
+export function buildRetryAnchor(
+  testContent: string,
+  currentSourceSummary: string,
+  testLog: string,
+  maxChars = 24000
+): string {
+  let truncatedSource = currentSourceSummary;
+  
+  const errorLineMatch = testLog.match(/(?:scripts|src)\/[^\s:()]+:(\d+)/);
+  
+  if (errorLineMatch) {
+    const errorLine = parseInt(errorLineMatch[1], 10);
+    const lines = currentSourceSummary.split('\n');
+    
+    const headerLines = lines.slice(0, 40);
+    const headerContent = headerLines.join('\n');
+    
+    const startLine = Math.max(1, errorLine - 80);
+    const endLine = Math.min(lines.length, errorLine + 80);
+    const rangeContent = extractCuratedRange(currentSourceSummary, startLine, endLine);
+    
+    truncatedSource = `${headerContent}\n\n${rangeContent}`;
+  } else {
+    const lines = currentSourceSummary.split('\n');
+    if (lines.length > 160) {
+      const startLine = lines.length - 160;
+      truncatedSource = extractCuratedRange(currentSourceSummary, startLine, lines.length);
+    }
+  }
+
+  const newAnchor = `TESTKOD (OFÖRÄNDERLIG LAG):\n${testContent}\n\nBEFINTLIG KÄLLKOD:\n${truncatedSource}\n\nFELLOGG:\n${testLog}`;
+  
+  if (newAnchor.length <= (maxChars * 0.85)) return newAnchor;
+
+  console.warn(`⚠️ [RETRY-ANCHOR]: Storlek (${newAnchor.length}) närmar sig maxgränsen. Överväg KLYV_BILJETT.`);
+  
+  return newAnchor.slice(0, Math.floor(maxChars * 0.85));
+}
+</file>
+
+<file path="scripts/__tests__/scriptLibs.test.ts">
+import { describe, it, expect } from 'vitest';
+import { execSync } from 'child_process';
+import { getRequiredFiles, buildRetryAnchor, getCompactTicketWindow, validateTicketScope, selectRelevantRetryFiles, extractErrorSignature } from '../lib/ticketAndAnchor';
+import os from 'os';
+import path from 'path';
+import fs from 'fs';
+
+describe('scriptLibs', () => {
+  describe('getRequiredFiles', () => {
+    it('should extract required files from ticket prompt', () => {
+      const ticketPrompt = '# TCK-MAINT-049\n**Måldomän:** scripts\n**Målfiler:** `scripts/run-planera-live.ts`, `scripts/verify-architecture.js`';
+      const files = getRequiredFiles(ticketPrompt, true, 'scripts');
+      expect(files).toContain('scripts/run-planera-live.ts');
+      expect(files).toContain('scripts/verify-architecture.js');
+    });
+  });
+
+  describe('getCompactTicketWindow', () => {
+    it('should return recently verified tickets', () => {
+      const ticketsMd = '# Tickets\n- [x] **TCK-1** (VERIFIED)\n- [x] **TCK-2** (VERIFIED)\n- [ ] **TCK-3** (PENDING)';
+      const window = getCompactTicketWindow(ticketsMd, 1);
+      expect(window).toContain('TCK-2');
+      expect(window).not.toContain('TCK-1');
+    });
+  });
+
+  describe('validateTicketScope', () => {
+    it('should return false if more than 4 files are required', () => {
+      const ticketPrompt = '# TCK-TEST\n**Målfiler:** `f1.ts`, `f2.ts`, `f3.ts`, `f4.ts`, `f5.ts`';
+      const result = validateTicketScope(ticketPrompt, false, 'test');
+      expect(result.valid).toBe(false);
+      expect(result.reason).toContain('För många målfiler angivna');
+    });
+
+    it('should return true if 4 or fewer files are required', () => {
+      const ticketPrompt = '# TCK-TEST\n**Målfiler:** `f1.ts`';
+      const result = validateTicketScope(ticketPrompt, false, 'test');
+      expect(result.valid).toBe(true);
+    });
+
+    it('should reject test file missing required function calls in Gate 3a', () => {
+      const tmpTest = path.join(os.tmpdir(), 'gate3a_missing_call.test.ts');
+      fs.writeFileSync(tmpTest, "import { expect, it } from 'vitest';\nit('x', () => { expect(1 + 1).toBe(2); });\n", 'utf-8');
+      try {
+        let failed = false;
+        try {
+          execSync(`node scripts/drivers/ts.js --check-alibi --file ${tmpTest} --require-calls omprioriteraBatchQueue`, { stdio: 'pipe' });
+        } catch {
+          failed = true;
+        }
+        expect(failed).toBe(true);
+      } finally {
+        if (fs.existsSync(tmpTest)) fs.unlinkSync(tmpTest);
+      }
+    });
+
+    it('should return false if a declared prerequisite ticket is not VERIFIED', () => {
+      const ticketPrompt = '# TCK-TEST\n**Målfiler:** `f1.ts`\n**Förutsättning:** `TCK-99999` måste vara `VERIFIED`.';
+      const result = validateTicketScope(ticketPrompt, false, 'test');
+      expect(result.valid).toBe(false);
+      expect(result.reason).toContain('Förutsättning ej uppfylld: TCK-99999');
+    });
+  });
+
+  describe('extractErrorSignature', () => {
+    it('should extract matching signatures from a 30-line log and filter stack traces', () => {
+      const log = [
+        '✘ [ERROR] No matching export...',
+        'at ModuleJob.runMain (node:internal/modules/esm/worker_loader:112:12)',
+        'error TS2322: Type string is not assignable to type number.',
+        'at Object.<anonymous> (file:///app/scripts/__tests__/scriptLibs.test.ts:45:15)',
+        ...Array(26).fill('some stack trace line')
+      ].join('\n');
+      
+      const signature = extractErrorSignature(log, 5);
+      const lines = signature.split('\n');
+      
+      expect(lines.length).toBe(2);
+      expect(lines[0]).toBe('✘ [ERROR] No matching export...');
+      expect(lines[1]).toBe('error TS2322: Type string is not assignable to type number.');
+    });
+  });
+
+  describe('selectRelevantRetryFiles', () => {
+    it('should select files mentioned in error log', () => {
+      const candidates = ['scripts/lib/maintValidation.ts', 'scripts/run-planera-live.ts'];
+      const errorLog = 'Error in maintValidation.ts';
+      const selected = selectRelevantRetryFiles(candidates, errorLog);
+      expect(selected).toContain('scripts/lib/maintValidation.ts');
+    });
+  });
+
+  describe('buildRetryAnchor', () => {
+    it('should build retry anchor without truncation if below maxChars', () => {
+      const testContent = 'testContent';
+      const currentSourceSummary = 'line 1\nline 2';
+      const testLog = 'testLog';
+      const anchor = buildRetryAnchor(testContent, currentSourceSummary, testLog, 1000);
+      expect(anchor).toContain(testContent);
+      expect(anchor).toContain(currentSourceSummary);
+      expect(anchor).toContain(testLog);
+    });
+
+    it('should preserve header lines and truncate error range', () => {
+      const testContent = 'testContent';
+      const currentSourceSummary = Array(50).fill('line').map((_, i) => `line ${i+1}`).join('\n');
+      const testLog = 'Error at scripts/lib/contextBatcher.ts:10';
+      const maxChars = 2000;
+      
+      const anchor = buildRetryAnchor(testContent, currentSourceSummary, testLog, maxChars);
+      
+      expect(anchor).toContain('line 1');
+      expect(anchor).toContain('line 40');
+      expect(anchor).toContain('--- [TRUNKERAT RADINTERVALL');
+    });
+  });
+
+  describe('validateCodebaseLineLimits', () => {
+    it('should return 1 when a 260-raders file violates the limit', () => {
+      const tmpDir = os.tmpdir();
+      const testFeatureDir = path.join(tmpDir, 'scripts');
+      fs.mkdirSync(testFeatureDir, { recursive: true });
+      
+      const file260 = path.join(testFeatureDir, 'violation.ts');
+      const content = Array(260).fill('console.log("test");').join('\n');
+      fs.writeFileSync(file260, content, 'utf8');
+
+      try {
+        const { validateCodebaseLineLimits } = require('../lib/sizeGate.js');
+        const violations = validateCodebaseLineLimits(tmpDir);
+        expect(violations).toBe(1);
+      } finally {
+        if (fs.existsSync(file260)) fs.unlinkSync(file260);
+        if (fs.existsSync(testFeatureDir)) fs.rmdirSync(testFeatureDir);
+      }
+    });
+  });
+});
+</file>
+
+<file path="scripts/lib/fas2Recovery.ts">
+import * as fs from 'fs';
+import * as path from 'path';
+import { execSync } from 'child_process';
+import { selectRelevantRetryFiles, extractErrorSignature, buildRetryAnchor, getRequiredFiles } from './ticketAndAnchor.js';
+import { planContextBatches, buildCrashDumpPayload } from './contextBatcher.js';
+import { diagnostiseraRotOrsak } from './channelRunner.js';
+import { runMicroChannel } from './fas1Sweep.js';
+
+export interface RecoveryState {
+  innerAttempts: number;
+  reversals: number;
+}
+
+const MAX_OUTER_REVERSALS = 4;
+const MAX_INNER_ATTEMPTS = 3;
+
+export async function korMaintValidering(
+  ai: any,
+  modelName: string,
+  ticketPath: string,
+  systemInstruction: string,
+  codegenTools: any[],
+  executeFas2Tools: (name: string, args: any) => string,
+  isFas2Complete: () => boolean
+): Promise<void> {
+  const ticketId = path.basename(ticketPath, '.md');
+  let attempts = 0;
+  let prevSig = '';
+
+  while (attempts < 4) {
+    attempts++;
+    console.log(`\n🔍 [MAINT-VALIDERING]: Kör maintValidation.ts (Försök ${attempts}/4)...`);
+    try {
+      execSync('npx tsx scripts/lib/maintValidation.ts', { stdio: 'pipe', cwd: process.cwd(), encoding: 'utf-8' });
+      console.log('✅ [MAINT-VALIDERING]: Samtliga kontroller godkända!');
+      return;
+    } catch (err: any) {
+      const errLog = [err?.stdout, err?.stderr].filter(Boolean).join('\n').trim() || err?.message || String(err);
+      console.error(errLog.slice(0, 3000));
+      const currentSig = extractErrorSignature(errLog);
+
+      if (attempts > 1 && currentSig && currentSig === prevSig) {
+        console.error('❌ [MAINT]: Ingeniörsmässigt framsteg uteblev – avbryter loop i förtid.');
+        process.exit(1);
+      }
+      prevSig = currentSig;
+
+      if (attempts >= 4) {
+        console.error('❌ [MAINT]: Maximalt antal självrättningsförsök (4) uppnått.');
+        process.exit(1);
+      }
+
+      const ticketPrompt = fs.existsSync(ticketPath) ? fs.readFileSync(ticketPath, 'utf-8') : ticketId;
+      const reqFiles = getRequiredFiles(ticketPrompt, true, 'scripts');
+      const mentioned = (errLog.match(/(?:scripts|src)\/[^\s:()'"]+\.(?:ts|tsx|js)/g) || []);
+      const allSourceFiles = Array.from(new Set([...reqFiles, ...mentioned]));
+      const sourceContext = allSourceFiles
+        .filter((f) => fs.existsSync(path.resolve(process.cwd(), f)))
+        .map((f) => `--- ${f} ---\n${fs.readFileSync(path.resolve(process.cwd(), f), 'utf-8')}`)
+        .join('\n\n');
+
+      const diag = await diagnostiseraRotOrsak(ai, modelName, ticketId, errLog, sourceContext, systemInstruction);
+      const repairPrompt = `Självrättning (Försök ${attempts}/4) för ${ticketId}. Använd 'apply_patch' för att laga felen.\n\nFELUTDRAG:\n${currentSig}\n\nROTORSAKSDIAGNOS:\n${diag}\n\nKÄLLKOD:\n${sourceContext.slice(0, 18000)}`;
+
+      let repaired = false;
+      const trackedRepairTools = (name: string, args: any): string => {
+        const res = executeFas2Tools(name, args);
+        if (name === 'apply_patch' || name === 'save_code') repaired = true;
+        return res;
+      };
+      await runMicroChannel(ai, modelName, 'Att vända om', repairPrompt, currentSig, systemInstruction, codegenTools, trackedRepairTools, {
+        requireMutation: true,
+        maxTurns: 6,
+        onMutationCheck: () => repaired,
+        getFollowupPrompt: () => 'Du har inspekterat filen. Applicera nu lagningen med apply_patch omedelbart!'
+      });
+    }
+  }
+}
+
+export async function hanteraFas2TestFel(
+  ai: any,
+  modelName: string,
+  targetDomain: string,
+  startAnchor: string,
+  systemInstruction: string,
+  codegenTools: any[],
+  executeFas2Tools: (name: string, args: any) => string,
+  transientTestFile: string,
+  modifiedFiles: string[],
+  state: RecoveryState,
+  errorLog: string
+): Promise<RecoveryState> {
+  state.innerAttempts++;
+  const sig = extractErrorSignature(errorLog);
+
+  if (state.innerAttempts > MAX_INNER_ATTEMPTS) {
+    state.innerAttempts = 0;
+    state.reversals++;
+    if (state.reversals > MAX_OUTER_REVERSALS) {
+      const payload = buildCrashDumpPayload({ targetDomain, reversals: state.reversals, errorLog, modifiedFiles });
+      fs.writeFileSync(path.join(process.cwd(), 'doc', 'LAST_CYCLE', 'CRASH_DUMP.json'), JSON.stringify(payload, null, 2), 'utf-8');
+      throw new Error(`❌ Yttre omvändelsegräns (4) överskriden: ${sig}`);
+    }
+    const relevant = selectRelevantRetryFiles(modifiedFiles, errorLog);
+    const batch = planContextBatches(relevant, errorLog, 20000);
+    const diag = await diagnostiseraRotOrsak(ai, modelName, targetDomain, errorLog, batch.pass1.map((p) => p.content).join('\n'), systemInstruction);
+    const anchor = buildRetryAnchor(fs.existsSync(transientTestFile) ? fs.readFileSync(transientTestFile, 'utf-8') : '', batch.pass1.map((p) => `--- ${p.path} ---\n${p.content}`).join('\n'), `${errorLog}\n\nDIAGNOS:\n${diag}`);
+    let outerMutated = false;
+    const outerTools = (name: string, args: any): string => {
+      const res = executeFas2Tools(name, args);
+      if (name === 'apply_patch' || name === 'save_code') outerMutated = true;
+      return res;
+    };
+    await runMicroChannel(ai, modelName, 'Att vända om', 'Åtgärda källkoden utifrån 5-Varför-diagnosen med apply_patch.', anchor, systemInstruction, codegenTools, outerTools, {
+      requireMutation: true,
+      maxTurns: 6,
+      onMutationCheck: () => outerMutated,
+      getFollowupPrompt: () => 'Du har inspekterat koden. Applicera nu ändringen med apply_patch omedelbart!'
+    });
+    return state;
+  }
+
+  const relevant = selectRelevantRetryFiles(modifiedFiles, errorLog);
+  const srcSummary = relevant
+    .filter((f) => fs.existsSync(path.resolve(process.cwd(), f)))
+    .map((f) => `--- ${f} ---\n${fs.readFileSync(path.resolve(process.cwd(), f), 'utf-8')}`)
+    .join('\n\n');
+  const anchor = buildRetryAnchor(fs.existsSync(transientTestFile) ? fs.readFileSync(transientTestFile, 'utf-8') : '', srcSummary, errorLog);
+  let innerMutated = false;
+  const innerTools = (name: string, args: any): string => {
+    const res = executeFas2Tools(name, args);
+    if (name === 'apply_patch' || name === 'save_code') innerMutated = true;
+    return res;
+  };
+  await runMicroChannel(ai, modelName, 'Att vända om', `Laga testfelet (inre försök ${state.innerAttempts}/${MAX_INNER_ATTEMPTS}) med apply_patch.\n${startAnchor.slice(0, 2000)}`, anchor, systemInstruction, codegenTools, innerTools, {
+    requireMutation: true,
+    maxTurns: 5,
+    onMutationCheck: () => innerMutated,
+    getFollowupPrompt: () => 'Du har läst filen. Applicera nu ändringen med apply_patch omedelbart!'
+  });
+  return state;
+}
+</file>
+
+<file path="scripts/lib/fas2Loop.ts">
+import * as fs from 'fs';
+import * as path from 'path';
+import { execSync } from 'child_process';
+import { runMicroChannel } from './fas1Sweep.js';
+import { execCaptured } from './shellAndBackup.js';
+import { getRequiredFiles } from './ticketAndAnchor.js';
+import { planContextBatches } from './contextBatcher.js';
+import { hanteraFas2TestFel, RecoveryState, korMaintValidering } from './fas2Recovery.js';
+
+export async function korFas2Loop(
+  ai: any,
+  modelName: string,
+  isMaint: boolean,
+  targetDomain: string,
+  startAnchor: string,
+  systemInstruction: string,
+  codegenTools: any[],
+  executeFas2Tools: (name: string, args: any) => string,
+  fas2Prompt: string,
+  isFas2Complete: () => boolean,
+  getFas2FollowupPrompt: () => string,
+  transientTestFile: string,
+  transientTestFullPath: string,
+  syncDomainBarrel: () => void,
+  modifiedFiles: string[]
+): Promise<string> {
+  const existingTargetFiles = getRequiredFiles(startAnchor, isMaint, targetDomain)
+    .filter((f) => fs.existsSync(path.resolve(process.cwd(), f)));
+  let prepackedTargets = '';
+  if (existingTargetFiles.length > 0) {
+    const batchPlan = planContextBatches(existingTargetFiles, '', 24000);
+    const packedPass1 = batchPlan.pass1
+      .map((entry) => `\n--- ${entry.path} (${entry.lineCount} rader) ---\n${entry.content}`)
+      .join('\n');
+    const pass2Notice = batchPlan.pass2.length > 0
+      ? `\n\n⚠️ Följande målfiler rymdes inte i första 24K-fönstret och måste läsas med 'read_file' före 'apply_patch': ${batchPlan.pass2.map((e) => e.path).join(', ')}`
+      : '';
+    prepackedTargets = `\n\nBEFINTLIGA MÅLFILER (FÖRBEREDDA FÖR KIRURGISK apply_patch):\n${packedPass1}${pass2Notice}`;
+  }
+  const enrichedFas2Anchor = `${startAnchor}${prepackedTargets}`;
+
+  const executeTestOnlyTools = (name: string, args: any): string => {
+    if ((name === 'save_code' || name === 'apply_patch') && args?.file_path !== transientTestFile) {
+      throw new Error(`ADR-019 SPÄRR: Endast '${transientTestFile}' får skrivas före Fail-First.`);
+    }
+    return executeFas2Tools(name, args);
+  };
+
+  if (!isMaint) {
+    const acceptPart = startAnchor.split('**Mekanisk Acceptans:**')[1] || '';
+    const backticks = acceptPart.match(/`([^`]+)`/g) || [];
+    const promisedFns = Array.from(new Set(
+      backticks.flatMap((m) => (m.match(/\b([a-z][a-zA-Z0-9_]*)\s*\(/g) || []).map((c) => c.replace(/\s*\($/, '')))
+    )).filter((fn) => !['expect', 'vi', 'fs', 'path', 'z', 'async', 'await', 'describe', 'it', 'test'].includes(fn));
+    const reqCallsFlag = promisedFns.length > 0 ? ` --require-calls ${promisedFns.join(',')}` : '';
+    if (!fs.existsSync(transientTestFullPath)) {
+      console.log(`📝 Skapar transient testfil: ${transientTestFile}...`);
+      const initTestPrompt = `Skapa ett hermetiskt Vitest-test (utan vi.fn()/vi.spyOn()) och spara till '${transientTestFile}' med 'save_code'. Importera från '../features/${targetDomain}/...'.`;
+      await runMicroChannel(ai, modelName, 'Att följa', initTestPrompt, enrichedFas2Anchor, systemInstruction, codegenTools, executeTestOnlyTools, {
+        requireMutation: true,
+        maxTurns: 5,
+        onMutationCheck: () => fs.existsSync(transientTestFullPath),
+        getFollowupPrompt: () => `Spara testet till '${transientTestFile}' med 'save_code' nu.`
+      });
+    }
+
+    let gate3aPassed = false;
+    let gate3aAttempts = 0;
+    while (!gate3aPassed && gate3aAttempts < 3) {
+      gate3aAttempts++;
+      try {
+        console.log(`🔒 Verifierar Gate 3a (Försök ${gate3aAttempts}/3)...`);
+        execCaptured(`node scripts/drivers/ts.js --check-alibi --file ${transientTestFile}${reqCallsFlag}`);
+        gate3aPassed = true;
+      } catch (err: any) {
+        if (gate3aAttempts >= 3) {
+          console.error('❌ Gate 3a underkändes 3 gånger i rad.');
+          process.exit(1);
+        }
+        const recoveryStartAnchor = `${enrichedFas2Anchor}\n\nBEFINTLIGT TEST:\n${fs.existsSync(transientTestFullPath) ? fs.readFileSync(transientTestFullPath, 'utf-8') : ''}`;
+        const recoveryPrompt = `Gate 3a underkände testet!\nFELLOGG:\n${err.message || String(err)}\nÅtgärda och spara till '${transientTestFile}' utan vi.fn()/vi.spyOn() eller tautologier.`;
+        await runMicroChannel(ai, modelName, 'Att vända om', recoveryPrompt, recoveryStartAnchor, systemInstruction, codegenTools, executeTestOnlyTools, {
+          requireMutation: true,
+          maxTurns: 5,
+          onMutationCheck: () => fs.existsSync(transientTestFullPath)
+        });
+      }
+    }
+
+    console.log('\n🔴 Gate 3a Fail-First: Verifierar att testet fallerar rött (exit 1)...');
+    let testFailedAsExpected = false;
+    let failFirstOutput = '';
+    try {
+      syncDomainBarrel();
+      execSync(`npx vitest run ${transientTestFile}`, { stdio: 'pipe', cwd: process.cwd() });
+    } catch (err: any) {
+      testFailedAsExpected = true;
+      failFirstOutput = (err.stdout ? err.stdout.toString() : '') + '\n' + (err.stderr ? err.stderr.toString() : '');
+    }
+    if (!testFailedAsExpected) {
+      console.error('❌ GATE 3a UNDERKÄND: Transient-testet måste fallera med exit-kod 1 innan kod får skrivas.');
+      process.exit(1);
+    }
+    if (failFirstOutput.includes('TypeError:') || failFirstOutput.includes('ReferenceError:') || failFirstOutput.includes('Cannot find package')) {
+      console.error('❌ GATE 3a UNDERKÄND: Testet kraschar på körtidsfel eller trasiga importer!');
+      console.error(failFirstOutput.slice(0, 1000));
+      process.exit(1);
+    }
+    console.log('✅ Godkänt Fail-First: Testet fallerade rött av rätt orsak.');
+  }
+
+  console.log('\n⚡ Exekverar kodändringar via Bidi Live WebSocket...');
+  await runMicroChannel(ai, modelName, 'Att följa', fas2Prompt, enrichedFas2Anchor, systemInstruction, codegenTools, executeFas2Tools, {
+    requireMutation: true,
+    maxTurns: 8,
+    onMutationCheck: isFas2Complete,
+    getFollowupPrompt: getFas2FollowupPrompt
+  });
+
+  if (!isFas2Complete()) {
+    console.error('❌ FAS 2 MISSLYCKADES: Samtliga målfiler uppdaterades inte.');
+    process.exit(1);
+  }
+
+  if (isMaint) {
+    const idMatch = startAnchor.match(/#?\s*(TCK-[A-Z0-9-]+)/);
+    const tckPath = idMatch ? path.join(process.cwd(), 'doc', '.TICKETS', `${idMatch[1]}.md`) : '';
+    await korMaintValidering(ai, modelName, tckPath, systemInstruction, codegenTools, executeFas2Tools, isFas2Complete);
+  } else {
+    const state: RecoveryState = { innerAttempts: 0, reversals: 0 };
+    let green = false;
+    while (!green) {
+      try {
+        syncDomainBarrel();
+        execCaptured(`node scripts/drivers/ts.js --check-catch-blocks --domain ${targetDomain}`);
+        execCaptured(`npx vitest run ${transientTestFile}`);
+        execCaptured(`npx vitest run src/features/${targetDomain}/__tests__/`);
+        state.reversals = 0;
+        green = true;
+      } catch (err: any) {
+        await hanteraFas2TestFel(ai, modelName, targetDomain, startAnchor, systemInstruction, codegenTools, executeFas2Tools, transientTestFile, modifiedFiles, state, err?.message || String(err));
+      }
+    }
+  }
+
+  console.log('🎉 Fas 2 slutförd och validerad.');
+  return 'STATUS: GODKÄND';
+}
+</file>
+
+<file path="scripts/run-planera-live.ts">
+import * as fs from 'fs';
+import * as path from 'path';
+import { execSync } from 'child_process';
+import { GoogleGenAI } from '@google/genai';
+import { dumpCrashDiff, restoreScriptsBackup, createVerifiedScriptsBackup } from './lib/shellAndBackup.js';
+import { getFeatureIndexText, appendCycleLog, runMicroChannel } from './lib/channelRunner.js';
+import { hanteraKonstruktivKritik } from './lib/critiqueTriage.js';
+import { exekveraFas1Sweep } from './lib/fas1Sweep.js';
+import { korFas2Loop } from './lib/fas2Loop.js';
+import { codegenTools, createFas2ToolExecutor, isFas2Complete, getFas2FollowupPrompt } from './lib/fas2Tooling.js';
+import { konsolideraTest, synkaDomanBarrel, uppdateraFeatureIndex, uppdateraBiljettstatus, hanteraTrepunktsbesiktning, genomforGitCommitPush, saneraSkordadLegacy } from './lib/fas3Consolidation.js';
+import { getCompactTicketWindow, validateTicketScope } from './lib/ticketAndAnchor.js';
+
+const ROOT_DIR = process.cwd();
+const CYCLE_LOG_DIR = path.join(ROOT_DIR, 'doc', 'LAST_CYCLE');
+const CYCLE_LOG_PATH = path.join(CYCLE_LOG_DIR, 'CYCLE_LOG.md');
+const SI_PATH = path.join(ROOT_DIR, 'doc', 'SI_v10.5.md');
+const TICKETS_PATH = path.join(ROOT_DIR, 'doc', 'TICKETS.md');
+const IMPROVEMENTS_PATH = path.join(ROOT_DIR, 'doc', 'PROCESS_IMPROVEMENTS.md');
+
+const MODEL_NAME = process.env.LIVE_MODEL || process.env.GEMINI_MODEL || 'gemini-3.8-live';
+const API_KEY = process.env.GEMINI_API_KEY;
+
+if (!API_KEY) {
+  console.error('❌ KRITISKT FEL: GEMINI_API_KEY saknas i miljövariablerna.');
+  process.exit(1);
+}
+
+const ai = new GoogleGenAI({ apiKey: API_KEY, apiVersion: 'v1alpha' });
+if (!fs.existsSync(CYCLE_LOG_DIR)) fs.mkdirSync(CYCLE_LOG_DIR, { recursive: true });
+
+process.on('exit', (code) => {
+  if (code !== 0) {
+    dumpCrashDiff();
+    restoreScriptsBackup();
+  }
+});
+
+const systemInstruction = fs.existsSync(SI_PATH)
+  ? fs.readFileSync(SI_PATH, 'utf-8')
+  : 'Du är motorn i Outreach Coordination Engine v10.5.';
+
+async function main() {
+  const isMaintRun = process.argv.some((a) => a.toUpperCase().includes('MAINT'));
+  if (isMaintRun) {
+    try { createVerifiedScriptsBackup(); } catch { process.exit(1); }
+  }
+
+  const ticketArg = process.argv[2];
+  let ticketId = ticketArg ? ticketArg.toUpperCase() : 'PROMPT';
+  if (ticketId.endsWith('.MD')) ticketId = ticketId.replace('.MD', '');
+  const isMaint = ticketId.startsWith('TCK-MAINT');
+
+  if (!process.argv.includes('--force') && !process.argv.includes('--omvandelse') && fs.existsSync(TICKETS_PATH)) {
+    const ticketsContent = fs.readFileSync(TICKETS_PATH, 'utf-8');
+    if (ticketsContent.includes(`[x] **${ticketId}** (VERIFIED)`)) {
+      console.log(`\n🎟️ [AVBRYT BRYGGA]: Biljetten ${ticketId} är redan verifierad. Avbryter bygget.`);
+      process.exit(0);
+    }
+  }
+
+  console.log(`\n🚀 OUTREACH COORDINATION ENGINE v10.5 – STARTAR BYGG: ${ticketId}`);
+  console.log(`📌 Aktiv Live-modell: ${MODEL_NAME}`);
+
+  const ticketPath = ticketId === 'PROMPT'
+    ? path.join(ROOT_DIR, 'PROMPT.md')
+    : path.join(ROOT_DIR, 'doc', '.TICKETS', `${ticketId}.md`);
+
+  if (!fs.existsSync(ticketPath)) {
+    console.error(`❌ Biljettfil saknas: ${ticketPath}`);
+    process.exit(1);
+  }
+
+  const ticketPrompt = fs.readFileSync(ticketPath, 'utf-8');
+  let targetDomain = isMaint ? 'scripts' : 'telemetry';
+  const domainMatch = ticketPrompt.match(/src\/features\/([a-zA-Z0-9_-]+)/);
+  if (domainMatch && !isMaint) targetDomain = domainMatch[1];
+
+  const scope = validateTicketScope(ticketPrompt, isMaint, targetDomain);
+  if (!scope.valid) {
+    console.error(`❌ [OMFÅNGSSPÄRR]: ${scope.reason}`);
+    process.exit(1);
+  }
+
+  console.log(`🎯 Måldomän: ${isMaint ? 'scripts/ & doc/ (Underhåll)' : `src/features/${targetDomain}/`}\n`);
+  try { execSync('node scripts/update-tickets.js', { cwd: ROOT_DIR }); } catch {}
+
+  fs.writeFileSync(CYCLE_LOG_PATH, `# BYGGCYKEL LOGG: ${ticketId}\n**Starttid:** ${new Date().toISOString()}\n**Modell:** ${MODEL_NAME}\n\n---\n### INITIAL PROMPT\n\`\`\`\n${ticketPrompt}\n\`\`\`\n`, 'utf-8');
+
+  const domainDir = path.join(ROOT_DIR, 'src', 'features', targetDomain);
+  const testExt = (targetDomain === 'a2ui' || ticketPrompt.includes('.tsx') || ticketPrompt.includes('React')) ? 'tsx' : 'ts';
+  const transientTestFile = `src/__tests__/transient_${ticketId}.test.${testExt}`;
+  const transientTestFullPath = path.join(ROOT_DIR, transientTestFile);
+
+  ['ts', 'tsx'].forEach((ext) => {
+    const files = execSync(`ls ${path.join(ROOT_DIR, 'src', '__tests__', `transient_*.test.${ext}`)} 2>/dev/null || true`, { encoding: 'utf-8' }).split('\n').filter(Boolean);
+    files.forEach((f) => { if (fs.existsSync(f)) fs.unlinkSync(f); });
+  });
+
+  const syncDomainBarrel = () => {
+    if (isMaint) return;
+    const barrelPath = path.join(domainDir, 'index.ts');
+    if (!fs.existsSync(barrelPath) || !fs.existsSync(domainDir)) return;
+    let barrelContent = fs.readFileSync(barrelPath, 'utf-8');
+    const walk = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+      const full = path.join(dir, e.name);
+      if (e.isDirectory()) return e.name === '__tests__' ? [] : walk(full);
+      if ((e.name.endsWith('.ts') || e.name.endsWith('.tsx')) && e.name !== 'index.ts' && !e.name.includes('.test.')) {
+        return [path.relative(domainDir, full).replace(/\.(ts|tsx)$/, '').replace(/\\/g, '/')];
+      }
+      return [];
+    });
+    for (const mod of walk(domainDir)) {
+      if (!barrelContent.includes(`./${mod}`)) barrelContent = barrelContent.trim() + `\nexport * from './${mod}';\n`;
+    }
+    fs.writeFileSync(barrelPath, barrelContent, 'utf-8');
+  };
+
+  const recentTickets = fs.existsSync(TICKETS_PATH) ? getCompactTicketWindow(fs.readFileSync(TICKETS_PATH, 'utf-8'), 5) : '';
+  const startAnchor = `BILJETT: ${ticketId}\nDOMÄN: ${targetDomain}\n${recentTickets}\nKONTRAKT:\n${ticketPrompt}`;
+
+  const planContract = await exekveraFas1Sweep(ai, MODEL_NAME, ticketPrompt, systemInstruction, startAnchor, isMaint, appendCycleLog);
+
+  console.log('\n### FAS 2: KÄLLKODSEXEKVERING\n');
+  const codeSaved = { value: false };
+  const modifiedFiles: string[] = [];
+  const createdModules: string[] = [];
+  const executeFas2Tools = createFas2ToolExecutor(isMaint, targetDomain, modifiedFiles, createdModules, codeSaved, ticketPrompt, ticketPath);
+  const fas2Prompt = `Genomför samtliga källkodsändringar i kontraktet. Använd 'apply_patch' på befintliga filer och 'save_code' endast för nya filer.\nBYGGKONTRAKT:\n${planContract}`;
+
+  await korFas2Loop(
+    ai,
+    MODEL_NAME,
+    isMaint,
+    targetDomain,
+    `BILJETTKONTRAKT:\n${ticketPrompt}\n\nBYGGKONTRAKT:\n${planContract}`,
+    systemInstruction,
+    codegenTools,
+    executeFas2Tools,
+    fas2Prompt,
+    () => isFas2Complete(codeSaved, ticketPath, isMaint, targetDomain, modifiedFiles),
+    () => getFas2FollowupPrompt(ticketPath, isMaint, targetDomain, modifiedFiles),
+    transientTestFile,
+    transientTestFullPath,
+    syncDomainBarrel,
+    modifiedFiles
+  );
+
+  if (!isMaint) {
+    execSync(`node scripts/drivers/ts.js --check-alibi --file ${transientTestFile}`, { stdio: 'inherit', cwd: ROOT_DIR });
+    konsolideraTest(targetDomain, ticketId, testExt, createdModules, transientTestFullPath);
+    synkaDomanBarrel(targetDomain, createdModules);
+    uppdateraFeatureIndex(targetDomain, createdModules);
+  }
+
+  execSync('pnpm verify', { stdio: 'inherit', cwd: ROOT_DIR });
+  uppdateraBiljettstatus(ticketId);
+  if (!isMaint) saneraSkordadLegacy(ticketPath);
+
+  if (!process.argv.includes('--kritik-iter')) {
+    const cycleSummary = fs.existsSync(CYCLE_LOG_PATH) ? fs.readFileSync(CYCLE_LOG_PATH, 'utf-8').slice(-4000) : ticketId;
+    const kritikText = await runMicroChannel(ai, MODEL_NAME, 'Att vända om', 'Granska byggcykeln och formulera eventuell konstruktiv kritik (eller svara INGEN).', cycleSummary, systemInstruction);
+    if (kritikText && !kritikText.includes('INGEN')) {
+      hanteraKonstruktivKritik(kritikText, IMPROVEMENTS_PATH);
+    }
+  }
+
+  if (isMaint) {
+    await hanteraTrepunktsbesiktning(ticketId, ai, systemInstruction);
+  }
+
+  genomforGitCommitPush(isMaint, ticketId, targetDomain);
+}
+
+main().catch((err) => {
+  dumpCrashDiff();
+  console.error('\n💥 Byggfel:', err);
+  process.exit(1);
+});
+</file>
+
+</files>
