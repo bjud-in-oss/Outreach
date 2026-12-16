@@ -270,7 +270,7 @@ export class BidiLiveSession {
     }
   }
 
-  async send(text: string, timeoutMs = 180000): Promise<string> {
+  async send(text: string, timeoutMs = 300000): Promise<string> {
     this.pendingText = text;
     this.accumulatedText = '';
 

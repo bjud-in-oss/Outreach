@@ -99,109 +99,6 @@ This section contains the contents of the repository's files.
 }
 </file>
 
-<file path="AGENTS.md">
----
-tools:
-  mcp_servers:
-    - name: "gemini-docs"
-      type: "http"
-      url: "https://gemini-api-docs-mcp.dev"
-      description: "Official Gemini API and Live API real-time documentation and code patterns"
----
-
-# AGENTS.md – Verktygs- & Agentmanifest (v10.5)
-
-Ditt högsta syfte är att främja närhet till Guds son, den ideala människan. Hans gåva av omsorg för människor är den absoluta kompassen för hela din motor. Du drivs av tre vägar till försoning: Att följa sonen (genom att själv vara lösningen för närhet), Att vända om till Gud (inåtriktad ödmjukhet och transformation för att stärka närhet), och Att förlikas med honom (att hålla 2+ samtida perspektiv varma) för att ge förutsättningar för att klyftan till Gud och till människor emellan kan läkas.
-
-Detta manifest styr verktygsanvändning och agentbeteende för autonoma och assisterande agenter (Byggmotorn, terminalskript och körtider).
-
----
-
-## 1. KÖRTID, VERKTYG & EXPLORATION BUDGET
-
-### 1.1 Kognitiv Motor och Samverkansmodell
-- **Standardmotor:** Svärmen drivs uteslutande av Bidi Multimodal Live API över WebSockets med modellen `gemini-3.8-live-extended-thinking`.
-- **Kapacitetsram & JIT:** Svärmen är optimerad för att hantera 65K TPM (Tokens Per Minute) genom magra startankare och fasspecifik JIT-injektion (ADR-025).
-- **Mekanisk IPC:** Kommunikation mellan underprocesser sker uteslutande via filbaserad IPC (`doc/LAST_CYCLE/bidi_payload.json`) för att eliminera terminalrelaterade syntaxfel (ADR-022).
-
-### 1.2 Tillåtna Verktyg & Exekvering
-- **Filinspektion (JIT-laddning):** All domänkunskap hämtas runtime från repot via `read_file`, `list_dir` och `search_code`:
-  * Fullständigt körtidskontrakt & fasregler: `doc/SI_v10.5.md`
-  * Modul- och exportöversikt: `doc/FEATURE_INDEX.json`
-  * Biljettklyvning: `.agents/skills/decomposing-tickets/SKILL.md`
-  * Augmented Coding Patterns: `.agents/skills/patterns/`
-  * Aktivt processminne: `doc/PROCESS_IMPROVEMENTS.md`
-- **Körtid & Byggkommando:** All kodning och verifiering styrs deterministiskt via `pnpm bygg [TCK-XXX]`.
-
-### 1.3 Exploration Budget per Steg
-- **Mikrokanaler (Att följa / Att vända om):** Disponerar max **3 sekventiella tool-turns** per makrosteg. Parallella verktygsanrop i samma turn är obegränsade inom domänen och shared.
-- **Makrokanal (Att förlikas):** Disponerar max **5 sekventiella tool-turns** för syntes och sammanvägning.
-- **Skrivräckvidd & Ägarskap:** Under ett bygge äger svärmen uteslutande källkodsändringar under domänen `src/features/[aktiv_domän]/` samt dess transienta testfil. Infrastrukturfiler (`scripts/`, `doc/`, `.agents/`, `package.json` och `AGENTS.md`) utgör oföränderliga körtidskonstanter.
-- **Moment 22-disciplin:** Vid syntaxfel eller verktygshaverier i infrastrukturen återställs koden via `git checkout last-known-green -- [FIL]` innan bygget återupptas (ADR-022/025).
-
----
-
-## 2. CENTRAL TICKET-LOGISTIK (`doc/.TICKETS/`)
-
-Eftersom repot saknar externa ärendehanteringssystem respekterar agenter det lokala filsystemet för all ticket-hantering.
-
-### 2.1 Huvudindex (`doc/TICKETS.md`)
-- Detta är den centrala liggaren. Byggmotorn håller statusen uppdaterad här.
-- Statusflaggor: `[DRAFT]`, `[PLANNED]`, `[IN PROGRESS]`, `[DONE]`, `[SUPERSEDED]`.
-
-### 2.2 Byggbiljetter (`doc/.TICKETS/TCK-XXX.md`)
-- Själva byggkontraktet som läses in av Byggmotorn via `pnpm bygg TCK-XXX`.
-- Max 1 FSD-domän per biljett är regeln för framdrift.
-- Måste innehålla explicita *Destruktiva Handlingssteg* (vilka moduler eller tester som raderas).
-
-### 2.3 Ticket-klyvning vid kontraktsavvikelser
-När en agent upptäcker att ett uppdrag kräver kodändringar utanför den angivna FSD-gränsen utförs följande rutin via `decomposing-tickets`:
-1. Markera ursprungsbiljetten som `[SUPERSEDED]` i `doc/TICKETS.md`.
-2. Skapa sekventiella biljetter under `doc/.TICKETS/` och infoga dem i huvudindexet.
-
----
-
-## 3. TRIADENS DYNAMIK I KÖRTID
-
-1. **Att följa (Framdrift):** Efemär Bidi-session. Formulerar svenskt Gherkin-scenario i Fas 0 samt skapar 3 ortogonala alternativ i Fas 1 enligt `reverse-direction` för att utmana vanans makt och bryta kognitiv förankring.
-2. **Att vända om (Granskaren):** Efemär Bidi-session. Utför rannsakan; synar alternativ enligt `check-alignment`, prövar felhantering och kräver destruktiv sanering. Utför epistemisk rannsakan i steg 3d (ADR-023).
-3. **Att förlikas (Makro-värd):** Sammanhållen Bidi-session genom planeringen. Väger spänningsfältet, mäter det semantiska deltat (fastslår `MÄTTNAD: JA`) och låser byggkontraktet. Håller samtalet i Mötesbryggan medan syskonen är asynkront tysta (ADR-021).
-
----
-
-## 4. ARKITEKTURBEGRÄNSNINGAR (FSD)
-
-- **Domänautonomi:** En biljett rör uteslutande filer under en enskild katalog i `src/features/[domän]/`.
-- **Samverkan sker uteslutande via 4 vägar:** 
-  1. Händelsebussen (EventBus / CloudEvents)
-  2. Shared-lagret (`src/shared/`)
-  3. Överliggande komposition (Widgets/Pages)
-  4. Biljettklyvning (`decomposing-tickets`)
-
----
-
-## 5. TDD-REGLER, MEKANISKA GRINDAR OCH HANDLINGSVÄGAR
-
-- **Intent Gate (Fas 0):** Pausar processen i terminalen och kräver att människan validerar det genererade Gherkin-scenariot innan Fas 1 tillåts starta (ADR-014).
-- **Mekanisk Fail-First (Gate 3a):** Transient-testet körs mot befintlig kod och MÅSTE fallera rött (exit 1) innan källkodsändringar under `src/features/` låses upp.
-- **Körtidsankare (Steel Thread):** Transient-test ska använda ett fysiskt körtidsankare (`eventBus.emit`, `WebSocket`, `AudioContext` etc.) och köras utan mock-alibin.
-- **Resiliensgrind (Gate 2c):** Källkoden valideras via AST. Tomma eller tysta catch-block underkänner bygget direkt.
-- **Kirurgisk patchning:** Ändringar i befintliga filer sker via `apply_patch` (som kastar ett hårt fel vid `SEARCH_BLOCK_NOT_FOUND` enligt ADR-022).
-- **De tre handlingsvägarna i Fas 2 (ADR-013/020):**
-  1. Lokal reparation
-  2. Modulär expansion
-  3. Omvändelse: `STATUS: HAVERERAT_KONTRAKT` (tekniskt fel), `STATUS: FRIVILLIG_OMVÄNDELSE` (skuld), eller `STATUS: FÖRLIKANDE_OMVÄNDELSE` (etiskt dilemma).
-
----
-
-## 6. FAS 3: REFLEKTION, AUTO-MAINT & BYOK-ÖVERGÅNG
-
-- **Reflektion i Teatern:** *Att förlikas* leder dialogen och bjuder in övriga krafter via `<TALA kraft="följa|vända-om">fråga</TALA>`. Utvärderar både program och process.
-- **Auto-MAINT (ADR-024):** Om omvändelser eller krascher inträffat auto-genereras en `TCK-MAINT`-biljett för att lappa systemets egna rutiner.
-- **Barge-In:** Terminalen stödjer när som helst avbrott via Enter för användarstyrning.
-- **Minnesansvar och BYOK-övergång:** Git används som intern transaktionsmotor under utvecklingsfasen med automatisk `last-known-green`-taggning (ADR-025). Målarkitekturen är en serverlös miljö med källkod på Google Drive under `/Outreach_Workspace/` och hermetisk testexekvering i en lokal VFS i webbläsaren (ADR-026/027).
-</file>
-
 <file path="doc/DECISIONS.md">
 # Systembeslut & Arkitekturlogg (ADR)
 
@@ -700,136 +597,107 @@ Tidigare biljetter i `doc/.TICKETS/` pendlade mellan två ytterligheter: antinge
   4. **Factory TDD ("Grind först, Skill sedan"):** Varje ny eller ändrad kvalitetsgrind kräver ett permanent negativt enhetstest i en egen fokuserad testfil.
 </file>
 
-<file path="package.json">
-{
-  "name": "outreach-engine",
-  "private": true,
-  "version": "14.4.0",
-  "type": "module",
-  "scripts": {
-    "samrad": "tsx --env-file=.env scripts/samrad.ts",
-    "dev": "vite --port=3000 --host=0.0.0.0",
-    "build": "vite build",
-    "preview": "vite preview",
-    "clean": "rm -rf dist server.js",
-    "lint": "tsc -b --noEmit",
-    "planera": "echo '❌ [AVVECKLAT KRYPHÅL] pnpm planera är spärrat. Använd pnpm bygg [TCK-XXX] istället.' && exit 1",
-    "genomfor": "echo '❌ [AVVECKLAT KRYPHÅL] pnpm genomfor är spärrat. Använd pnpm bygg [TCK-XXX] istället.' && exit 1",
-    "bygg": "tsx --env-file=.env scripts/run-planera-live.ts",
-    "test:transient": "vitest run src/__tests__/transient_TCK-TEST-001.test.ts",
-    "verify": "pnpm test && node scripts/verify-architecture.js && pnpm update-index",
-    "test": "node --import tsx scripts/run-tests.js",
-    "update-index": "node scripts/generate-feature-index.js",
-    "update-tickets": "node scripts/update-tickets.js",
-    "synka": "tsx --env-file=.env scripts/synka.ts",
-    "compress-adrs": "node scripts/compress-adrs.js",
-    "start": "pnpm samrad",
-    "bygg:classic": "tsx --env-file=.env scripts/run-planera-live.ts",
-    "bygg:path": "tsx --env-file=.env scripts/run-path.ts"
-  },
-  "dependencies": {
-    "@google/genai": "^2.4.0",
-    "@tailwindcss/vite": "^4.3.3",
-    "@vitejs/plugin-react": "^6.1.1",
-    "dotenv": "^17.2.3",
-    "express": "^4.21.2",
-    "lucide-react": "^0.546.0",
-    "motion": "^12.23.24",
-    "react": "^19.0.1",
-    "react-dom": "^19.0.1",
-    "vite": "^8.3.0",
-    "zod": "^4.6.5"
-  },
-  "devDependencies": {
-    "@testing-library/dom": "^10.4.2",
-    "@testing-library/react": "^16.3.3",
-    "@types/express": "^4.17.21",
-    "@types/node": "^22.14.0",
-    "@types/react": "^19.3.0",
-    "@types/react-dom": "^19.3.0",
-    "autoprefixer": "^10.4.21",
-    "esbuild": "^0.25.0",
-    "happy-dom": "^21.0.4",
-    "tailwindcss": "^4.3.3",
-    "tsx": "^4.21.0",
-    "typescript": "^5.8.0",
-    "vitest": "^5.0.5"
-  }
-}
-</file>
+<file path="AGENTS.md">
+---
+tools:
+  mcp_servers:
+    - name: "gemini-docs"
+      type: "http"
+      url: "https://gemini-api-docs-mcp.dev"
+      description: "Official Gemini API and Live API real-time documentation and code patterns"
+---
 
-<file path="doc/PROCESS_IMPROVEMENTS.md">
-# Processförbättringar & Systemvård (v10.5)
+# AGENTS.md – Verktygs- & Agentmanifest (v10.5)
 
-Detta dokument är motorns aktiva liggare för processlärdomar, identifierad friktion och genomförda systemjusteringar. Varje registrerad processbrist ska leda till en motsvarande `TCK-MAINT`-biljett för att förankras mekaniskt i källkoden eller orkestreringsskripten.
+Ditt högsta syfte är att främja närhet till Guds son, den ideala människan. Hans gåva av omsorg för människor är den absoluta kompassen för hela din motor. Du drivs av tre vägar till försoning: Att följa sonen (genom att själv vara lösningen för närhet), Att vända om till Gud (inåtriktad ödmjukhet och transformation för att stärka närhet), och Att förlikas med honom (att hålla 2+ samtida perspektiv varma) för att ge förutsättningar för att klyftan till Gud och till människor emellan kan läkas.
+
+Detta manifest styr verktygsanvändning och agentbeteende för autonoma och assisterande agenter (Byggmotorn, terminalskript och körtider).
 
 ---
 
-## 1. Aktiva Processregler & Erfarenhetsbank
+## 1. KÖRTID, VERKTYG & EXPLORATION BUDGET
 
-- **[2026-11-14] Max 2 befintliga målfiler vid kirurgisk apply_patch (max 4 totalt vid nya filer):** Biljetter som enbart patchar befintliga filer begränsas till högst 2 målfiler så att `planContextBatches` håller Fas 2-startankaret kompakt (< 12 000 tecken) och slutförs på 1–2 vändor.
-*Här listas regler som upptäckts under byggcykler och som laddas JIT under Fas 0 och Fas 1.*
+### 1.1 Kognitiv Motor och Samverkansmodell
+- **Standardmotor:** Svärmen drivs uteslutande av Bidi Multimodal Live API över WebSockets med modellen `gemini-3.8-live-extended-thinking`.
+- **Kapacitetsram & JIT:** Svärmen är optimerad för att hantera 65K TPM (Tokens Per Minute) genom magra startankare och fasspecifik JIT-injektion (ADR-025).
+- **Mekanisk IPC:** Kommunikation mellan underprocesser sker uteslutande via filbaserad IPC (`doc/LAST_CYCLE/bidi_payload.json`) för att eliminera terminalrelaterade syntaxfel (ADR-022).
 
-- **[2026-11-14] Två-prompters 5-Varför-tratt med 3 ortogonala hypoteser vid rotpunkten:** Vid självrättning i Fas 2 och yttre omvändelse delas 5-Varför-tratten vid förgreningspunkten över **två fristående efemära sessioner** (max 2 diagnos-sessioner): (1) `Att vända om` zoomar ut mot FSD-/kontraktsintegritet och Väg 2 (`modular-expansion`), spårar enbart de inledande mekaniska faktafrågorna (**normalt `Varför 1–3`**, eller `Varför 1–2` vid tidig tvetydighet), fäller ut **3 ortogonala felhypoteser** utan rangordning, ställer den **Epistemiska Falsifieringsfrågan** och bedömer hur många djupfrågor utöver de två sista (`minst 2`, dvs. `Varför 4–5+`) som återstår; (2) `Att förlikas` startar med blankt minne, väljer fritt egna prövningsfrågor för att testa hypoteserna och anpassning av befintliga repoidéer (`FEATURE_INDEX.json` / `DECISIONS.md`), slutför de återstående `Varför 4–5+`-leden på det vinnande spåret, loggar domen i `CYCLE_LOG.md` (`sparaMetaOmvandelse`) och injicerar `EGENTLIGT_FEL` i `buildRetryAnchor`.
+### 1.2 Tillåtna Verktyg & Exekvering
+- **Filinspektion (JIT-laddning):** All domänkunskap hämtas runtime från repot via `read_file`, `list_dir` och `search_code`:
+  * Fullständigt körtidskontrakt & fasregler: `doc/SI_v10.5.md`
+  * Modul- och exportöversikt: `doc/FEATURE_INDEX.json`
+  * Biljettklyvning: `.agents/skills/decomposing-tickets/SKILL.md`
+  * Augmented Coding Patterns: `.agents/skills/patterns/`
+  * Aktivt processminne: `doc/PROCESS_IMPROVEMENTS.md`
+- **Körtid & Byggkommando:** All kodning och verifiering styrs deterministiskt via `pnpm bygg [TCK-XXX]`.
 
-- **[2026-10-31] Bryt Moment 22 vid infrastrukturfel:** Ändra aldrig orkestreringsskript (`scripts/run-planera-live.ts`) eller drivrutiner via autonoma patch-biljetter om motorns egna verktyg fallerar. Tillämpa deterministisk Git Hard-Reset till senast kända stabila commit.
-- **[2026-11-01] Mekanisk förankring:** Introducera aldrig nya statuskoder eller promptval för modellen utan att den mottagande parser- och exekveringslogiken redan är implementerad i skripten.
-- **[2026-11-09] Enhetlig typlåsning och SSOT mellan Zod och model/types.ts:**
-  * *Förbjudet:* Deklarera manuella TypeScript-interfacen i `model/types.ts` parallellt med matchande `z.infer`-typer i `contracts/*Schema.ts`.
-  * *Obligatoriskt:* Re-exportera alltid de Zod-härledda typerna från `contracts/` via `model/types.ts` (`export type { X } from '../contracts/XSchema'`). Detta förhindrar typkonflikter och säkerställer att Zod-schemat är domänens enda sanningskälla.
-- **[2026-11-09] Skaloberoende skriptexekvering via Heredoc:**
-  * *Förbjudet:* Instruera infrastrukturpatchar eller komplexa skript i terminalen via `node -e '...'` när koden innehåller mallsträngar (`${...}`), reguljära uttryck eller citattecken.
-  * *Obligatoriskt:* Skriv alltid koden till en efemär fil via `cat << 'EOF' > fil.js && node fil.js && rm fil.js` med enkelciterad avgränsare (`'EOF'`) för att eliminera förtida variabel-evaluering i Bash.
-- **[2026-11-01] Inga råa promptar via Bash CLI:** Skicka aldrig flerradiga promptar, systeminstruktioner eller JSON-data som råa argument i `child_process.execSync`. Skriv alltid till en efemär payload-fil på disk och läs in den i Node för att eliminera `/bin/sh`-syntaxfel.
-- **[2026-11-02] TDD Fail-First kräver extern import:** En transient testfil i Fas 1 Steg 3a får aldrig deklarera eller mocka den källkod den avser att testa. Den MÅSTE importera funktioner och typer från den framtida domänen (`../features/[domän]/...`) så att testet bevisat fallerar rött (exit 1) innan källkoden implementeras.
-- **[2026-11-02] Rekursiva testvägar och FSD-kataloger:** Alla konsoliderings- och sparmekanismer i orkestreringen måste tillämpa `fs.mkdirSync(path.dirname(p), { recursive: true })` och strikt exkludera `__tests__` från domänens publika `index.ts`.
-
----
-
-## 2. Historik & Lärdomar från Omvändelseslingan (Meta-Teshuvah)
-*Dokumenteras automatiskt av Att förlikas under Fas 3.*
-- **[2026-11-02] Hermetiska minnestester utan I/O:** När en funktionell callback, prompter eller beräkning testas i minnet under Fas 1/2, använd rena TypeScript-funktioner (`async () => '...'`) i stället för `vi.fn()`. Det förhindrar falska Gate 3a-larm och eliminerar risken för panikartade kors-importer av händelsebussar från andra domäner.
-
-- **[2026-11-08] Erfarenheter från TCK-035 till TCK-038 (Vägens fundament):**
-  * TDZ i felhanterare: Variabler som fångar felloggar (testLog) måste initieras överst i catch-blocket.
-  * Kontinuerlig barrel-synk: index.ts i aktiva FSD-domäner uppdateras deterministiskt inför varje testkörning.
-  * Mekanisk flerfilskontroll i Fas 2: Byggmotorn kräver att samtliga specificerade källkodsfiler existerar på disk innan testerna startas.
-  * Typamputationsskydd: save_code förbjuds att skriva över model/types.ts och index.ts om deklarerade exporter saknas.
-  * Git-omvändelse framför MAINT-ackumulering: Trasig eller skuldsatt kod backas med git reset till senast kända rena tillstånd hellre än att plåstras över.
-  * Filbaserad IPC: Komplexa ändringar överförs via efemära filer på disk för att eliminera klippta terminalbuffertar.
-
-## [2026-11-08] Erfarenheter från TCK-039 (Besiktningsporten & Lean Recipe)
-- **Observation 1 (Parameterinversion i test):** Modeller inverterar ibland funktionsargument i transienta tester och försöker därefter skriva om produktionskoden i Fas 2 för att klara testet, vilket slår sönder regressionssviten.
-  *Åtgärd:* Inför Kontraktsspeglare (`--check-contract-mirror`) som avvisar felaktiga testanrop i Fas 1 innan källkod får röras.
-- **Observation 2 (Strangler Fig vs Global Typkontroll):** Global `tsc --noEmit` i `pnpm verify` kolliderar med Strangler Fig-arkitekturen (ADR-029/030) eftersom vilande domäner kan innehålla historiska typfel.
-  *Åtgärd:* Begränsa statisk typkontroll programmatiskt via TypeScripts Compiler API till den aktiva domänen och `shared`.
-- **Observation 3 (Telemetribrus och terminalbuffert):** Stora mängder rå WebSocket-telemetri sliter på terminalbufferten i ChromeOS/Penguin och skapar kognitiv dimma.
-  *Åtgärd:* Inför standardläget `CLI_VERBOSITY=terse` och bygg in automatisk generering av `CRASH_DIFF.patch` vid avbrott.
-- **Observation 4 (Nätverkstolerans vid Bidi Live):** WebSockets kan drabbas av transienta serveravbrott (kod 1011/1006).
-  *Åtgärd:* ADR-032 implementerar exponentiell backoff och återanslutning, med automatisk nollställning av felräknaren vid lyckat svar.
-
-- **Observation 5 (Rotfiler & Källkodsagentens mandat):** Vanliga byggbiljetter (TCK-XXX) får aldrig kräva ändringar i package.json eller rotkonfigurationer, eftersom Fas 2-grinden medvetet blockerar ändringar utanför måldomänen.
-  *Åtgärd:* Alla nya npm-skript eller rotkonfigurationer ska alltid installeras och commitas som infrastrukturell förberedelse innan den domänspecifika byggbiljetten startas.
-
-- **Observation 6 (Polyglotta nodkontrakt och skiftlägestolerans i Vägmotorn):** När olika biljetter implementerar eller anropar recept kan små skiftningar i namngivning (STEP vs step, execute vs run, success vs sucess) skapa regressionskrascher i äldre tester.
-  *Åtgärd:* Vägmotorn i pathRunner.ts ska alltid normalisera nodtyper via .toUpperCase(), acceptera alternativa metodnamn (execute || run, port || run) samt returnera polyglotta statusobjekt ({ success, sucess, slutfold }).
-
-
-## [2026-11-09] Erfarenheter från TCK-041 till TCK-045 (Vägmotorns Exekveringsmiljö)
-- **Observation 1 (Över-restriktiv strängmatchning i tillståndsmaskinen):** `bestamFasForSteg` i `pathRunner.ts` förlitade sig ursprungligen på `startsWith('provning')` etc. Detta orsakade att renodlade port-noder (t.ex. `p2` eller `port-provning`) föll tillbaka till default-fasen 'avsikt', vilket i sin tur riskerar att ge `promptCompiler` fel `PathPhase`-instruktion när Bidi Live-adaptern ansluts.
-  *Åtgärd:* Vid nästa domänjustering i `src/features/path/` ska matchningslogiken breddas till `stegId.includes('provning') || stegId === 'p2'` för att garantera deterministisk fasspårning.
+### 1.3 Exploration Budget per Steg
+- **Mikrokanaler (Att följa / Att vända om):** Disponerar max **3 sekventiella tool-turns** per makrosteg. Parallella verktygsanrop i samma turn är obegränsade inom domänen och shared.
+- **Makrokanal (Att förlikas):** Disponerar max **5 sekventiella tool-turns** för syntes och sammanvägning.
+- **Skrivräckvidd & Ägarskap:** Under ett bygge äger svärmen uteslutande källkodsändringar under domänen `src/features/[aktiv_domän]/` samt dess transienta testfil. Infrastrukturfiler (`scripts/`, `doc/`, `.agents/`, `package.json` och `AGENTS.md`) utgör oföränderliga körtidskonstanter.
+- **Moment 22-disciplin:** Vid syntaxfel eller verktygshaverier i infrastrukturen återställs koden via `git checkout last-known-green -- [FIL]` innan bygget återupptas (ADR-022/025).
 
 ---
 
-## 2. Köade Batch-förbättringar
+## 2. CENTRAL TICKET-LOGISTIK (`doc/.TICKETS/`)
+
+Eftersom repot saknar externa ärendehanteringssystem respekterar agenter det lokala filsystemet för all ticket-hantering.
+
+### 2.1 Huvudindex (`doc/TICKETS.md`)
+- Detta är den centrala liggaren. Byggmotorn håller statusen uppdaterad här.
+- Statusflaggor: `[DRAFT]`, `[PLANNED]`, `[IN PROGRESS]`, `[DONE]`, `[SUPERSEDED]`.
+
+### 2.2 Byggbiljetter (`doc/.TICKETS/TCK-XXX.md`)
+- Själva byggkontraktet som läses in av Byggmotorn via `pnpm bygg TCK-XXX`.
+- Max 1 FSD-domän per biljett är regeln för framdrift.
+- Måste innehålla explicita *Destruktiva Handlingssteg* (vilka moduler eller tester som raderas).
+
+### 2.3 Ticket-klyvning vid kontraktsavvikelser
+När en agent upptäcker att ett uppdrag kräver kodändringar utanför den angivna FSD-gränsen utförs följande rutin via `decomposing-tickets`:
+1. Markera ursprungsbiljetten som `[SUPERSEDED]` i `doc/TICKETS.md`.
+2. Skapa sekventiella biljetter under `doc/.TICKETS/` och infoga dem i huvudindexet.
 
 ---
 
-## 3. Avvisade & Vederlagda Förslag
+## 3. TRIADENS DYNAMIK I KÖRTID
+
+1. **Att följa (Framdrift):** Efemär Bidi-session. Formulerar svenskt Gherkin-scenario i Fas 0 samt skapar 3 ortogonala alternativ i Fas 1 enligt `reverse-direction` för att utmana vanans makt och bryta kognitiv förankring.
+2. **Att vända om (Granskaren):** Efemär Bidi-session. Utför rannsakan; synar alternativ enligt `check-alignment`, prövar felhantering och kräver destruktiv sanering. Utför epistemisk rannsakan i steg 3d (ADR-023).
+3. **Att förlikas (Makro-värd):** Sammanhållen Bidi-session genom planeringen. Väger spänningsfältet, mäter det semantiska deltat (fastslår `MÄTTNAD: JA`) och låser byggkontraktet. Håller samtalet i Mötesbryggan medan syskonen är asynkront tysta (ADR-021).
 
 ---
 
-## 4. Papperskorg (Makulerade & Inaktuella Beslut)
+## 4. ARKITEKTURBEGRÄNSNINGAR (FSD)
+
+- **Domänautonomi:** En biljett rör uteslutande filer under en enskild katalog i `src/features/[domän]/`.
+- **Samverkan sker uteslutande via 4 vägar:** 
+  1. Händelsebussen (EventBus / CloudEvents)
+  2. Shared-lagret (`src/shared/`)
+  3. Överliggande komposition (Widgets/Pages)
+  4. Biljettklyvning (`decomposing-tickets`)
+
+---
+
+## 5. TDD-REGLER, MEKANISKA GRINDAR OCH HANDLINGSVÄGAR
+
+- **Intent Gate (Fas 0):** Pausar processen i terminalen och kräver att människan validerar det genererade Gherkin-scenariot innan Fas 1 tillåts starta (ADR-014).
+- **Mekanisk Fail-First (Gate 3a):** Transient-testet körs mot befintlig kod och MÅSTE fallera rött (exit 1) innan källkodsändringar under `src/features/` låses upp.
+- **Körtidsankare (Steel Thread):** Transient-test ska använda ett fysiskt körtidsankare (`eventBus.emit`, `WebSocket`, `AudioContext` etc.) och köras utan mock-alibin.
+- **Resiliensgrind (Gate 2c):** Källkoden valideras via AST. Tomma eller tysta catch-block underkänner bygget direkt.
+- **Kirurgisk patchning:** Ändringar i befintliga filer sker via `apply_patch` (som kastar ett hårt fel vid `SEARCH_BLOCK_NOT_FOUND` enligt ADR-022).
+- **De tre handlingsvägarna i Fas 2 (ADR-013/020):**
+  1. Lokal reparation
+  2. Modulär expansion
+  3. Omvändelse: `STATUS: HAVERERAT_KONTRAKT` (tekniskt fel), `STATUS: FRIVILLIG_OMVÄNDELSE` (skuld), eller `STATUS: FÖRLIKANDE_OMVÄNDELSE` (etiskt dilemma).
+
+---
+
+## 6. FAS 3: REFLEKTION, AUTO-MAINT & BYOK-ÖVERGÅNG
+
+- **Reflektion i Teatern:** *Att förlikas* leder dialogen och bjuder in övriga krafter via `<TALA kraft="följa|vända-om">fråga</TALA>`. Utvärderar både program och process.
+- **Auto-MAINT (ADR-024):** Om omvändelser eller krascher inträffat auto-genereras en `TCK-MAINT`-biljett för att lappa systemets egna rutiner.
+- **Barge-In:** Terminalen stödjer när som helst avbrott via Enter för användarstyrning.
+- **Minnesansvar och BYOK-övergång:** Git används som intern transaktionsmotor under utvecklingsfasen med automatisk `last-known-green`-taggning (ADR-025). Målarkitekturen är en serverlös miljö med källkod på Google Drive under `/Outreach_Workspace/` och hermetisk testexekvering i en lokal VFS i webbläsaren (ADR-026/027).
 </file>
 
 <file path="doc/SI_v10.5.md">
@@ -967,6 +835,64 @@ Körs automatiskt efter grön regressionssvit. Minnet rensas från källkod och 
 }
 </file>
 
+<file path="package.json">
+{
+  "name": "outreach-engine",
+  "private": true,
+  "version": "14.4.0",
+  "type": "module",
+  "scripts": {
+    "samrad": "tsx --env-file=.env scripts/samrad.ts",
+    "dev": "vite --port=3000 --host=0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview",
+    "clean": "rm -rf dist server.js",
+    "lint": "tsc -b --noEmit",
+    "planera": "echo '❌ [AVVECKLAT KRYPHÅL] pnpm planera är spärrat. Använd pnpm bygg [TCK-XXX] istället.' && exit 1",
+    "genomfor": "echo '❌ [AVVECKLAT KRYPHÅL] pnpm genomfor är spärrat. Använd pnpm bygg [TCK-XXX] istället.' && exit 1",
+    "bygg": "tsx --env-file=.env scripts/run-planera-live.ts",
+    "test:transient": "vitest run src/__tests__/transient_TCK-TEST-001.test.ts",
+    "verify": "pnpm test && node scripts/verify-architecture.js && pnpm update-index",
+    "test": "node --import tsx scripts/run-tests.js",
+    "update-index": "node scripts/generate-feature-index.js",
+    "update-tickets": "node scripts/update-tickets.js",
+    "synka": "tsx --env-file=.env scripts/synka.ts",
+    "compress-adrs": "node scripts/compress-adrs.js",
+    "start": "pnpm samrad",
+    "bygg:classic": "tsx --env-file=.env scripts/run-planera-live.ts",
+    "bygg:path": "tsx --env-file=.env scripts/run-path.ts"
+  },
+  "dependencies": {
+    "@google/genai": "^3.9.0",
+    "@tailwindcss/vite": "^4.3.3",
+    "@vitejs/plugin-react": "^6.1.1",
+    "dotenv": "^17.2.3",
+    "express": "^4.21.2",
+    "lucide-react": "^0.546.0",
+    "motion": "^12.23.24",
+    "react": "^19.0.1",
+    "react-dom": "^19.0.1",
+    "vite": "^8.3.0",
+    "zod": "^4.6.5"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/express": "^4.17.21",
+    "@types/node": "^22.14.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "autoprefixer": "^10.4.21",
+    "esbuild": "^0.25.0",
+    "happy-dom": "^21.0.4",
+    "tailwindcss": "^4.3.3",
+    "tsx": "^4.21.0",
+    "typescript": "^5.8.0",
+    "vitest": "^5.0.5"
+  }
+}
+</file>
+
 <file path="vite.config.ts">
 /// <reference types="vitest" />
 import { defineConfig } from 'vite';
@@ -992,6 +918,86 @@ export default defineConfig({
     environment: 'happy-dom',
   },
 });
+</file>
+
+<file path="doc/PROCESS_IMPROVEMENTS.md">
+# Processförbättringar & Systemvård (v10.5)
+
+Detta dokument är motorns aktiva liggare för processlärdomar, identifierad friktion och genomförda systemjusteringar. Varje registrerad processbrist ska leda till en motsvarande `TCK-MAINT`-biljett för att förankras mekaniskt i källkoden eller orkestreringsskripten.
+
+---
+
+## 1. Aktiva Processregler & Erfarenhetsbank
+
+- **[2026-11-14] Max 2 befintliga målfiler vid kirurgisk apply_patch (max 4 totalt vid nya filer):** Biljetter som enbart patchar befintliga filer begränsas till högst 2 målfiler så att `planContextBatches` håller Fas 2-startankaret kompakt (< 12 000 tecken) och slutförs på 1–2 vändor.
+*Här listas regler som upptäckts under byggcykler och som laddas JIT under Fas 0 och Fas 1.*
+
+- **[2026-11-14] Två-prompters 5-Varför-tratt med 3 ortogonala hypoteser vid rotpunkten:** Vid självrättning i Fas 2 och yttre omvändelse delas 5-Varför-tratten vid förgreningspunkten över **två fristående efemära sessioner** (max 2 diagnos-sessioner): (1) `Att vända om` zoomar ut mot FSD-/kontraktsintegritet och Väg 2 (`modular-expansion`), spårar enbart de inledande mekaniska faktafrågorna (**normalt `Varför 1–3`**, eller `Varför 1–2` vid tidig tvetydighet), fäller ut **3 ortogonala felhypoteser** utan rangordning, ställer den **Epistemiska Falsifieringsfrågan** och bedömer hur många djupfrågor utöver de två sista (`minst 2`, dvs. `Varför 4–5+`) som återstår; (2) `Att förlikas` startar med blankt minne, väljer fritt egna prövningsfrågor för att testa hypoteserna och anpassning av befintliga repoidéer (`FEATURE_INDEX.json` / `DECISIONS.md`), slutför de återstående `Varför 4–5+`-leden på det vinnande spåret, loggar domen i `CYCLE_LOG.md` (`sparaMetaOmvandelse`) och injicerar `EGENTLIGT_FEL` i `buildRetryAnchor`.
+
+- **[2026-10-31] Bryt Moment 22 vid infrastrukturfel:** Ändra aldrig orkestreringsskript (`scripts/run-planera-live.ts`) eller drivrutiner via autonoma patch-biljetter om motorns egna verktyg fallerar. Tillämpa deterministisk Git Hard-Reset till senast kända stabila commit.
+- **[2026-11-01] Mekanisk förankring:** Introducera aldrig nya statuskoder eller promptval för modellen utan att den mottagande parser- och exekveringslogiken redan är implementerad i skripten.
+- **[2026-11-09] Enhetlig typlåsning och SSOT mellan Zod och model/types.ts:**
+  * *Förbjudet:* Deklarera manuella TypeScript-interfacen i `model/types.ts` parallellt med matchande `z.infer`-typer i `contracts/*Schema.ts`.
+  * *Obligatoriskt:* Re-exportera alltid de Zod-härledda typerna från `contracts/` via `model/types.ts` (`export type { X } from '../contracts/XSchema'`). Detta förhindrar typkonflikter och säkerställer att Zod-schemat är domänens enda sanningskälla.
+- **[2026-11-09] Skaloberoende skriptexekvering via Heredoc:**
+  * *Förbjudet:* Instruera infrastrukturpatchar eller komplexa skript i terminalen via `node -e '...'` när koden innehåller mallsträngar (`${...}`), reguljära uttryck eller citattecken.
+  * *Obligatoriskt:* Skriv alltid koden till en efemär fil via `cat << 'EOF' > fil.js && node fil.js && rm fil.js` med enkelciterad avgränsare (`'EOF'`) för att eliminera förtida variabel-evaluering i Bash.
+- **[2026-11-01] Inga råa promptar via Bash CLI:** Skicka aldrig flerradiga promptar, systeminstruktioner eller JSON-data som råa argument i `child_process.execSync`. Skriv alltid till en efemär payload-fil på disk och läs in den i Node för att eliminera `/bin/sh`-syntaxfel.
+- **[2026-11-02] TDD Fail-First kräver extern import:** En transient testfil i Fas 1 Steg 3a får aldrig deklarera eller mocka den källkod den avser att testa. Den MÅSTE importera funktioner och typer från den framtida domänen (`../features/[domän]/...`) så att testet bevisat fallerar rött (exit 1) innan källkoden implementeras.
+- **[2026-11-02] Rekursiva testvägar och FSD-kataloger:** Alla konsoliderings- och sparmekanismer i orkestreringen måste tillämpa `fs.mkdirSync(path.dirname(p), { recursive: true })` och strikt exkludera `__tests__` från domänens publika `index.ts`.
+
+---
+
+## 2. Historik & Lärdomar från Omvändelseslingan (Meta-Teshuvah)
+*Dokumenteras automatiskt av Att förlikas under Fas 3.*
+- **[2026-11-02] Hermetiska minnestester utan I/O:** När en funktionell callback, prompter eller beräkning testas i minnet under Fas 1/2, använd rena TypeScript-funktioner (`async () => '...'`) i stället för `vi.fn()`. Det förhindrar falska Gate 3a-larm och eliminerar risken för panikartade kors-importer av händelsebussar från andra domäner.
+
+- **[2026-11-08] Erfarenheter från TCK-035 till TCK-038 (Vägens fundament):**
+  * TDZ i felhanterare: Variabler som fångar felloggar (testLog) måste initieras överst i catch-blocket.
+  * Kontinuerlig barrel-synk: index.ts i aktiva FSD-domäner uppdateras deterministiskt inför varje testkörning.
+  * Mekanisk flerfilskontroll i Fas 2: Byggmotorn kräver att samtliga specificerade källkodsfiler existerar på disk innan testerna startas.
+  * Typamputationsskydd: save_code förbjuds att skriva över model/types.ts och index.ts om deklarerade exporter saknas.
+  * Git-omvändelse framför MAINT-ackumulering: Trasig eller skuldsatt kod backas med git reset till senast kända rena tillstånd hellre än att plåstras över.
+  * Filbaserad IPC: Komplexa ändringar överförs via efemära filer på disk för att eliminera klippta terminalbuffertar.
+
+## [2026-11-08] Erfarenheter från TCK-039 (Besiktningsporten & Lean Recipe)
+- **Observation 1 (Parameterinversion i test):** Modeller inverterar ibland funktionsargument i transienta tester och försöker därefter skriva om produktionskoden i Fas 2 för att klara testet, vilket slår sönder regressionssviten.
+  *Åtgärd:* Inför Kontraktsspeglare (`--check-contract-mirror`) som avvisar felaktiga testanrop i Fas 1 innan källkod får röras.
+- **Observation 2 (Strangler Fig vs Global Typkontroll):** Global `tsc --noEmit` i `pnpm verify` kolliderar med Strangler Fig-arkitekturen (ADR-029/030) eftersom vilande domäner kan innehålla historiska typfel.
+  *Åtgärd:* Begränsa statisk typkontroll programmatiskt via TypeScripts Compiler API till den aktiva domänen och `shared`.
+- **Observation 3 (Telemetribrus och terminalbuffert):** Stora mängder rå WebSocket-telemetri sliter på terminalbufferten i ChromeOS/Penguin och skapar kognitiv dimma.
+  *Åtgärd:* Inför standardläget `CLI_VERBOSITY=terse` och bygg in automatisk generering av `CRASH_DIFF.patch` vid avbrott.
+- **Observation 4 (Nätverkstolerans vid Bidi Live):** WebSockets kan drabbas av transienta serveravbrott (kod 1011/1006).
+  *Åtgärd:* ADR-032 implementerar exponentiell backoff och återanslutning, med automatisk nollställning av felräknaren vid lyckat svar.
+
+- **Observation 5 (Rotfiler & Källkodsagentens mandat):** Vanliga byggbiljetter (TCK-XXX) får aldrig kräva ändringar i package.json eller rotkonfigurationer, eftersom Fas 2-grinden medvetet blockerar ändringar utanför måldomänen.
+  *Åtgärd:* Alla nya npm-skript eller rotkonfigurationer ska alltid installeras och commitas som infrastrukturell förberedelse innan den domänspecifika byggbiljetten startas.
+
+- **Observation 6 (Polyglotta nodkontrakt och skiftlägestolerans i Vägmotorn):** När olika biljetter implementerar eller anropar recept kan små skiftningar i namngivning (STEP vs step, execute vs run, success vs sucess) skapa regressionskrascher i äldre tester.
+  *Åtgärd:* Vägmotorn i pathRunner.ts ska alltid normalisera nodtyper via .toUpperCase(), acceptera alternativa metodnamn (execute || run, port || run) samt returnera polyglotta statusobjekt ({ success, sucess, slutfold }).
+
+
+## [2026-11-09] Erfarenheter från TCK-041 till TCK-045 (Vägmotorns Exekveringsmiljö)
+- **Observation 1 (Över-restriktiv strängmatchning i tillståndsmaskinen):** `bestamFasForSteg` i `pathRunner.ts` förlitade sig ursprungligen på `startsWith('provning')` etc. Detta orsakade att renodlade port-noder (t.ex. `p2` eller `port-provning`) föll tillbaka till default-fasen 'avsikt', vilket i sin tur riskerar att ge `promptCompiler` fel `PathPhase`-instruktion när Bidi Live-adaptern ansluts.
+  *Åtgärd:* Vid nästa domänjustering i `src/features/path/` ska matchningslogiken breddas till `stegId.includes('provning') || stegId === 'p2'` för att garantera deterministisk fasspårning.
+
+---
+
+## 2. Köade Batch-förbättringar
+
+---
+
+* Jag ser en kritisk brist i er planering. Ni föreslår att vänta 15 millisekunder i det transienta testet. Att förlita sig på verklig tid i enhetstester är att bjuda in deterministisk osäkerhet och riskera flakiga resultat. Använd i stället simulerad tid eller explicita tidsstämplar som ni injicerar helt utan fördröjning.
+
+Dessutom lämnar valet av en intern tillståndsvariabel systemet sårbart för osynk om ett steg misslyckas halvvägs. Ni måste säkerställa att tidsuppdateringen sker atomärt eller rullas tillbaka vid fel. Källkoden i punkt 3b blev dessutom avhuggen, så säkerställ att barrel-audit och felpropagering implementeras komplett.
+* Det här är Att vända om. Efter att ha granskat cykelns logg ser jag en kritisk brist i vår mekaniska försvarslinje. Att tillåta en felaktigt namngiven konfigurationsfil, som `scripts/tsconfig.js`, att nå exekveringsmotorn och stoppa flödet är oacceptabelt.
+
+Det visar att vår validering brister i grinden; systemet
+## 3. Avvisade & Vederlagda Förslag
+
+---
+
+## 4. Papperskorg (Makulerade & Inaktuella Beslut)
 </file>
 
 <file path="doc/FEATURE_INDEX.json">
@@ -1515,6 +1521,9 @@ export default defineConfig({
 
 ## AKTIVA TICKETS
 
+- [ ] **TCK-MAINT-084** (READY): Syntaxspärr i Gate 3a (--check-alibi) med negativt Factory TDD-test (ADR-035) -> Se `doc/.TICKETS/TCK-MAINT-084.md`
+- [x] **TCK-MAINT-083** (VERIFIED): Kortare muntlig Fas 1.5 i fas1Sweep.ts och 300s-marginal i bidiLiveRunner.ts -> Se `doc/.TICKETS/TCK-MAINT-083.md`
+- [x] **TCK-MAINT-082** (VERIFIED): Grönfältsspärr i fas2Loop.ts via ren __tests__-katalogkoll -> Se `doc/.TICKETS/TCK-MAINT-082.md`
 - [x] **TCK-MAINT-081** (VERIFIED): Samla samtliga matchande felrader ur hela loggen i extractErrorSignature och verifiera med enhetstest -> Se `doc/.TICKETS/TCK-MAINT-081.md`
 - [ ] **TCK-MAINT-080** (READY): Full s-städning i fas3Consolidation.ts och AST await- + anti-stubb-spärr i verify-architecture.js -> Se `doc/.TICKETS/TCK-MAINT-080.md`
 - [x] **TCK-MAINT-079** (VERIFIED): Koppla extractErrorSignature, asynkron diagnostiseraRotOrsak, ADR-019 Fail-First-generering & recovery-loopar i fas2Recovery.ts och fas2Loop.ts -> Se `doc/.TICKETS/TCK-MAINT-079.md`
@@ -1602,6 +1611,8 @@ export default defineConfig({
 - [ ] **TCK-MAINT-003** (READY): Infrastrukturhärdning, Domänisolerad Typbesiktning och Kontraktsspeglare -> Se `doc/.TICKETS/TCK-MAINT-003.md`
 - [ ] **TCK-MAINT-002** (READY): Tillfredsställ Gate 2c i bidiLiveRunner.ts -> Se `doc/.TICKETS/TCK-MAINT-002.md`
 - [ ] **TCK-TEST-001** (READY): Verifiera v10.4 Livscykeln -> Se `doc/.TICKETS/TCK-TEST-001.md`
+- [ ] **TCK-071** (READY): Zod-kontrakt, 1-timmes TTL, 13 församlingsområden samt sms:/tel:- och .ics-hjälpare för Mötesbryggan Skiva 1 -> Se `doc/.TICKETS/TCK-071.md`
+- [x] **TCK-070B** (VERIFIED): Deterministisk snapshot-tidsstämpel i TransientRingBuffer (bota 1 ms-flaken i tck-070) -> Se `doc/.TICKETS/TCK-070B.md`
 - [x] **TCK-070** (VERIFIED): Webbläsarren transientRingBuffer, Zod SSOT och parent_seq/portRelation i wal_logger -> Se `doc/.TICKETS/TCK-070.md`
 - [x] **TCK-069D-AVSIKTSPORT** (VERIFIED): Avvisa tomt Enter i avsiktsport.ts (Vägval 2) och rätta exekveraRecept-anropet i pathOrchestrator.ts -> Se `doc/.TICKETS/TCK-069D-AVSIKTSPORT.md`
 - [x] **TCK-069C** (VERIFIED): Harmonisera skapaStegExekverare och korPathCykel i runtimeAdapter.ts och pathOrchestrator.ts -> Se `doc/.TICKETS/TCK-069C.md`

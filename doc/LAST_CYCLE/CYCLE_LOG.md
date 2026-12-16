@@ -1,56 +1,70 @@
-# BYGGCYKEL LOGG: TCK-MAINT-083
-**Starttid:** 2026-12-16T19:30:10.302Z
-**Modell:** gemini-4-live
+# BYGGCYKEL LOGG: TCK-072
+**Starttid:** 2026-12-16T23:01:06.689Z
+**Modell:** gemini-live-1
 
 ---
 ### INITIAL PROMPT
 ```
-# TCK-MAINT-083: Kortare muntlig Fas 1.5 i fas1Sweep.ts och 300s-marginal i bidiLiveRunner.ts
+# TCK-072: Uppgradera Vägmotorns BidiLiveAdapter till gemini-live-1 (v1beta & thinkingLevel)
 
-**Måldomän:** scripts
-**Målfiler:** scripts/bidiLiveRunner.ts, scripts/lib/fas1Sweep.ts
-**Mekanisk Acceptans:**
-1. `scripts/bidiLiveRunner.ts` (max 345 rader, ändras via `apply_patch`):
-   - Höjer standardtimeouten i `async send(text: string, timeoutMs = 180000): Promise<string>` till `300000` ms som säkerhetsmarginal för längre tal- och kodvändor.
-2. `scripts/lib/fas1Sweep.ts` (under 100 rader, ändras via `apply_patch`):
-   - Kortar ner instruktionerna i Fas 1.5 så att modellen sammanfattar kort muntligt i stället för att läsa upp hela biljetttexten ordagrant (Fas 2 får redan hela `startAnchor`):
-     * Steg 3a: `'Steg 3a: Kort teststrategi (max 5 meningar; upprepa inte enskilda fältnamn ur biljetten).'`
-     * Steg 3b: `'Steg 3b: Kort arkitektur- och filuppdelning (max 5 meningar; läs inte upp enskilda fält eller konstanter som redan står i biljetten).'`
-     * Steg 3c: `'Steg 3c: Kort godkänt byggkontrakt inför Fas 2 (max 4 meningar).'`
-3. `npx tsc -p scripts/tsconfig.json --noEmit` och `pnpm verify` passerar med exit 0, och trepunktsbesiktningen i Fas 3 godkänns manuellt (`j`).
-
-## Destruktiva Handlingssteg
-- Ersätter de obegränsade stegpromptarna i Fas 1.5 i `scripts/lib/fas1Sweep.ts` och den gamla `180000`-ms-gränsen i `scripts/bidiLiveRunner.ts`. Inga filer raderas.
+**id:** TCK-072
+**doman:** path
+**Målfiler:** `src/features/path/contracts/pathSchema.ts`, `src/features/path/engine/bidiLiveAdapter.ts`
 
 ## Scenariotriad (ADR-033)
-- **Scenario: ATT FÖLJA (Kort och stabil Fas 1.5 för produktbiljetter)**
-  Givet en innehållsrik produktbiljett (som `TCK-071` med många fält och konstanter),
-  När Fas 1.5 körs på `gemini-4-live` med ljudström,
-  Så håller Steg 3a–3c sig korta inom några meningar utan att transkriptionen hinner klippa av eller förvränga fältnamn.
-- **Scenario: ATT VÄNDA OM (Skydd mot skenande vändor och radgränsbrott)**
-  Givet att ändringarna enbart berör två befintliga skriptfiler,
-  När `maintValidation.ts` och `sizeGate.js` körs,
-  Så hålls `scripts/bidiLiveRunner.ts` inom 345 rader, `scripts/lib/fas1Sweep.ts` inom 250 rader och `tsc` ger 0 typfel.
-- **Scenario: ATT FÖRLIKAS (Orört produktterritorium och mänsklig besiktning)**
-  Givet att detta är en ren `TCK-MAINT`-biljett under `scripts/`,
-  När bygget når Fas 3,
-  Så har noll filer under `src/features/` ändrats och ändringen committas först efter mänskligt `j` i trepunktsbesiktningen.
 
-## Misstagsäkring & Systemiska Invarianter
-- **Tvåfilsspärr:** Exakt 2 befintliga målfiler (`scripts/bidiLiveRunner.ts` och `scripts/lib/fas1Sweep.ts`), båda ändras med `apply_patch`.
-- **FSD-gräns:** Rör inga filer under `src/`.
+- **Scenario: ATT FÖLJA (Närhet i normalfallet):**
+  När `skapaBidiLiveAdapter` anropas utan explicit modell ansluter den mot `gemini-live-1` via `{ apiKey, httpOptions: { apiVersion: 'v1beta' } }`, skickar `systemInstruction` samt `outputAudioTranscription: {}` vid `AUDIO`. I `MINIMAL`-läge avslutas turen vid `turnComplete`, medan `LOW`/`MEDIUM`/`HIGH` aktiverar `thinkingConfig`, sätter `behavior: 'NON_BLOCKING'` på alla `functionDeclarations` och samlar in svar (inkl. `outputTranscription.text`) fram till `interactionStatus === 'IDLE'`.
+- **Scenario: ATT VÄNDA OM (Uppriktighet vid brott):**
+  Om API-nyckel saknas eller om WebSocket-anslutningen fallerar bortom `maxReconnectAttempts`, propageras felet ärligt till `eventBus` utan tysta `catch`-block.
+- **Scenario: ATT FÖRLIKAS (Helhet och frid):**
+  Sessionen stängs alltid i `finally`, och `BidiLiveAdapterConfig` härleds uteslutande via `z.infer` i `pathSchema.ts` (Zod SSOT) så att samtliga befintliga `path`-tester förblir gröna.
+
+## Kontrakt (Zod SSOT)
+
+```typescript
+export function skapaBidiLiveAdapter(
+  config: Partial<BidiLiveAdapterConfig> & { clientFactory?: any; sdkConstructor?: any },
+  explicitClientFactory?: any
+): SessionAdapter
+```
+
+## Destruktiva Handlingssteg & Systemiska Invarianter
+- Ta bort legacy-default `'gemini-3.8-live'` i `pathSchema.ts` och `bidiLiveAdapter.ts`.
+- Ersätt `{ apiKey, apiVersion: 'v1alpha' }` med `{ apiKey, httpOptions: { apiVersion: 'v1beta' } }`.
+- Skriv hermetiska enhetstester med rena klasser/lambdor utan `vi.fn()` eller `vi.spyOn()` (Gate 3a) och håll varje fil under 250 rader (`sizeGate.js`).
 
 ```
 
 
 #### 1a Att följa: Intention & Nytta
-Det här låter väldigt klokt för att hålla energin uppe i samarbetet. Genom att korta ner de muntliga sammanfattningarna i Fas 1.5 slipper vi långa, tröttsamma uppläsningar av detaljer som redan står i biljetten, och med den utökade timeouten på 300 sekunder skapar vi en trygg marginal för mer komplexa resonemang utan att riskera avbrott. Det här hjälper oss att hålla fokus på själva försoningen och den mänskliga nyttan i varje steg. Jag är redo att ta oss vidare.
+Hörru, vi kikar på det här direkt. Det handlar ju om att din vägmotor i stunden ska bli ännu mer lyhörd och ärlig.
+
+Genom att lyfta över `BidiLiveAdapter` till `gemini-live-1` och använda `v1beta` ger vi systemet rätt verktyg för att både tänka djupt när det behövs och svara blixtsnabbt när det krävs.
+
+Låt mig stämma av så att vi är helt synkade i vår intention:
+
+Det första är närhet i normalfallet – när allt flyter på vill vi ha en sömlös koppling. Vi kopplar på modellen, aktiverar transkribering för tal, och ser till att snabbläget är effektivt medan djupare tänkande faktiskt väntar in reflektionen.
+
+Det andra är uppriktighet vid brott – vi klipper bort legacy-defaulten. Om något skit sig – antingen tappad anslutning eller saknad nyckel – så ska vi inte dölja det utan skicka ut felet rakt i händelsebussen så att systemet kan agera ärligt.
+
+Det tredje är helhet och frid – vi låter Zod styra kontraktet, garanterar att sessionen alltid städas i `finally`, och skriver ärliga tester utan syntetiska spioner.
+
+Känns det här som rätt väg in i planeringen? Svara gärna om vi har fångat kärnan rätt innan jag låser arkitekturen.
 
 
 #### 0a Att vända om: Kontraktsaudit
-Jag har granskat kontraktet för TCK-MAINT-083. Vi håller oss strikt inom ramarna utan att vidröra källkodsdomäner under src, då alla ändringar sker under scripts.
+Jag ser precis vart vi är på väg och det stämmer.
 
-Vi justerar timeouten till 300 sekunder i bidiLiveRunner och kortar ner instruktionerna i fas1Sweep för att eliminera upprepningar i ljudströmmen. Detta garanterar stabilitet utan att bryta mot våra fastställda radgränser. Fas 0a är därmed godkänd.
+Genom att lyfta över till `gemini-live-1` med `v1beta` sanerar vi bort den gamla skulden.
+
+Det absolut viktigaste i den här saneringen är att inga fel döljs. När API-nycklar saknas eller anslutningar bryts ska händelsebussen få det ofiltrerat – det är vår garanti för ärlighet.
+
+Kontraktet i `pathSchema.ts` stramas åt med Zod SSOT, och vi håller oss strikt under gränsen på 250 rader för att motverka monoliter.
+
+Slutligen kastar vi ut de syntetiska spionerna i våra tester. Vi ställer om till hermetisk funktions exekvering i minnet så att koden tvingas leva ut sin resiliens på riktigt.
+
+Vi har auditerat kontraktet. Nu sätter vi planen i verket.
 
 
 #### 0b Att förlikas: Vägval
@@ -58,64 +72,62 @@ STATUS: GODKÄND
 
 
 #### 1b Att följa: Domängränser
-Jag har nu kartlagt domängränserna genom att läsa in både `scripts/bidiLiveRunner.ts` och `scripts/lib/fas1Sweep.ts`.
-
-I `bidiLiveRunner.ts` har jag identifierat nuvarande timeout-konfiguration på 180 000 millisekunder i sessionens send-metod.
-
-I `fas1Sweep.ts` har jag synat Fas 1.5 och dess nuvarande instruktioner för Steg 3a, 3b och 3c. Allt är redo för att applicera de kortare kontrakten och utöka timeout-marginalen.
+Jag har kartlagt domängränserna för `src/features/path` via filinventering och läsning av konfigurationer. Vi har två primära målfiler i domänen: kontraktsschemat `pathSchema.ts` där `BidiLiveAdapterConfig` definieras via Zod, samt adaptermotorn `bidiLiveAdapter.ts` som hanterar anslutningar till Gemini Live. Båda filerna innehåller referenser till den föråldrade modellen `gemini-3.8-live` samt parametern `apiVersion: 'v1alpha'`, vilka nu behöver uppgraderas enligt kontraktet. Jag är redo att gå vidare i planeringsprocessen.
 
 
 #### 2b Att följa: 3 Alternativ
-För att lösa uppdraget i TCK-MAINT-083 och samtidigt bryta kognitiv förankring formulerar jag nu tre ortogonala lösningsalternativ.
+För att följa vårt kontrakt och driva motorn närmare en äkta, stabil hantering av gemini-live-1 utan att bygga in teknisk skuld eller dolda katastrofer, har jag tagit fram tre ortogonala arkitektoniska alternativ för lösningen:
 
-Alternativ ett: Direkt parametrisk uppdatering. Vi applicerar riktade patchar direkt i målfilerna. I scripts/bidiLiveRunner.ts höjer vi standardtimeouten till 300 000 millisekunder direkt i metodsignaturen. I scripts/lib/fas1Sweep.ts ersätter vi de långa instruktionssträngarna med de nya, kortare formuleringarna för steg 3a till 3c enligt specifikationen. Detta är den mest direkta vägen men behåller en hårdkodad struktur.
+Alternativ ett: Kontraktet som enda drivkraft (Minimalistiskt direktutförande). Här låter vi Zod-schemat i `pathSchema.ts` agera absolut sanning genom `z.infer`. I `bidiLiveAdapter.ts` implementeras anslutningen rakt, där legacy-strängarna byts ut direkt. Logiken för thinkingConfig och non-blocking-funktioner skrivs inkapslat i anslutningsflödet. Fördel: minimal abstraktion. Nackdel: kräver extrem disciplin för att inte överskrida radbudgeten på 250 rader.
 
-Alternativ två: Dekopplad konfigurationshantering. Vi bryter ut konstanter för timeouts och Fas 1.5-mallar till en dedikerad konfigurationsfil eller gemensam miljömodul. Båda skripten importerar sedan sina värden därifrån. Detta möjliggör centraliserad kontroll och underlättar framtida skalning utan att behöva röra exekveringslogiken i själva körskripten.
+Alternativ två: Strategistyrt konfigurationsmönster (Separation av ansvar). Här frikopplar vi konfigurationen från själva nätverkskopplingen. En dedicerad hjälpfunktion i domänen översätter applikationslogik till SDK-specifika strukturer, hanterar httpOptions för v1beta automatiskt och aktiverar thinkingConfig baserat på konfiguration. Adaptorn anropar denna hjälpfunktion och skickar vidare det färdiga parametret. Fördel: modulär, testbar utan mockar, håller ner radantalet i bidiLiveAdapter. Nackdel: kräver ett litet tilläggssteg i rörledningen.
 
-Alternativ tre: Dynamisk adaptiv adapter och mallinjektion. Vi skapar en adapter eller proxy kring sessionens sändningsmetod som dynamiskt kan justera timeoutmarginaler baserat på kontextstorlek och infogar mallarna från en kontrollerad källa. Detta frikopplar teststrategin från den fasta källkoden och tillåter felmarginaler att hanteras autonomt vid högre belastning.
+Alternativ tre: Händelsestyrd tillståndsmaskin (Reaktiv arkitektur). Vi modellerar hela sessionen från anslutning till stängning som en state machine över eventBus. Svaren och thinkingConfig hanteras reaktivt baserat på inkommande händelseströmmar som turnComplete och interactionStatus, vilket garanterar att vi samlar allt fram till IDLE och aldrig sväljer fel i dolda block. Fördel: högsta resiliens och spårbarhet, perfekt matchning för eventBus. Nackdel: högre initial komplexitet.
+
+Detta ger oss ett tydligt spänningsfält att värdera. Vägningen innebär alltså att vi väger extrem enkelhet mot händelsesträckbarhet. Jag är redo att granska och säkra dessa alternativ mot latenta haverier (Steg 2c).
 
 
 #### 2c Att vända om: Resiliensgranskning
-Det här är Att vända om. Vi granskar nu de tre förslagen ur ett resiliensperspektiv, med särskilt fokus på felluckor, komplexitet och systemiska invarianter.
+Vi har tre tydliga arkitektoniska spår för att lösa det här uppdraget utan att bygga in dolda katastrofer. Som *Att vända om* granskar jag nu alternativen mot våra kvalitetsgränder – särskilt risken för tysta fel och radbudgeten.
 
-Alternativ ett, direkt parametrisk uppdatering, är sårbart om hårdkodade tröskelvärden kräver framtida justeringar, men det minimerar abstraktionslager och eliminerar risken för att konfigurationsmoduler inte laddas korrekt.
+**Kritik av Alternativ ett (Det minimalistiska):** Att bygga in all logik direkt i adaptern skapar en överhängande risk att vi överskrider radgränsen på 250 rader, särskilt när vi ska hantera `thinkingConfig` för olika nivåer (MINIMAL vs LOW till HIGH). Om felhanteringen inte är hermetisk här, löper vi stor risk att svälja fel tyst, vilket bryter mot vårt krav på uppriktighet.
 
-Alternativ två, dekopplad konfigurationshantering, ökar modulariteten men introducerar beroenden mellan skript och delad miljö. Det finns en risk för spridda kontraktsbrott om scheman desynkas.
+**Kritik av Alternativ tre (Tillståndsmaskinen):** Att styra hela sessionen reaktivt över EventBus ger visserligen spårbarhet, men risken är hög att det leder till överdriven komplexitet eller att vi bryter ner koden i för många filer, vilket strider mot våra FSD-principer.
 
-Alternativ tre, dynamisk adaptiv adapter, erbjuder högsta resiliens men tillför komplexitet som kan strida mot kravet på enkelhet och riskera
+**Styrkan i Alternativ
 
 
 #### 2d Att förlikas: Mättnad
-Vi väger alternativen mot varandra och ser att behovet av modularitet och delad miljö i Alternativ två väger tyngst, förutsatt att vi säkrar kontrakten orubbligt med Zod. Vi eliminerar risken för desynk genom strikta scheman i shared-lagret.
+Jag ser avvägningen tydligt. För att behålla en ren arkitektur och respektera radbudgeten fastställer jag Alternativ två – Modulär Expansion.
 
-Det vinnande valet är därmed Alternativ två.
+Genom att bryta ut logiken för `thinkingConfig` till en isolerad hjälpmodul håller vi huvudadaptern slimmad under gränsen, samtidigt som vi undviker överdriven EventBus-komplexitet.
 
-Vi har analyserat spänningsfältet fullt ut.
+Vi låter huvudadaptern leda, medan all transformering och felhantering sker i rena, testbara funktioner. Eventuella fel valideras via Zod och propageras omedelbart, vilket garanterar full uppriktighet.
+
+Detta bevarar FSD-modulens renhet och håller radbudgeten, så vi kan gå vidare i trygghet.
 
 MÄTTNAD: JA.
 
 
-#### Diagnostics - Vända om (Session 1) - TCK-MAINT-083
-Det här är ett klassiskt konfigurationsfel som stoppar processen.
+#### 3a Att följa: Transient Testspecifikation
+Vi bygger testsviten enligt steel-thread genom att instansiera adaptern i minnet med en ren WebSocket-mock kopplad till händelsebussen.
 
-Här är tre ortogonala hypoteser till grundorsaken:
+Vi verifierar att konfigurationen valideras strikt mot schemat vid start och stänger sessionen deterministiskt.
 
-För det första: Det rör sig om ett körningsfel där filen `tsconfig.js` behandlas som en exekverbar skriptfil av exekveringsmotorn, vilket ger syntaxfel eftersom rå JSON inte utgör giltiga programsatser.
+Testet exekverar den utökade tänkande logiken och säkerställer att svarströmmar samlas till vila utan tysta undantag.
 
-För det andra: TypeScript-kompilatorn eller esbuild är felkonfigurerad så att den inkluderar `.js`-filer i `scripts/` som källkod som ska typkontrolleras, vilket tvingar parsern att tolka JSON-strukturen som kodtokens.
+Vid saknad behörighet eller nätverksfel kontrollerar vi att felet propageras direkt till händelsebussen.
 
-Eller för det tredje: Det föreligger en konflikt där ett byggverktyg förväntar sig en giltig konfigurationsfil döpt till `tsconfig.json`, men möts av `tsconfig.js`, vilket leder till en tolkas som kodsatser.
-
-För att pröva dessa hypoteser, kan vi formulera följande epistemiska falsifieringsfråga: Om vi döper om `scripts/tsconfig.js` till `scripts/tsconfig.json`, upphör då TypeScript-kompilatorn att försöka tolka dess strukturella parenteser som källkod, och bekräftar detta att grundorsaken varit filändelsen i samspel med felaktig filtypstilldelning?
+Detta garanterar en okränkbar och uppriktig körtidskontroll.
 
 
-#### Diagnostics - Förlikas (Session 2) - TCK-MAINT-083
-Det här är en påminnelse om vikten av mekanisk renhet. Vi ser hur TypeScript-kompilatorn stoppas totalt när `scripts/tsconfig.js` försöker tolkas som kod.
+#### 3b Att följa: Källkodsspecifikation
+Vi uppgraderar BidiLiveAdapter i path-domänen genom att låta konfigurationen styras strikt av Zod-schemat i `pathSchema.ts` för att säkra typkontraktet.
 
-De tre hypoteserna var antingen att filen körs som ett exekverbart script, att kompilatorn felaktigt inkluderar `.js`-filer från `scripts/`, eller att byggsystemet möts av `tsconfig.js` när en giltig `tsconfig.json` förväntas.
+I `bidiLiveAdapter.ts` ersätter vi den tidigare klientinstansieringen med det uppdaterade API-kontraktet och implementerar deterministisk sessionsavslutning i `finally`-block.
 
-Falsifieringsfrågan bekräftar att detta är ett strukturellt missförstånd. Genom att döpa om filen skulle feltolkningen upphöra, vilket visar att grundorsaken är en sammanflätning av felaktig filändelse och felkonfigurerad filtypstilldelning.
+Adaptorns inre tillståndshantering utökas för att sömlöst samla svar från asynkrona tänkande-lager och funktionsanrop ända till fullständig vila. Vi verifierar arkitekturen genom ett transient enhetstest utformat enligt *steel-thread*, vilket garanterar att undantag vid nätverksbrott propagerar ärligt. Denna struktur skyddar systemets integritet och säkerställer en stabil, avbrottsfri användarupplevelse.
 
-När vi fördjupar analysen med Varför 4 till 5, blottläggs djupare systemiska brister. Varför tillåts efemära skript ha tvetydiga definitioner? Varför saknas strikt mekanisk isolering mellan byggmiljöns konfigurationer och systemets källkod? Och varför tillåts verktygskedjan att fortsätta exekvera trots att essentiella kontrakt fallerar? Bristerna handlar om en bristande försvarslinje där konfigurationsfel tillåts eskalera till systemblockerande fel. Det blottar en sårbarhet i hur systemet hanterar kontraktbrott och bristande efterlevnad av FSD-domänernas integritet.
 
-Sammanfattningsvis för Cycle Log: Session 1 har exponerat en kritisk brist i konfigurationshanteringen. Genom att `scripts/tsconfig.js` behandlades som körbar kod uppstod ett fatalt fel som stoppade hela utvecklingsflödet. Detta understryker behovet av striktare filnamnskontroll och mekanisk isolering av konfigurationsfiler för att skydda systemets integritet.
+#### 3c Att förlikas: Slutgiltigt Byggkontrakt
+Byggkontraktet för TCK-072 är godkänt. Vi ersätter legacy-konfigurationen i pathSchema och bidiLiveAdapter med gemini-live-1 under API-version v1beta. Sessionen säkras genom finally-avslut, och all felhantering kopplas direkt till eventBus för full transparens. Vi verifierar arkitekturen med rena, hermetiska enhetstester innan källkodsändringarna låses.

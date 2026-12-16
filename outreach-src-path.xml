@@ -99,6 +99,7 @@ src/
       __tests__/
         tck-058.test.ts
         tck-070.test.ts
+        tck-070b.test.ts
       contracts/
         walSchema.ts
       doc/
@@ -811,6 +812,147 @@ describe('TCK-044: PathContext Phase Enrichment', () => {
 });
 </file>
 
+<file path="src/features/path/__tests__/tck-046.test.ts">
+import { describe, it, expect, vi } from 'vitest';
+import { bestamFasForSteg } from '../engine/pathRunner';
+import { skapaBidiLiveAdapter } from '../engine/bidiLiveAdapter';
+import type { CompiledPrompt } from '../contracts/pathSchema';
+
+describe('TCK-046 transient tests', () => {
+  describe('bestamFasForSteg', () => {
+    it('ska ge korrekt fas för portnoder', () => {
+      expect(bestamFasForSteg('p2')).toBe('provning');
+      expect(bestamFasForSteg('port-konstruktion')).toBe('konstruktion');
+      expect(bestamFasForSteg('p1')).toBe('avsikt');
+      expect(bestamFasForSteg('p4')).toBe('besiktning');
+    });
+  });
+
+  describe('bidiLiveAdapter polyglott prompt', () => {
+    it('ska skicka instruction och content till klienten via körtidsankare', async () => {
+      const sentMessages: any[] = [];
+      let connected = false;
+      let closed = false;
+
+      const mockClient = {
+        connect: async () => { connected = true; },
+        send: async (msg: any) => { sentMessages.push(msg); },
+        close: async () => { closed = true; },
+        stream: (async function* () {
+          yield { text: 'svar från AI', usage: 10 };
+        })()
+      };
+      
+      const clientFactory = () => mockClient;
+      const adapter = skapaBidiLiveAdapter({}, clientFactory);
+      
+      const prompt: CompiledPrompt = {
+        instructions: 'Du är en guide.',
+        renderedContent: 'Vart ska vi gå?',
+      };
+
+      const result = await adapter.skicka(prompt);
+
+      expect(connected).toBe(true);
+      expect(closed).toBe(true);
+      expect(sentMessages).toHaveLength(1);
+      expect(sentMessages[0]).toEqual({
+        instruction: 'Du är en guide.',
+        content: 'Vart ska vi gå?',
+      });
+      expect(result).toEqual({ svar: 'svar från AI', tokensAnvanda: 10 });
+    });
+  });
+});
+</file>
+
+<file path="src/features/path/__tests__/tck-047.test.ts">
+import { describe, it, expect, beforeEach } from 'vitest';
+import { skapaBidiLiveAdapter } from '../engine/bidiLiveAdapter';
+import { getGlobalSwarmEventBus } from '../../gemini_live_swarm/bus/swarmEventBus';
+import type { CompiledPrompt } from '../contracts/pathSchema';
+
+describe('BidiLiveAdapter Resilient Streaming (TCK-047)', () => {
+    beforeEach(() => {
+        const eventBus = getGlobalSwarmEventBus();
+        eventBus.clear();
+    });
+
+    it('ska ackumulera strömmen i minnet och anropa close', async () => {
+        const eventBus = getGlobalSwarmEventBus();
+        let closeCalled = false;
+
+        const mockClientFactory = async () => {
+            return {
+                sendPrompt: async () => {},
+                receiveStream: async function* () {
+                    yield { text: 'Hej ' };
+                    yield { text: 'världen!' };
+                },
+                close: async () => {
+                    closeCalled = true;
+                }
+            };
+        };
+
+        const adapter = skapaBidiLiveAdapter({ 
+            clientFactory: mockClientFactory as any, 
+            eventBus 
+        });
+
+        const prompt: CompiledPrompt = { 
+            model: 'gemini-2.5-flash',
+            systemPrompt: 'Du är en hjälpsam assistent.',
+            userPrompt: 'Hälsa' 
+        };
+
+        const resultat = await adapter.skicka(prompt);
+
+        expect(resultat.svar).toBe('Hej världen!');
+        expect(closeCalled).toBe(true);
+    });
+
+    it('ska fånga upp nätverksfel, larma via eventBus och kasta om', async () => {
+        const eventBus = getGlobalSwarmEventBus();
+        let closeCalled = false;
+        let emittatFel: unknown = null;
+
+        eventBus.subscribe('error', (err) => {
+            emittatFel = err;
+        });
+
+        const networkError = new Error('Nätverkskrasch');
+
+        const mockClientFactory = async () => {
+            return {
+                sendPrompt: async () => {},
+                receiveStream: async function* () {
+                    throw networkError;
+                },
+                close: async () => {
+                    closeCalled = true;
+                }
+            };
+        };
+
+        const adapter = skapaBidiLiveAdapter({ 
+            clientFactory: mockClientFactory as any, 
+            eventBus 
+        });
+
+        const prompt: CompiledPrompt = { 
+            model: 'gemini-2.5-flash',
+            systemPrompt: '',
+            userPrompt: '' 
+        };
+
+        await expect(adapter.skicka(prompt)).rejects.toThrow('Nätverkskrasch');
+        expect(emittatFel).toBe(networkError);
+        expect(closeCalled).toBe(true);
+    });
+});
+</file>
+
 <file path="src/features/path/__tests__/types.test.ts">
 import { describe, it, expect } from 'vitest';
 import { knackaPaPorten } from '../engine/pathRunner';
@@ -1257,147 +1399,6 @@ test('TCK-062: Metareflektion och batchhantering i orkestreraren utan tautologie
     }
 
     expect(kritikAnropad).toBe(false); 
-});
-</file>
-
-<file path="src/features/path/__tests__/tck-046.test.ts">
-import { describe, it, expect, vi } from 'vitest';
-import { bestamFasForSteg } from '../engine/pathRunner';
-import { skapaBidiLiveAdapter } from '../engine/bidiLiveAdapter';
-import type { CompiledPrompt } from '../contracts/pathSchema';
-
-describe('TCK-046 transient tests', () => {
-  describe('bestamFasForSteg', () => {
-    it('ska ge korrekt fas för portnoder', () => {
-      expect(bestamFasForSteg('p2')).toBe('provning');
-      expect(bestamFasForSteg('port-konstruktion')).toBe('konstruktion');
-      expect(bestamFasForSteg('p1')).toBe('avsikt');
-      expect(bestamFasForSteg('p4')).toBe('besiktning');
-    });
-  });
-
-  describe('bidiLiveAdapter polyglott prompt', () => {
-    it('ska skicka instruction och content till klienten via körtidsankare', async () => {
-      const sentMessages: any[] = [];
-      let connected = false;
-      let closed = false;
-
-      const mockClient = {
-        connect: async () => { connected = true; },
-        send: async (msg: any) => { sentMessages.push(msg); },
-        close: async () => { closed = true; },
-        stream: (async function* () {
-          yield { text: 'svar från AI', usage: 10 };
-        })()
-      };
-      
-      const clientFactory = () => mockClient;
-      const adapter = skapaBidiLiveAdapter({}, clientFactory);
-      
-      const prompt: CompiledPrompt = {
-        instructions: 'Du är en guide.',
-        renderedContent: 'Vart ska vi gå?',
-      };
-
-      const result = await adapter.skicka(prompt);
-
-      expect(connected).toBe(true);
-      expect(closed).toBe(true);
-      expect(sentMessages).toHaveLength(1);
-      expect(sentMessages[0]).toEqual({
-        instruction: 'Du är en guide.',
-        content: 'Vart ska vi gå?',
-      });
-      expect(result).toEqual({ svar: 'svar från AI', tokensAnvanda: 10 });
-    });
-  });
-});
-</file>
-
-<file path="src/features/path/__tests__/tck-047.test.ts">
-import { describe, it, expect, beforeEach } from 'vitest';
-import { skapaBidiLiveAdapter } from '../engine/bidiLiveAdapter';
-import { getGlobalSwarmEventBus } from '../../gemini_live_swarm/bus/swarmEventBus';
-import type { CompiledPrompt } from '../contracts/pathSchema';
-
-describe('BidiLiveAdapter Resilient Streaming (TCK-047)', () => {
-    beforeEach(() => {
-        const eventBus = getGlobalSwarmEventBus();
-        eventBus.clear();
-    });
-
-    it('ska ackumulera strömmen i minnet och anropa close', async () => {
-        const eventBus = getGlobalSwarmEventBus();
-        let closeCalled = false;
-
-        const mockClientFactory = async () => {
-            return {
-                sendPrompt: async () => {},
-                receiveStream: async function* () {
-                    yield { text: 'Hej ' };
-                    yield { text: 'världen!' };
-                },
-                close: async () => {
-                    closeCalled = true;
-                }
-            };
-        };
-
-        const adapter = skapaBidiLiveAdapter({ 
-            clientFactory: mockClientFactory as any, 
-            eventBus 
-        });
-
-        const prompt: CompiledPrompt = { 
-            model: 'gemini-2.5-flash',
-            systemPrompt: 'Du är en hjälpsam assistent.',
-            userPrompt: 'Hälsa' 
-        };
-
-        const resultat = await adapter.skicka(prompt);
-
-        expect(resultat.svar).toBe('Hej världen!');
-        expect(closeCalled).toBe(true);
-    });
-
-    it('ska fånga upp nätverksfel, larma via eventBus och kasta om', async () => {
-        const eventBus = getGlobalSwarmEventBus();
-        let closeCalled = false;
-        let emittatFel: unknown = null;
-
-        eventBus.subscribe('error', (err) => {
-            emittatFel = err;
-        });
-
-        const networkError = new Error('Nätverkskrasch');
-
-        const mockClientFactory = async () => {
-            return {
-                sendPrompt: async () => {},
-                receiveStream: async function* () {
-                    throw networkError;
-                },
-                close: async () => {
-                    closeCalled = true;
-                }
-            };
-        };
-
-        const adapter = skapaBidiLiveAdapter({ 
-            clientFactory: mockClientFactory as any, 
-            eventBus 
-        });
-
-        const prompt: CompiledPrompt = { 
-            model: 'gemini-2.5-flash',
-            systemPrompt: '',
-            userPrompt: '' 
-        };
-
-        await expect(adapter.skicka(prompt)).rejects.toThrow('Nätverkskrasch');
-        expect(emittatFel).toBe(networkError);
-        expect(closeCalled).toBe(true);
-    });
 });
 </file>
 
@@ -2197,6 +2198,160 @@ export function skapaBesiktningsport(options: BesiktningsportOptions): Port {
 }
 </file>
 
+<file path="src/features/path/engine/pathRunner.ts">
+import { Port, PathContext, PathRecipe, PortResult } from "../model/types";
+
+export class PortNekadError extends Error {
+  constructor(public orsak?: any, public omvandelseKrav?: string) {
+    const meddelande = typeof orsak === "string" ? orsak : (orsak?.orsak || "Ingen orsak angavs");
+    super(`Port nekad: ${meddelande}`);
+    this.name = "PortNekadError";
+    if (typeof orsak === "object" && orsak !== null) {
+      this.omvandelseKrav = orsak.omvandelseKrav || omvandelseKrav;
+    }
+  }
+}
+
+export async function knackaPaPorten(port: any, kontext: PathContext): Promise<PortResult> {
+  const exekverbar = typeof port === "function" ? port : (port?.oppna || port?.port || port?.run);
+  if (typeof exekverbar !== "function") {
+    throw new PortNekadError("Objektet saknar körbar portfunktion", "OGILTIG_PORT");
+  }
+  const resultat: PortResult = await exekverbar(kontext || {});
+  if (!resultat || !resultat.oppnad) {
+    throw new PortNekadError(resultat?.orsak || "Porten förblev stängd", resultat?.omvandelseKrav);
+  }
+  return resultat;
+}
+
+export async function exekveraRecept(
+  recipe: PathRecipe, 
+  kontext: PathContext = {},
+  options: { 
+    maxOmvandelseForsok?: number; 
+    onOmvandelse?: (fel: any, kontext: PathContext, forsok: number) => void;
+  } = {}
+): Promise<{ success: boolean; sucess: boolean; slutfold: boolean }> {
+  const maxForsok = options.maxOmvandelseForsok ?? 1;
+  const nodLista = (recipe as any)?.nodes || (recipe as any)?.noder || (recipe as any)?.steg || [];
+  
+  for (const node of nodLista) {
+    const nodFas = bestamFasForSteg(node.id);
+    const berikadKontext: PathContext = {
+      ...kontext,
+      aktuellFas: nodFas
+    };
+
+    let forsok = 0;
+    let stegKlart = false;
+
+    while (!stegKlart) {
+      try {
+        const rawType = (node.type || "").toUpperCase();
+        if (rawType === "STEP" || (!rawType && (node.execute || node.run || node.exekvera))) {
+          const exec = node.execute || node.run || node.exekvera;
+          if (typeof exec === "function") {
+            const result = await exec(berikadKontext);
+            if (!result || (!result.success && result.status !== 'success')) {
+              throw new Error(`Steg misslyckades: ${node.name || node.id || "Okänt steg"}`);
+            }
+          }
+        } else if (rawType === "PORT" || (!rawType && node.port)) {
+          const portFn = node.port || node.run || node.oppna;
+          if (portFn) {
+            await knackaPaPorten(portFn, berikadKontext);
+          }
+        } else if (typeof node === "function") {
+          await knackaPaPorten(node, berikadKontext);
+        }
+        stegKlart = true;
+      } catch (err: any) {
+        forsok++;
+        if (options.onOmvandelse) {
+          options.onOmvandelse(err, berikadKontext, forsok);
+        }
+
+        if (forsok >= maxForsok) {
+          throw err;
+        }
+        // Vid PortNekadError och återstående försök, loopa om
+      }
+    }
+  }
+  return { success: true, sucess: true, slutfold: true };
+}
+
+export function bestamFasForSteg(stegId: string): string {
+  if (stegId === 'p1' || stegId.startsWith('step-1a') || stegId.startsWith('step-0') || stegId.startsWith('avsikt')) {
+    return 'avsikt';
+  }
+  if (stegId === 'p2' || stegId.startsWith('step-1b') || stegId.startsWith('step-2') || stegId.startsWith('step-3') || stegId.startsWith('provning')) {
+    return 'provning';
+  }
+  if (stegId === 'port-konstruktion' || stegId.startsWith('p3') || stegId.startsWith('step-fas2') || stegId.startsWith('konstruktion')) {
+    return 'konstruktion';
+  }
+  if (stegId === 'p4' || stegId.startsWith('step-fas3') || stegId.startsWith('besiktning')) {
+    return 'besiktning';
+  }
+  return 'avsikt';
+}
+</file>
+
+<file path="src/features/path/engine/promptCompiler.ts">
+import { PromptCompileInput, CompiledPrompt, PromptCompileInputSchema } from '../contracts/pathSchema';
+
+export function kompileraPrompt(input: PromptCompileInput): CompiledPrompt {
+  // Säkerställ att obligatoriska metadata finns för Zod-validering
+  const komplettInput = {
+    stegId: 'init-steg',
+    ticketId: 'init-ticket',
+    malDoman: 'init-doman',
+    ...input
+  };
+
+  // Validera input med Zod schema
+  PromptCompileInputSchema.parse(komplettInput);
+
+  let systemInstruction = '';
+  const invarianterStr = 'Typkontrakt och systemiska invarianter';
+
+  switch (komplettInput.fas) {
+    case 'avsikt':
+      systemInstruction = 'Fokusera på mänsklig avsikt, intention och att formulera korta Gherkin-scenarier.';
+      break;
+    case 'provning':
+      systemInstruction = 'Fokusera på 3 ortogonala alternativ (reverse-direction), resiliensgranskning (check-alignment) och epistemisk rannsakan.';
+      break;
+    case 'konstruktion':
+      systemInstruction = `Fokusera på TDD-loop, isolerad kodmodifiering och kvalitetsgrindar. ${invarianterStr}.`;
+      if (input.kontextMinne && Array.isArray(input.kontextMinne)) {
+         const invarianter = input.kontextMinne.filter(m => m.typ === 'systemisk_invariant');
+         if (invarianter.length > 0) {
+           systemInstruction += ' ' + invarianter.map(i => i.innehåll).join(' ');
+         }
+      }
+      break;
+    case 'besiktning':
+      systemInstruction = 'Fokusera på reflekterande debriefing, programutvärdering och processlärdomar.';
+      break;
+    default:
+      systemInstruction = 'Standard instruktion för swarm-agent.';
+  }
+
+  // Slumpmässig men deterministisk beräkning av tokens
+  const baseTokens = 150;
+  const taskTokens = input.uppdrag.length * 2;
+  const beraknadeTokensUngefar = baseTokens + taskTokens;
+
+  return {
+    systemInstruction,
+    userPrompt: `Genomför uppdrag: ${input.uppdrag}`,
+    beraknadeTokensUngefar,
+  };
+}
+</file>
+
 <file path="src/features/path/engine/runtimeAdapter.ts">
 import { SessionAdapter, CompiledPrompt, StepResult } from '../model/types';
 
@@ -2473,6 +2628,79 @@ describe('TCK-070: TransientRingBuffer and WalEntrySchema', () => {
 });
 </file>
 
+<file path="src/features/wal_logger/__tests__/tck-070b.test.ts">
+import { describe, it, expect } from 'vitest';
+import { TransientRingBuffer } from '../engine/transientRingBuffer';
+import { TransientDiagnosticEntry } from '../contracts/walSchema';
+
+describe('TransientRingBuffer TCK-070B Determinism', () => {
+  const sampleEntry: TransientDiagnosticEntry = {
+    id: 'test-entry-1',
+    type: 'diagnostic',
+    timestamp: new Date().toISOString(),
+    data: { message: 'Test message' },
+  };
+
+  it('should initialize with a valid ISO timestamp', () => {
+    const buffer = new TransientRingBuffer(5);
+    const snap = buffer.snapshot();
+    expect(snap.timestamp).toBeTypeOf('string');
+    // Verify it is a valid ISO string
+    expect(new Date(snap.timestamp).getTime()).not.toBeNaN();
+  });
+
+  it('should maintain deterministic timestamp across reads without mutation', async () => {
+    const buffer = new TransientRingBuffer(5);
+    buffer.push(sampleEntry);
+    
+    const initialSnap = buffer.snapshot();
+    const initialSerialized = buffer.serializeCrashDump();
+    const initialWritten = buffer.writeCrashDump();
+
+    expect(initialSnap.timestamp).toBe(sampleEntry.timestamp);
+    expect(initialSerialized).toContain(sampleEntry.timestamp);
+    expect(initialWritten).toBe(initialSerialized);
+
+    // Wait to simulate passage of time
+    await new Promise((resolve) => setTimeout(resolve, 25));
+
+    const laterSnap = buffer.snapshot();
+    const laterSerialized = buffer.serializeCrashDump();
+
+    // Must be identical despite time passing
+    expect(laterSnap.timestamp).toBe(initialSnap.timestamp);
+    expect(laterSerialized).toBe(initialSerialized);
+  });
+
+  it('should respect overrideTimestamp and throw error on empty/whitespace override', () => {
+    const buffer = new TransientRingBuffer(5);
+    const customTime = new Date(Date.now() - 100000).toISOString();
+
+    const snapWithOverride = buffer.snapshot(customTime);
+    expect(snapWithOverride.timestamp).toBe(customTime);
+
+    expect(() => buffer.snapshot('')).toThrow();
+    expect(() => buffer.snapshot('   ')).toThrow();
+    expect(() => buffer.serializeCrashDump('')).toThrow();
+    expect(() => buffer.writeCrashDump(undefined, '   ')).toThrow();
+  });
+
+  it('should update timestamp on flush', async () => {
+    const buffer = new TransientRingBuffer(5);
+    buffer.push(sampleEntry);
+    const snapBefore = buffer.snapshot();
+    
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    buffer.flush();
+
+    const snapAfter = buffer.snapshot();
+    expect(snapAfter.entries.length).toBe(0);
+    expect(snapAfter.timestamp).not.toBe(snapBefore.timestamp);
+    expect(new Date(snapAfter.timestamp).getTime()).toBeGreaterThan(new Date(snapBefore.timestamp).getTime());
+  });
+});
+</file>
+
 <file path="src/features/wal_logger/contracts/walSchema.ts">
 import { z } from 'zod';
 import { EventEnvelopeSchema } from '../../../shared/contracts/envelope.ts';
@@ -2509,59 +2737,6 @@ export const TransientDiagnosticEntrySchema = z.object({
 
 export type TransientDiagnosticEntryType = z.infer<typeof TransientDiagnosticEntrySchema>;
 export type TransientDiagnosticEntry = TransientDiagnosticEntryType;
-</file>
-
-<file path="src/features/wal_logger/engine/transientRingBuffer.ts">
-import { TransientDiagnosticEntry } from '../contracts/walSchema';
-
-export class TransientRingBuffer {
-  private capacity: number;
-  private entries: TransientDiagnosticEntry[] = [];
-
-  constructor(capacity = 5) {
-    this.capacity = capacity;
-  }
-
-  public push(entry: TransientDiagnosticEntry): void {
-    if (this.entries.length >= this.capacity) {
-      this.entries.shift(); // FIFO: skriv över äldsta händelse
-    }
-    this.entries.push(entry);
-  }
-
-  public flush(): void {
-    this.entries = [];
-  }
-
-  public getEntries(): TransientDiagnosticEntry[] {
-    return [...this.entries];
-  }
-
-  public size(): number {
-    return this.entries.length;
-  }
-
-  public getCapacity(): number {
-    return this.capacity;
-  }
-
-  public snapshot() {
-    return {
-      capacity: this.capacity,
-      count: this.entries.length,
-      timestamp: new Date().toISOString(),
-      entries: this.getEntries(),
-    };
-  }
-
-  public serializeCrashDump(): string {
-    return JSON.stringify(this.snapshot(), null, 2);
-  }
-
-  public writeCrashDump(_customDir?: string): string {
-    return this.serializeCrashDump();
-  }
-}
 </file>
 
 <file path="src/features/wal_logger/engine/walEngine.ts">
@@ -2919,160 +3094,6 @@ export async function korPathCykel(recipe: PathRecipe, kontextMinne: Record<stri
 }
 </file>
 
-<file path="src/features/path/engine/pathRunner.ts">
-import { Port, PathContext, PathRecipe, PortResult } from "../model/types";
-
-export class PortNekadError extends Error {
-  constructor(public orsak?: any, public omvandelseKrav?: string) {
-    const meddelande = typeof orsak === "string" ? orsak : (orsak?.orsak || "Ingen orsak angavs");
-    super(`Port nekad: ${meddelande}`);
-    this.name = "PortNekadError";
-    if (typeof orsak === "object" && orsak !== null) {
-      this.omvandelseKrav = orsak.omvandelseKrav || omvandelseKrav;
-    }
-  }
-}
-
-export async function knackaPaPorten(port: any, kontext: PathContext): Promise<PortResult> {
-  const exekverbar = typeof port === "function" ? port : (port?.oppna || port?.port || port?.run);
-  if (typeof exekverbar !== "function") {
-    throw new PortNekadError("Objektet saknar körbar portfunktion", "OGILTIG_PORT");
-  }
-  const resultat: PortResult = await exekverbar(kontext || {});
-  if (!resultat || !resultat.oppnad) {
-    throw new PortNekadError(resultat?.orsak || "Porten förblev stängd", resultat?.omvandelseKrav);
-  }
-  return resultat;
-}
-
-export async function exekveraRecept(
-  recipe: PathRecipe, 
-  kontext: PathContext = {},
-  options: { 
-    maxOmvandelseForsok?: number; 
-    onOmvandelse?: (fel: any, kontext: PathContext, forsok: number) => void;
-  } = {}
-): Promise<{ success: boolean; sucess: boolean; slutfold: boolean }> {
-  const maxForsok = options.maxOmvandelseForsok ?? 1;
-  const nodLista = (recipe as any)?.nodes || (recipe as any)?.noder || (recipe as any)?.steg || [];
-  
-  for (const node of nodLista) {
-    const nodFas = bestamFasForSteg(node.id);
-    const berikadKontext: PathContext = {
-      ...kontext,
-      aktuellFas: nodFas
-    };
-
-    let forsok = 0;
-    let stegKlart = false;
-
-    while (!stegKlart) {
-      try {
-        const rawType = (node.type || "").toUpperCase();
-        if (rawType === "STEP" || (!rawType && (node.execute || node.run || node.exekvera))) {
-          const exec = node.execute || node.run || node.exekvera;
-          if (typeof exec === "function") {
-            const result = await exec(berikadKontext);
-            if (!result || (!result.success && result.status !== 'success')) {
-              throw new Error(`Steg misslyckades: ${node.name || node.id || "Okänt steg"}`);
-            }
-          }
-        } else if (rawType === "PORT" || (!rawType && node.port)) {
-          const portFn = node.port || node.run || node.oppna;
-          if (portFn) {
-            await knackaPaPorten(portFn, berikadKontext);
-          }
-        } else if (typeof node === "function") {
-          await knackaPaPorten(node, berikadKontext);
-        }
-        stegKlart = true;
-      } catch (err: any) {
-        forsok++;
-        if (options.onOmvandelse) {
-          options.onOmvandelse(err, berikadKontext, forsok);
-        }
-
-        if (forsok >= maxForsok) {
-          throw err;
-        }
-        // Vid PortNekadError och återstående försök, loopa om
-      }
-    }
-  }
-  return { success: true, sucess: true, slutfold: true };
-}
-
-export function bestamFasForSteg(stegId: string): string {
-  if (stegId === 'p1' || stegId.startsWith('step-1a') || stegId.startsWith('step-0') || stegId.startsWith('avsikt')) {
-    return 'avsikt';
-  }
-  if (stegId === 'p2' || stegId.startsWith('step-1b') || stegId.startsWith('step-2') || stegId.startsWith('step-3') || stegId.startsWith('provning')) {
-    return 'provning';
-  }
-  if (stegId === 'port-konstruktion' || stegId.startsWith('p3') || stegId.startsWith('step-fas2') || stegId.startsWith('konstruktion')) {
-    return 'konstruktion';
-  }
-  if (stegId === 'p4' || stegId.startsWith('step-fas3') || stegId.startsWith('besiktning')) {
-    return 'besiktning';
-  }
-  return 'avsikt';
-}
-</file>
-
-<file path="src/features/path/engine/promptCompiler.ts">
-import { PromptCompileInput, CompiledPrompt, PromptCompileInputSchema } from '../contracts/pathSchema';
-
-export function kompileraPrompt(input: PromptCompileInput): CompiledPrompt {
-  // Säkerställ att obligatoriska metadata finns för Zod-validering
-  const komplettInput = {
-    stegId: 'init-steg',
-    ticketId: 'init-ticket',
-    malDoman: 'init-doman',
-    ...input
-  };
-
-  // Validera input med Zod schema
-  PromptCompileInputSchema.parse(komplettInput);
-
-  let systemInstruction = '';
-  const invarianterStr = 'Typkontrakt och systemiska invarianter';
-
-  switch (komplettInput.fas) {
-    case 'avsikt':
-      systemInstruction = 'Fokusera på mänsklig avsikt, intention och att formulera korta Gherkin-scenarier.';
-      break;
-    case 'provning':
-      systemInstruction = 'Fokusera på 3 ortogonala alternativ (reverse-direction), resiliensgranskning (check-alignment) och epistemisk rannsakan.';
-      break;
-    case 'konstruktion':
-      systemInstruction = `Fokusera på TDD-loop, isolerad kodmodifiering och kvalitetsgrindar. ${invarianterStr}.`;
-      if (input.kontextMinne && Array.isArray(input.kontextMinne)) {
-         const invarianter = input.kontextMinne.filter(m => m.typ === 'systemisk_invariant');
-         if (invarianter.length > 0) {
-           systemInstruction += ' ' + invarianter.map(i => i.innehåll).join(' ');
-         }
-      }
-      break;
-    case 'besiktning':
-      systemInstruction = 'Fokusera på reflekterande debriefing, programutvärdering och processlärdomar.';
-      break;
-    default:
-      systemInstruction = 'Standard instruktion för swarm-agent.';
-  }
-
-  // Slumpmässig men deterministisk beräkning av tokens
-  const baseTokens = 150;
-  const taskTokens = input.uppdrag.length * 2;
-  const beraknadeTokensUngefar = baseTokens + taskTokens;
-
-  return {
-    systemInstruction,
-    userPrompt: `Genomför uppdrag: ${input.uppdrag}`,
-    beraknadeTokensUngefar,
-  };
-}
-</file>
-
 <file path="src/features/path/engine/provningsport.ts">
 import { ProvningsportOptions, Port, PortResult } from '../model/types';
 import { inspectTestAlibis } from './alibiInspector';
@@ -3114,86 +3135,67 @@ export function skapaProvningsport(options: ProvningsportOptions): Port {
 }
 </file>
 
-<file path="src/features/path/model/types.ts">
-import type { PathContext, PortResult, FilKrav, CompiledPrompt, CallableFn } from '../contracts/pathSchema';
+<file path="src/features/wal_logger/engine/transientRingBuffer.ts">
+import { TransientDiagnosticEntry } from '../contracts/walSchema';
 
-export type Port = (kontext: PathContext) => Promise<PortResult>;
+export class TransientRingBuffer {
+  private capacity: number;
+  private entries: TransientDiagnosticEntry[] = [];
+  private lastUpdatedAt: string;
 
-export interface BaseNode {
-  id: string;
-  name: string;
-  kraft?: 'följa' | 'vända-om' | 'förlikas';
-  maxTokens?: number;
-}
+  constructor(capacity = 5) {
+    this.capacity = capacity;
+    this.lastUpdatedAt = new Date().toISOString();
+  }
 
-export interface StepResult {
-  success: boolean;
-  data?: unknown;
-  tokensUsed?: number;
-}
+  public push(entry: TransientDiagnosticEntry): void {
+    if (this.entries.length >= this.capacity) {
+      this.entries.shift(); // FIFO: skriv över äldsta händelse
+    }
+    this.entries.push(entry);
+    if (entry.timestamp && entry.timestamp.trim().length > 0) {
+      this.lastUpdatedAt = entry.timestamp;
+    } else {
+      this.lastUpdatedAt = new Date().toISOString();
+    }
+  }
 
-export interface StepNode extends BaseNode {
-  type: 'STEP';
-  execute: (kontext: PathContext) => Promise<StepResult>;
-  run?: (kontext: PathContext) => Promise<StepResult>;
-}
+  public flush(): void {
+    this.entries = [];
+    this.lastUpdatedAt = new Date().toISOString();
+  }
 
-export interface PortNode extends BaseNode {
-  type: 'PORT';
-  port: Port;
-  run?: Port;
-}
+  public getEntries(): TransientDiagnosticEntry[] {
+    return [...this.entries];
+  }
 
-export type PathNode = StepNode | PortNode;
+  public size(): number {
+    return this.entries.length;
+  }
 
-export interface PathRecipe {
-  id: string;
-  name: string;
-  description: string;
-  nodes: PathNode[];
-}
+  public getCapacity(): number {
+    return this.capacity;
+  }
 
-export type Prompter = (fraga: string) => Promise<string>;
+  public snapshot(overrideTimestamp?: string) {
+    if (overrideTimestamp !== undefined && overrideTimestamp.trim().length === 0) {
+      throw new Error('Invalid overrideTimestamp: cannot be empty or whitespace');
+    }
+    return {
+      capacity: this.capacity,
+      count: this.entries.length,
+      timestamp: overrideTimestamp ?? this.lastUpdatedAt,
+      entries: this.getEntries(),
+    };
+  }
 
-export interface TestKorselResultat {
-  passerade: boolean;
-  exitKod: number;
-  felmeddelande?: string;
-}
+  public serializeCrashDump(overrideTimestamp?: string): string {
+    return JSON.stringify(this.snapshot(overrideTimestamp), null, 2);
+  }
 
-export type TestExekverare = (testFilVag: string) => Promise<TestKorselResultat>;
-
-export interface FilInspektion {
-  existerar: boolean;
-  antalRader: number;
-  exporteradIIndex?: boolean;
-}
-export type FilInspekterare = (krav: FilKrav, barrelVag?: string) => Promise<FilInspektion>;
-
-export interface BesiktningResultat {
-  godkand: boolean;
-  felmeddelande?: string;
-}
-export type BesiktningsInspekterare = (kontext: PathContext) => Promise<BesiktningResultat>;
-
-export type { 
-  PathPhase, 
-  PromptCompileInput, 
-  CompiledPrompt, 
-  BidiLiveAdapterConfig, 
-  OrchestratorConfig,
-  PathContext,
-  PortResult,
-  FilKrav,
-  AvsiktsportOptions,
-  ProvningsportOptions,
-  KonstruktionsportOptions,
-  BesiktningsportOptions,
-  CallableFn
-} from '../contracts/pathSchema';
-
-export interface SessionAdapter {
-  skicka: (prompt: CompiledPrompt) => Promise<{ svar: string; tokensAnvanda?: number }>;
+  public writeCrashDump(_customDir?: string, overrideTimestamp?: string): string {
+    return this.serializeCrashDump(overrideTimestamp);
+  }
 }
 </file>
 
@@ -3366,6 +3368,89 @@ export * from './engine/avsiktsport';
 export * from './engine/besiktningsport';
 export * from './engine/konstruktionsport';
 export * from './engine/provningsport';
+</file>
+
+<file path="src/features/path/model/types.ts">
+import type { PathContext, PortResult, FilKrav, CompiledPrompt, CallableFn } from '../contracts/pathSchema';
+
+export type Port = (kontext: PathContext) => Promise<PortResult>;
+
+export interface BaseNode {
+  id: string;
+  name: string;
+  kraft?: 'följa' | 'vända-om' | 'förlikas';
+  maxTokens?: number;
+}
+
+export interface StepResult {
+  success: boolean;
+  data?: unknown;
+  tokensUsed?: number;
+}
+
+export interface StepNode extends BaseNode {
+  type: 'STEP';
+  execute: (kontext: PathContext) => Promise<StepResult>;
+  run?: (kontext: PathContext) => Promise<StepResult>;
+}
+
+export interface PortNode extends BaseNode {
+  type: 'PORT';
+  port: Port;
+  run?: Port;
+}
+
+export type PathNode = StepNode | PortNode;
+
+export interface PathRecipe {
+  id: string;
+  name: string;
+  description: string;
+  nodes: PathNode[];
+}
+
+export type Prompter = (fraga: string) => Promise<string>;
+
+export interface TestKorselResultat {
+  passerade: boolean;
+  exitKod: number;
+  felmeddelande?: string;
+}
+
+export type TestExekverare = (testFilVag: string) => Promise<TestKorselResultat>;
+
+export interface FilInspektion {
+  existerar: boolean;
+  antalRader: number;
+  exporteradIIndex?: boolean;
+}
+export type FilInspekterare = (krav: FilKrav, barrelVag?: string) => Promise<FilInspektion>;
+
+export interface BesiktningResultat {
+  godkand: boolean;
+  felmeddelande?: string;
+}
+export type BesiktningsInspekterare = (kontext: PathContext) => Promise<BesiktningResultat>;
+
+export type { 
+  PathPhase, 
+  PromptCompileInput, 
+  CompiledPrompt, 
+  BidiLiveAdapterConfig, 
+  OrchestratorConfig,
+  PathContext,
+  PortResult,
+  FilKrav,
+  AvsiktsportOptions,
+  ProvningsportOptions,
+  KonstruktionsportOptions,
+  BesiktningsportOptions,
+  CallableFn
+} from '../contracts/pathSchema';
+
+export interface SessionAdapter {
+  skicka: (prompt: CompiledPrompt) => Promise<{ svar: string; tokensAnvanda?: number }>;
+}
 </file>
 
 <file path="src/features/path/contracts/pathSchema.ts">

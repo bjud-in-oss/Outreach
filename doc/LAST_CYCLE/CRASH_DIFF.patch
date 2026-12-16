@@ -1,40 +1,176 @@
-diff --git a/scripts/bidiLiveRunner.ts b/scripts/bidiLiveRunner.ts
-index dcde510..bd5b7fb 100644
---- a/scripts/bidiLiveRunner.ts
-+++ b/scripts/bidiLiveRunner.ts
-@@ -44,7 +44,7 @@ export class BidiLiveSession {
-   async connect(): Promise<void> {
-     if (this.session && !this.isClosed) return;
- 
--    const thinkingLevel = (this.config.thinkingLevel || process.env.LIVE_THINKING_LEVEL || (this.config.tools?.length ? 'HIGH' : 'MINIMAL')).toUpperCase();
-+    const thinkingLevel = (this.config.thinkingLevel || process.env.LIVE_THINKING_LEVEL || 'MINIMAL').toUpperCase();
-     const isBackgroundReasoning = thinkingLevel === 'LOW' || thinkingLevel === 'MEDIUM' || thinkingLevel === 'HIGH';
-     const modality = process.env.BIDI_MODALITY;
- 
-@@ -72,7 +72,7 @@ export class BidiLiveSession {
-       }
- 
-       if (this.config.tools && this.config.tools.length > 0) {
--        connectConfig.tools = [{ functionDeclarations: this.config.tools }];
-+        connectConfig.tools = [{ functionDeclarations: this.config.tools.map((t: any) => ({ ...t, behavior: isBackgroundReasoning ? 'NON_BLOCKING' : 'BLOCKING' })) }];
-       }
- 
-       let rejectHandshake: ((err: any) => void) | null = null;
-@@ -114,7 +114,7 @@ export class BidiLiveSession {
- 
-               if (delta) { this.accumulatedText += delta; process.stdout.write(delta); }
-               else if (msg.serverContent?.modelTurn?.parts?.some((p: any) => p.inlineData)) { process.stdout.write('~'); }
--              if (msg.serverContent?.interactionStatus === 'IN_PROGRESS') clearTimeout(this.idleTimer); else if (this.accumulatedText.trim().length > 0 && this.currentResolver) {
-+              if (isBackgroundReasoning) clearTimeout(this.idleTimer); else if (this.accumulatedText.trim().length > 0 && this.currentResolver) {
-                 clearTimeout(this.idleTimer);
-                 this.idleTimer = setTimeout(() => { if (this.currentResolver) { console.log('\n   🏁 [VÄNDA SLUTFÖRD VIA STRÖMTYSTNAD]'); const r = this.currentResolver, o = this.accumulatedText.trim(); this.currentResolver = null; this.currentRejecter = null; this.pendingText = null; this.accumulatedText = ''; r(o); } }, 12000);
-               }
-@@ -122,7 +122,7 @@ export class BidiLiveSession {
-               this.reconnectAttempts = 0;
- 
-               if (msg.toolCall?.functionCalls && msg.toolCall.functionCalls.length > 0 && this.config.executeTool) {
--                const activeSession = await this.waitForSession();
-+                clearTimeout(this.idleTimer); const activeSession = await this.waitForSession();
- 
-                 const functionResponses = msg.toolCall.functionCalls.map((call: any) => {
-                   console.log(`\n   🛠️ [VERKTYG ANROPAT]: ${call.name} (id: ${call.id})`);
+diff --git a/src/__tests__/transient_TCK-072.test.ts b/src/__tests__/transient_TCK-072.test.ts
+new file mode 100644
+index 0000000..29ef9bd
+--- /dev/null
++++ b/src/__tests__/transient_TCK-072.test.ts
+@@ -0,0 +1,170 @@
++import { describe, it, expect } from 'vitest';
++import {
++  skapaBidiLiveAdapter,
++  isTransientLiveError,
++  computeBackoffDelayMs
++} from '../features/path/engine/bidiLiveAdapter';
++import { BidiLiveAdapterConfigSchema } from '../features/path/contracts/pathSchema';
++
++describe('transient_TCK-072 (Hermetiska enhetstester utan vi.fn())', () => {
++  it('skall validera transientfel och backoff korrekt', () => {
++    expect(isTransientLiveError(null)).toBe(false);
++    expect(isTransientLiveError('Vanligt fel')).toBe(false);
++    expect(isTransientLiveError(1011)).toBe(true);
++    expect(isTransientLiveError('handshake failed')).toBe(true);
++    expect(isTransientLiveError(new Error('ECONNRESET'))).toBe(true);
++
++    const delay = computeBackoffDelayMs(0, 1000, 0);
++    expect(delay).toBe(2000);
++  });
++
++  it('skall kasta omedelbart om apiKey saknas vid inbyggt sdk', async () => {
++    const adapter = skapaBidiLiveAdapter({});
++    await expect(async () => {
++      await adapter.skicka({ renderedContent: 'hej' });
++    }).rejects.toThrow('API-nyckel saknas för Gemini Live SDK');
++  });
++
++  it('skall hantera connection och strömning via kund-SDK' , async () => {
++    const events: any[] = [];
++
++    class MockSDKSession {
++      closed = false;
++      async sendClientContent(payload: any) {
++        events.push({ type: 'sendClientContent', payload });
++      }
++      async *receiveStream() {
++        yield {
++          serverContent: {
++            modelTurn: {
++              parts: [{ text: 'Härlig respons' }]
++            }
++          }
++        };
++      }
++      async sendToolResponse(payload: any) {}
++      async close() {
++        this.closed = true;
++      }
++    }
++
++    class MockSDK {
++      configArgs: any;
++      connectArgs: any[] = [];
++      session = new MockSDKSession();
++      constructor(cfg: any) {
++        this.configArgs = cfg;
++      }
++      async liveConnect(opts: any) {
++        this.connectArgs.push(opts);
++        return this.session;
++      }
++      get live() {
++        return {
++          connect: (opts: any) => this.liveConnect(opts)
++        };
++      }
++    }
++
++    const sdkInstance = new MockSDK({ apiKey: 'hemlig-nyckel', apiVersion: 'v1alpha' });
++    const adapter = skapaBidiLiveAdapter(
++      {
++        apiKey: 'hemlig-nyckel',
++        model: 'gemini-live-1',
++        sdkConstructor: class extends MockSDK {
++          constructor(cfg: any) {
++            super(cfg);
++            Object.assign(this, sdkInstance);
++          }
++        }
++      }
++    );
++
++    const res = await adapter.skicka({ userPrompt: 'Fråga' });
++    expect(res.svar).toBe('Härlig respons');
++    expect(sdkInstance.connectArgs.length).toBe(1);
++    expect(sdkInstance.session.closed).toBe(true);
++    expect(events.length).toBe(1);
++    expect(events[0].type).toBe('sendClientContent');
++  });
++
++  it('skall propagera fel till eventBus om sessionen fallerar', async () => {
++    const emittedErrors: any[] = [];
++    const dummyEventBus = {
++      emit: (event: string, ...args: any[]) => {
++        emittedErrors.push({ event, args });
++      }
++    };
++
++    class FailingSession {
++      async sendClientContent() {
++        throw new Error('Allvarligt fel');
++      }
++      async close() {}
++    }
++
++    class FailingClient {
++      constructor() {}
++      get live() {
++        return {
++          connect: async () => new FailingSession()
++        };
++      }
++    }
++
++    const adapter = skapaBidiLiveAdapter({
++      apiKey: 'test-key',
++      eventBus: dummyEventBus,
++      sdkConstructor: FailingClient
++    });
++
++    await expect(async () => {
++      await adapter.skicka({ userPrompt: 'test' });
++    }).rejects.toThrow('Allvarligt fel');
++
++    expect(emittedErrors.length).toBeGreaterThan(0);
++    expect(emittedErrors[0].event).toBe('error');
++  });
++
++  it('skall stödja verktygsexekvering i sessionen', async () => {
++    let toolCallReceived = false;
++
++    class ToolSession {
++      async sendClientContent() {}
++      async *receiveStream() {
++        yield {
++          toolCall: {
++            functionCalls: [
++              { id: 'call-1', name: 'calc', args: { x: 10 } }
++            ]
++          }
++        };
++      }
++      async sendToolResponse(payload: any) {
++        if (payload.functionResponses[0].response.result === 20) {
++          toolCallReceived = true;
++        }
++      }
++      async close() {}
++    }
++
++    const adapter = skapaBidiLiveAdapter({
++      apiKey: 'test-key',
++      executeTool: async (name: string, args: any) => {
++        if (name === 'calc') return { result: args.x * 2 };
++        return {};
++      },
++      sdkConstructor: class {
++        constructor() {}
++        get live() {
++          return {
++            connect: async () => new ToolSession()
++          };
++        }
++      }
++    });
++
++    await adapter.skicka({ userPrompt: 'calc v2' });
++    expect(toolCallReceived).toBe(true);
++  });
++});
