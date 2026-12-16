@@ -1,54 +1,61 @@
-# BYGGCYKEL LOGG: TCK-MAINT-082
-**Starttid:** 2026-12-16T03:44:41.044Z
-**Modell:** gemini-3.8-live
+# BYGGCYKEL LOGG: TCK-070B
+**Starttid:** 2026-12-16T10:37:18.618Z
+**Modell:** gemini-4-live
 
 ---
 ### INITIAL PROMPT
 ```
-# TCK-MAINT-082: Grönfältsspärr i fas2Loop.ts via ren __tests__-katalogkoll
+# TCK-070B: Deterministisk snapshot-tidsstämpel i TransientRingBuffer (bota 1 ms-flaken i tck-070)
 
-**Måldomän:** scripts
-**Målfiler:** scripts/lib/fas2Loop.ts, scripts/__tests__/fas2LoopGreenfield.test.ts
+**Måldomän:** wal_logger
+**Målfiler:** src/features/wal_logger/engine/transientRingBuffer.ts
 **Mekanisk Acceptans:**
-1. `scripts/lib/fas2Loop.ts` (< 170 rader) exporterar funktionen `shouldRunDomainRegression(rootDir: string, targetDomain: string): boolean` som returnerar `fs.existsSync(path.join(rootDir, 'src', 'features', targetDomain, '__tests__'))`.
-2. Inuti `korFas2Loop` (rad 137) omsluts `execCaptured(\`npx vitest run src/features/${targetDomain}/__tests__/\`)` av `if (shouldRunDomainRegression(process.cwd(), targetDomain)) { ... } else { console.log(\`ℹ️ [FAS 2]: Hoppar över domänregression för grönfältsdomän (src/features/${targetDomain}/__tests__/ saknas ännu).\`); }`.
-3. `scripts/__tests__/fas2LoopGreenfield.test.ts` (< 55 rader, nytt fokuserat enhetstest enligt Factory TDD / ADR-035) verifierar i `os.tmpdir()` (med `finally`-städning och utan `vi.fn()`/`vi.spyOn()`) att `shouldRunDomainRegression` returnerar:
-   - `false` när `src/features/<domän>/__tests__` saknas (grönfält),
-   - `true` när `src/features/<domän>/__tests__` existerar men är tom (så en tömd testmapp aldrig tystas bort),
-   - `true` när `src/features/<domän>/__tests__` innehåller en `*.test.ts`-fil.
-4. `pnpm verify` och `npx tsc -p scripts/tsconfig.json --noEmit` passerar med exit 0.
+1. `src/features/wal_logger/engine/transientRingBuffer.ts` (under 100 rader, ändras via `apply_patch`):
+   - Lägger till privat fält `lastUpdatedAt: string` som initieras till aktuell ISO-tidsstämpel i konstruktorn.
+   - Uppdaterar `push(entry)` så att `this.lastUpdatedAt` sätts till `entry.timestamp` när värdet innehåller icke-blanka tecken, annars aktuell ISO-tidsstämpel.
+   - Uppdaterar `flush()` så att `this.lastUpdatedAt` sätts till aktuell ISO-tidsstämpel.
+   - Uppdaterar `snapshot(overrideTimestamp)` så att:
+     * Om `overrideTimestamp` anges men bara består av tom sträng eller blanksteg kastas ett kontrollerat `Error`.
+     * Returnerad `timestamp` blir `overrideTimestamp ?? this.lastUpdatedAt` i stället för en nyskapad klockslagstid vid varje läsning.
+   - Uppdaterar `serializeCrashDump(overrideTimestamp)` och `writeCrashDump(_customDir, overrideTimestamp)` så att `overrideTimestamp` skickas vidare till `snapshot` utan filsystems-I/O.
+2. Permanent regressionstest i `src/features/wal_logger/__tests__/tck-070.test.ts` och `tck-058.test.ts` ska fortsätta vara 100 % gröna utan att ändras.
 
 ## Destruktiva Handlingssteg
-- Inga befintliga filer raderas. Det ovillkorliga Vitest-anropet mot en obefintlig domäntestkatalog på rad 137 i `scripts/lib/fas2Loop.ts` ersätts av den villkorade `shouldRunDomainRegression`-kontrollen.
+- Tar bort nyskapandet av klockslagstid inne i `snapshot` i `src/features/wal_logger/engine/transientRingBuffer.ts` så att läsoperationer inte muterar kraschdumpens tidsstämpel mellan anrop.
 
 ## Scenariotriad (ADR-033)
-- **Scenario: ATT FÖLJA (Grönfältsdomän passerar Fas 2 rent)**
-  Givet en ny FSD-domän (som `motesbryggan_invite`) där katalogen `src/features/[domän]/__tests__` ännu inte existerar,
-  När `korFas2Loop` passerat Gate 2c och sitt gröna transient-test,
-  Så returnerar `shouldRunDomainRegression` `false` och körningen går vidare till Fas 3-konsolidering utan falsk krasch.
-- **Scenario: ATT VÄNDA OM (Befintlig och tömd testkatalog skyddas 100 %)**
-  Givet en etablerad domän där katalogen `src/features/[domän]/__tests__` existerar (med testfiler eller oavsiktligt tömd),
-  När `shouldRunDomainRegression` anropas,
-  Så returnerar den `true` och Vitest körs och slår larm vid fel eller förlorade tester.
-- **Scenario: ATT FÖRLIKAS (Minimal livlinelagning under ADR-034)**
-  Givet att `scripts/` är vår verifierade backup-motor under finess-stopp,
-  När `TCK-MAINT-082` verifieras,
-  Så rörs enbart `scripts/lib/fas2Loop.ts` och `scripts/__tests__/fas2LoopGreenfield.test.ts`.
+- **Scenario: ATT FÖLJA (Deterministisk läsning i normalfallet)**
+  Givet att en giltig `TransientDiagnosticEntry` (med fälten `id`, `type`, `timestamp` och `data` enligt `walSchema.ts`) lagts in med `push` i `TransientRingBuffer`,
+  När `snapshot`, `serializeCrashDump` och `writeCrashDump` anropas med verklig asynkron fördröjning (minst 15 ms) utan nya mutationer,
+  Så returnerar anropen exakt samma `timestamp` och identisk JSON-sträng, och efter `flush` töms bufferten med uppdaterad `lastUpdatedAt`.
+- **Scenario: ATT VÄNDA OM (Kontrollerat fel vid ogiltig tidsstämpel)**
+  Givet att anroparen skickar en tom sträng eller bara blanksteg som `overrideTimestamp` till `snapshot`, `serializeCrashDump` eller `writeCrashDump`,
+  När metoden körs,
+  Så kastas ett kontrollerat `Error` utan tysta `catch`-block.
+- **Scenario: ATT FÖRLIKAS (Orört omfång och FSD-gräns)**
+  Givet att endast `transientRingBuffer.ts` behöver bli deterministisk,
+  När ändringen appliceras via `apply_patch`,
+  Så förblir `walSchema.ts`, befintliga testfiler och övriga domäner helt orörda och webbläsarrena utan `node:fs`.
 
 ## Misstagsäkring & Systemiska Invarianter
-- Använd `apply_patch` på den befintliga filen `scripts/lib/fas2Loop.ts` och `save_code` på den nya testfilen `scripts/__tests__/fas2LoopGreenfield.test.ts`.
-- Håll `scripts/lib/fas2Loop.ts` under 170 rader och `scripts/__tests__/fas2LoopGreenfield.test.ts` under 55 rader.
-- Inga tomma `catch`-block och inga `vi.fn()`/`vi.spyOn()`.
+- **Ändra befintlig fil med `apply_patch`:** Endast 1 befintlig målfil (`src/features/wal_logger/engine/transientRingBuffer.ts`).
+- **Gate 3a & Gate 2c:** Kör skarpa metodanrop (`push`, `snapshot`, `serializeCrashDump`, `writeCrashDump`, `flush`) i minnet med verklig asynkron väntan — inga `vi.fn`, `vi.spyOn`, `fs.readFileSync` eller tomma `catch`-block.
 
 ```
 
 
 #### 1a Att följa: Intention & Nytta
-Det är verkligen förståeligt och värdefullt att vi vill undvika att systemet kraschar i onödan när vi skapar nya domäner. Genom att införa en grönfältsspärr i Fas 2-loopens logik ser vi till att utvecklare kan arbeta ostört utan falska larm, samtidigt som vi skyddar teststrukturen för etablerade moduler. Det skapar en tryggare process för alla inblandade.
+Jag hör att du vill få bort de där frustrerande tidsstämpels-flaken i tck-070 genom att göra snapshot-tidsstämpeln helt deterministisk i TransientRingBuffer. Genom att låta bufferten hålla reda på sin senaste uppdatering, slipper vi att snapshot-läsningar skapar nya klockslag mitt i alltihop.
+
+Det här skapar en stabil grund för både spårbarhet och testsäkerhet utan att vi behöver dra in tung filhantering i onödan. Jag är redo att sätta igång med planeringen och säkerställa att allt följer våra strikta kvalitetskrav.
 
 
 #### 0a Att vända om: Kontraktsaudit
-Efter en noggrann kontraktsaudit av TCK-MAINT-082 bekräftar jag att kraven är i linje med våra systemiska invarianter. Logiken är korrekt avgränsad och följer de strikta reglerna för radbegränsningar och testmetodik. Uppdraget är godkänt för genomförande.
+Jag har granskat kontrakten för TCK-070B och säkerställer att vi håller oss strikt till källkodskontraktet. Omfånget är helt isolerat till domänen wal_logger och ändringen begränsas till en enda fil, `transientRingBuffer.ts`.
+
+Genom att låta bufferten själv hålla koll på sin senaste uppdatering eliminerar vi de tidsmässiga flaken i tck-070 på ett mekaniskt och förutsägbart sätt.
+
+Vi följer principen om noll alibin och strikt felhantering: inga tomma catch-block tillåts, och ogiltiga tidsstämplar kommer att avvisas med kontrollerade felmeddelanden i stället för att tysta fel. Allt exekveras i minnet utan onödig filsystems-I/O. Kontraktet framstår som fullt genomförbart och redo för nästa steg.
 
 
 #### 0b Att förlikas: Vägval
@@ -56,22 +63,68 @@ STATUS: GODKÄND
 
 
 #### 1b Att följa: Domängränser
+I min roll som Att följa har jag nu kartlagt domängränserna för `wal_logger`.
 
+Jag har granskat `transientRingBuffer.ts`, Zod-schemana i `walSchema.ts` samt den befintliga testkoden i `tck-070.test.ts`.
+
+Vår analys bekräftar att `TransientRingBuffer` för närvarande genererar en ny tidsstämpel
 
 
 #### 2b Att följa: 3 Alternativ
-För att lösa TCK-MAINT-082 ska vi nu formulera tre ortogonala alternativ för hur vi implementerar grönfältsspärren.
+Jag har utforskat `TransientRingBuffer` och ser hur den nuvarande genereringen av tidsstämplar skapar osäkerhet vid tätt följande anrop.
 
-Alternativ 1 innebär att vi bygger en direkt kontroll med `fs.existsSync` direkt inuti `korFas2Loop` i `fas2Loop.ts`. Det ger en mycket lokalt begränsad och enkel förändring.
+För att lösa detta på tre ortogonala sätt presenterar jag följande alternativ:
 
-Alternativ 2 innebär att vi abstraherar ut kontrollen till en separat hjälpfuktion som kontrollerar katalogen och gör det enklare att utöka med fler gränser i framtiden, vilket främjar modularitet.
+Alternativ 1 innebär att vi strikt förlitar oss på en intern tillståndsvariabel, `lastUpdatedAt`, som spårar den senaste händelsen, tömningen eller initialiseringen. Alla anrop till `snapshot` returnerar detta sparade värde direkt, med validering av `overrideTimestamp`. Detta är den mest direkta och resurssnåla vägen.
 
-Alternativ 3 bygger på att vi bygger valideringen som en strikt asynkron tillståndskontroll genom en dedikerad instansiering, vilket testmässigt isolerar testet helt från filsystemet och skapar en mycket ren separation enligt Factory TDD-mönstret.
+Alternativ 2 bygger på en fullständig händelseloggning där varje `TransientDiagnosticEntry` garanterat har en unik, immutabel tidsstämpel. Vi dedikerar buffertens persistens till att alltid läsa från den senaste registrerade posten i syfte att garantera absolut spårbarhet.
+
+Alternativ 3 introducerar en strikt tidsfönsterarkitektur där `snapshot` använder ett internt lås för att frysa systemtiden under en exekveringscykel. Detta eliminerar möjligheten till tidsdrift helt genom explicita synkroniseringsbarriärer.
+
+Jag rekommenderar att vi går vidare med Alternativ 1 för dess enkelhet och efterlevnad av kontraktet.
 
 
 #### 2c Att vända om: Resiliensgranskning
-Alternativ 1 är för tätt kopplat till exekveringsflödet och skapar risk för tysta fel om filsystemet skulle kasta oväntade undantag som inte fångas upp. Alternativ 2 ger en renare uppdelning men är fortfarande synkront och bundet till direkt filsystemsläsning. Alternativ 3, med strikt asynkron kontroll och isolering, är mest resilientt mot miljövariationer och följer bäst kraven på testbarhet och felhantering utan side-effects.
+Jag granskar alternativen ur ett resiliensperspektiv för att säkerställa att vi inte bygger in latenta fel eller skapar sårbarheter.
+
+Alternativ ett, att förlita oss på en intern tillståndsvariabel, är mycket resurssnålt men kräver hundraprocentig disciplin i alla vägar som uppdaterar tillståndet. Om ett steg misslyckas och lämnar variabeln osynkad riskerar vi felaktiga tidsstämplar i kraschdumpar.
+
+Alternativ två bygger på att läsa från den senaste posten. Det ger absolut spårbarhet per post, men innebär ökad komplexitet om bufferten är tom eller vid flushoperationer där vi måste hantera frånvaron av loggade data på ett säkert sätt.
+
+Alternativ tre, att låsa systemtiden, är komplext att implementera i en asynkron webbläsarmiljö utan att riskera prestandabaserade låsningar eller konflikter med externa tidsreferenser. Det bryter även mot principen att hålla koden lättviktig under hundra rader.
+
+Jag bekräftar att Alternativ ett förblir det mest resilienta valet då det håller osäkerheten isolerad till en enda punkt, vilket gör feldiagnostik och gränssnittskontroll betydligt enklare.
 
 
 #### 2d Att förlikas: Mättnad
-Baserat på den arkitektoniska avvägningen och kraven stående i ert körtidskontrakt slår jag fast att Alternativ 3 är det vinnande kontraktet. Det erbjuder den asynkrona isolering och resiliens vi behöver för felfri hantering utan sidoeffekter. MÄTTNAD: JA.
+Vi väger samman de tre spåren. Alternativ ett kräver visserligen fullständig disciplin i alla led för att inte tappa synk, men det är det enda som håller komplexiteten nere och felmarginalen isolerad. Vi landar i att det alternativet är mest resilient för vårt syfte.
+
+Därmed låser vi kontraktet kring den interna tillståndsvariabeln.
+
+MÄTTNAD: JA.
+
+
+#### 3a Att följa: Transient Testspecifikation
+För att säkra att vår tidsstämpel i `TransientRingBuffer` blir helt deterministisk och botar de tidigare tidsflakorna, formulerar jag nu testspecifikationen enligt steel-thread-mönstret.
+
+Vi skapar en ny, efemär testfil,slagsvis `src/features/wal_logger/__tests__/tck-070b_transient.test.ts`, som körs direkt i minnet mot den faktiska källkoden.
+
+Först verifierar vi livscykeln för `lastUpdatedAt`. Vi instansierar bufferten och kontrollerar att den startar med en giltig ISO-tidsstämpel. Vi pushar in en post med en explicit `timestamp`, väntar minst 15 millisekunder, och bekräftar att `snapshot returnerar exakt det värdet utan att generera en ny klockslagstid. Samma sak prövas vid `flush`, där bufferten töms och tidsstämpeln uppdateras på nytt.
+
+Sedan testar vi felhanteringen kring `overrideTimestamp`. Vi anropar `snapshot`, `serializeCrashDump` och `writeCrashDump` med en tom sträng samt med en sträng som bara innehåller blanksteg. Här förväntar vi oss att ett kontrollerat `Error` kastas i samtliga fall, utan att några tysta catch-block döljer felet.
+
+Slutligen verifierar vi integrationsaspekten genom att säkerställa att `serializeCrashDump` och `writeCrashDump` skickar vidare parametern korrekt till `snapshot`, och att all befintlig funktionalitet i de permanenta tck-070- och tck-058-testerna förblir 100 % gröna.
+
+Med denna specifikation har vi ringat in problemet och byggt en mekanisk grind för determinism.
+
+
+#### 3b Att följa: Källkodsspecifikation
+För att uppfylla kontraktet för TCK-070B och garantera fullständig
+
+
+#### 3c Att förlikas: Slutgiltigt Byggkontrakt
+Byggkontraktet för TCK-070B är nu låst och kristalliserat. Vi har fastställt att TransientRingBuffer ska arbeta deterministiskt genom privat variabeln lastUpdatedAt, vilket helt eliminerar tidsglapp vid snapshot-generering.
+
+Mekanisk acceptans kontrolleras nu strikt: tomma tidsstämplar kastar fel direkt, medan giltiga värden propageras korrekt genom kedjan.
+
+Vi går nu in i Fas 2 med ett totalrenat minne. Alla planeringskanaler är stängda, och svärmen fokuserar uteslutande på att implementera patchen för transientRingBuffer.ts under Gate 3a och Gate 2c. Vi bygger säkert, vi bygger försonat.

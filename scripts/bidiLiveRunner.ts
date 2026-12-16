@@ -44,7 +44,7 @@ export class BidiLiveSession {
   async connect(): Promise<void> {
     if (this.session && !this.isClosed) return;
 
-    const thinkingLevel = (this.config.thinkingLevel || process.env.LIVE_THINKING_LEVEL || (this.config.tools?.length ? 'HIGH' : 'MINIMAL')).toUpperCase();
+    const thinkingLevel = (this.config.thinkingLevel || process.env.LIVE_THINKING_LEVEL || 'MINIMAL').toUpperCase();
     const isBackgroundReasoning = thinkingLevel === 'LOW' || thinkingLevel === 'MEDIUM' || thinkingLevel === 'HIGH';
     const modality = process.env.BIDI_MODALITY;
 
@@ -72,7 +72,7 @@ export class BidiLiveSession {
       }
 
       if (this.config.tools && this.config.tools.length > 0) {
-        connectConfig.tools = [{ functionDeclarations: this.config.tools }];
+        connectConfig.tools = [{ functionDeclarations: this.config.tools.map((t: any) => ({ ...t, behavior: isBackgroundReasoning ? 'NON_BLOCKING' : 'BLOCKING' })) }];
       }
 
       let rejectHandshake: ((err: any) => void) | null = null;
@@ -114,15 +114,15 @@ export class BidiLiveSession {
 
               if (delta) { this.accumulatedText += delta; process.stdout.write(delta); }
               else if (msg.serverContent?.modelTurn?.parts?.some((p: any) => p.inlineData)) { process.stdout.write('~'); }
-              if (msg.serverContent?.interactionStatus === 'IN_PROGRESS') clearTimeout(this.idleTimer); else if (this.accumulatedText.trim().length > 0 && this.currentResolver) {
+              if (isBackgroundReasoning) clearTimeout(this.idleTimer); else if ((delta || msg.serverContent?.modelTurn?.parts?.some((p: any) => p.inlineData) || msg.serverContent?.generationComplete) && this.accumulatedText.trim().length > 0 && this.currentResolver) {
                 clearTimeout(this.idleTimer);
-                this.idleTimer = setTimeout(() => { if (this.currentResolver) { console.log('\n   🏁 [VÄNDA SLUTFÖRD VIA STRÖMTYSTNAD]'); const r = this.currentResolver, o = this.accumulatedText.trim(); this.currentResolver = null; this.currentRejecter = null; this.pendingText = null; this.accumulatedText = ''; r(o); } }, 12000);
+                this.idleTimer = setTimeout(() => { if (this.currentResolver) { console.log('\n   🏁 [VÄNDA SLUTFÖRD VIA STRÖMTYSTNAD]'); const r = this.currentResolver, o = this.accumulatedText.trim(); this.currentResolver = null; this.currentRejecter = null; this.pendingText = null; this.accumulatedText = ''; r(o); } }, msg.serverContent?.generationComplete ? 3000 : 12000);
               }
 
               this.reconnectAttempts = 0;
 
               if (msg.toolCall?.functionCalls && msg.toolCall.functionCalls.length > 0 && this.config.executeTool) {
-                const activeSession = await this.waitForSession();
+                clearTimeout(this.idleTimer); const activeSession = await this.waitForSession();
 
                 const functionResponses = msg.toolCall.functionCalls.map((call: any) => {
                   console.log(`\n   🛠️ [VERKTYG ANROPAT]: ${call.name} (id: ${call.id})`);
@@ -270,7 +270,7 @@ export class BidiLiveSession {
     }
   }
 
-  async send(text: string, timeoutMs = 90000): Promise<string> {
+  async send(text: string, timeoutMs = 180000): Promise<string> {
     this.pendingText = text;
     this.accumulatedText = '';
 

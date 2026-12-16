@@ -64,6 +64,9 @@ Detta dokument är motorns aktiva liggare för processlärdomar, identifierad fr
 
 ---
 
+* Jag ser en kritisk brist i er planering. Ni föreslår att vänta 15 millisekunder i det transienta testet. Att förlita sig på verklig tid i enhetstester är att bjuda in deterministisk osäkerhet och riskera flakiga resultat. Använd i stället simulerad tid eller explicita tidsstämplar som ni injicerar helt utan fördröjning.
+
+Dessutom lämnar valet av en intern tillståndsvariabel systemet sårbart för osynk om ett steg misslyckas halvvägs. Ni måste säkerställa att tidsuppdateringen sker atomärt eller rullas tillbaka vid fel. Källkoden i punkt 3b blev dessutom avhuggen, så säkerställ att barrel-audit och felpropagering implementeras komplett.
 ## 3. Avvisade & Vederlagda Förslag
 
 ---
