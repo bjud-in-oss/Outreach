@@ -68,7 +68,7 @@ export async function exekveraRunPath(options: {
       io.log(`🌐 Aktiverar skarp BidiLive-koppling mot Gemini...`);
       adapter = skapaBidiLiveAdapter({
         apiKey: process.env.GEMINI_API_KEY,
-        model: process.env.LIVE_MODEL || 'gemini-3.8-live',
+        model: process.env.LIVE_MODEL || 'gemini-4-live',
         modality: (process.env.BIDI_MODALITY as any) || 'AUDIO'
       }, options.clientFactory);
     } else {

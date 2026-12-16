@@ -4,7 +4,7 @@ import { BidiLiveSession } from './bidiLiveRunner.ts';
 
 const ROOT_DIR = process.cwd();
 const API_KEY = process.env.GEMINI_API_KEY;
-const MODEL_NAME = process.env.LIVE_MODEL || process.env.GEMINI_MODEL || 'gemini-3.8-live';
+const MODEL_NAME = process.env.LIVE_MODEL || process.env.GEMINI_MODEL || 'gemini-4-live';
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN;
 const GITHUB_USER = process.env.GITHUB_USER || 'bjud-in-oss';
 
@@ -24,7 +24,7 @@ async function generateCommitMessageLive(diffText: string): Promise<string> {
     return 'chore: uppdateringar och synkronisering av repot';
   }
 
-  const ai = new GoogleGenAI({ apiKey: API_KEY, apiVersion: 'v1alpha' });
+  const ai = new GoogleGenAI({ apiKey: API_KEY, httpOptions: { apiVersion: 'v1beta' } });
   const runner = new BidiLiveSession({
     ai,
     model: MODEL_NAME,

@@ -61,13 +61,13 @@ export async function exekveraFas1Sweep(
   if (!isMaint) {
     console.log('\n### FAS 1.5: YTTERLIGARE STEG FÖR ICKE-MAINT');
     
-    const steg3a = await runMicroChannel(ai, modelName, 'Att följa', 'Steg 3a: Formulera Transient Testspecifikation.', `${startAnchor}\n${steg2d}`, systemInstruction, [], undefined, {});
+    const steg3a = await runMicroChannel(ai, modelName, 'Att följa', 'Steg 3a: Kort teststrategi (max 5 meningar; upprepa inte enskilda fältnamn ur biljetten).', `${startAnchor}\n${steg2d}`, systemInstruction, [], undefined, {});
     appendCycleLogFn('3a Att följa: Transient Testspecifikation', steg3a);
 
-    const steg3b = await runMicroChannel(ai, modelName, 'Att följa', 'Steg 3b: Exakt Källkodsspecifikation.', `${startAnchor}\n${steg3a}`, systemInstruction, [], undefined, {});
+    const steg3b = await runMicroChannel(ai, modelName, 'Att följa', 'Steg 3b: Kort arkitektur- och filuppdelning (max 5 meningar; läs inte upp enskilda fält eller konstanter som redan står i biljetten).', `${startAnchor}\n${steg3a}`, systemInstruction, [], undefined, {});
     appendCycleLogFn('3b Att följa: Källkodsspecifikation', steg3b);
 
-    const steg3c = await runMicroChannel(ai, modelName, 'Att förlikas', 'Steg 3c: Slutgiltigt Byggkontrakt.', `${startAnchor}\n${steg3b}`, systemInstruction, [], undefined, {});
+    const steg3c = await runMicroChannel(ai, modelName, 'Att förlikas', 'Steg 3c: Kort godkänt byggkontrakt inför Fas 2 (max 4 meningar).', `${startAnchor}\n${steg3b}`, systemInstruction, [], undefined, {});
     appendCycleLogFn('3c Att förlikas: Slutgiltigt Byggkontrakt', steg3c);
 
     return steg3c;

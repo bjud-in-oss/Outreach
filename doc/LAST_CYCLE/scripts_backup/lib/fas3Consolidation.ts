@@ -116,7 +116,7 @@ export async function hanteraTrepunktsbesiktning(
   const diffContent = execSync('git diff', { encoding: 'utf-8', cwd: ROOT_DIR });
   
   const inspectionRunner = new BidiLiveSession({
-    ai, model: 'gemini-3.8-live', systemInstruction,
+    ai, model: 'gemini-4-live', systemInstruction,
   });
   
   const inspectionPrompt = `Du har just utfört ett underhållsarbete (TCK-MAINT).\nHär är git diffen över vad du ändrat:\n\n${diffContent}\n\nGe mig en Trepunktsbesiktning enligt följande format (KORT och på svenska):\n\n**Möjlighet (Avsikt):** [Vad gör ändringen för nytta?]\n**Grindanalys (Faronivå):** [Markera 'FÖRHÖJD RISK: Grindändring' om du ändrat i verify-architecture.js eller ts.js. Annars 'LÅG RISK: Rutinunderhåll']\n**Ångerrätt:** [Ett n (nej) kasserar omedelbart denna ändring.]`;
