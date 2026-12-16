@@ -6,8 +6,8 @@ if (!apiKey) {
   process.exit(1);
 }
 
-const ai = new GoogleGenAI({ apiKey });
-const MODEL = process.env.LIVE_MODEL || 'gemini-3.8-live-extended-thinking';
+const ai = new GoogleGenAI({ apiKey, httpOptions: { apiVersion: 'v1beta' } });
+const MODEL = process.env.LIVE_MODEL || 'gemini-4-live';
 
 console.log(`\n🔬 STARTAR OBEROENDE BIDI LIVE PROV`);
 console.log(`📌 Modell: ${MODEL}`);

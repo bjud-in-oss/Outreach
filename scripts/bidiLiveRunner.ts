@@ -6,6 +6,7 @@ export interface BidiRunnerConfig {
   systemInstruction: string;
   tools?: any[];
   executeTool?: (name: string, args: any) => string;
+  thinkingLevel?: 'MINIMAL' | 'LOW' | 'MEDIUM' | 'HIGH';
 }
 
 export class BidiLiveSession {
@@ -43,7 +44,8 @@ export class BidiLiveSession {
   async connect(): Promise<void> {
     if (this.session && !this.isClosed) return;
 
-    const isExtendedThinking = this.config.model.includes('extended-thinking');
+    const thinkingLevel = (this.config.thinkingLevel || process.env.LIVE_THINKING_LEVEL || (this.config.tools?.length ? 'HIGH' : 'MINIMAL')).toUpperCase();
+    const isBackgroundReasoning = thinkingLevel === 'LOW' || thinkingLevel === 'MEDIUM' || thinkingLevel === 'HIGH';
     const modality = process.env.BIDI_MODALITY;
 
     for (let attempt = 0; attempt <= this.maxReconnectAttempts; attempt++) {
@@ -65,8 +67,8 @@ export class BidiLiveSession {
         connectConfig.outputAudioTranscription = {};
       }
 
-      if (isExtendedThinking) {
-        connectConfig.thinkingConfig = { thinkingLevel: 'low' };
+      if (isBackgroundReasoning) {
+        connectConfig.thinkingConfig = { thinkingLevel: thinkingLevel.toLowerCase() };
       }
 
       if (this.config.tools && this.config.tools.length > 0) {
@@ -112,7 +114,7 @@ export class BidiLiveSession {
 
               if (delta) { this.accumulatedText += delta; process.stdout.write(delta); }
               else if (msg.serverContent?.modelTurn?.parts?.some((p: any) => p.inlineData)) { process.stdout.write('~'); }
-              if (this.accumulatedText.trim().length > 0 && this.currentResolver) {
+              if (msg.serverContent?.interactionStatus === 'IN_PROGRESS') clearTimeout(this.idleTimer); else if (this.accumulatedText.trim().length > 0 && this.currentResolver) {
                 clearTimeout(this.idleTimer);
                 this.idleTimer = setTimeout(() => { if (this.currentResolver) { console.log('\n   🏁 [VÄNDA SLUTFÖRD VIA STRÖMTYSTNAD]'); const r = this.currentResolver, o = this.accumulatedText.trim(); this.currentResolver = null; this.currentRejecter = null; this.pendingText = null; this.accumulatedText = ''; r(o); } }, 12000);
               }
@@ -148,7 +150,7 @@ export class BidiLiveSession {
               }
 
               let turnIsDone = false;
-              if (isExtendedThinking) {
+              if (isBackgroundReasoning) {
                 if (msg.interactionStatus === 'IDLE' || msg.serverContent?.interactionStatus === 'IDLE') {
                   turnIsDone = true;
                 }
@@ -268,7 +270,7 @@ export class BidiLiveSession {
     }
   }
 
-  async send(text: string, timeoutMs = 45000): Promise<string> {
+  async send(text: string, timeoutMs = 90000): Promise<string> {
     this.pendingText = text;
     this.accumulatedText = '';
 

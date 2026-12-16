@@ -18,7 +18,7 @@ const SI_PATH = path.join(ROOT_DIR, 'doc', 'SI_v10.5.md');
 const TICKETS_PATH = path.join(ROOT_DIR, 'doc', 'TICKETS.md');
 const IMPROVEMENTS_PATH = path.join(ROOT_DIR, 'doc', 'PROCESS_IMPROVEMENTS.md');
 
-const MODEL_NAME = process.env.LIVE_MODEL || process.env.GEMINI_MODEL || 'gemini-3.8-live';
+const MODEL_NAME = process.env.LIVE_MODEL || process.env.GEMINI_MODEL || 'gemini-4-live';
 const API_KEY = process.env.GEMINI_API_KEY;
 
 if (!API_KEY) {
@@ -26,7 +26,7 @@ if (!API_KEY) {
   process.exit(1);
 }
 
-const ai = new GoogleGenAI({ apiKey: API_KEY, apiVersion: 'v1alpha' });
+const ai = new GoogleGenAI({ apiKey: API_KEY, httpOptions: { apiVersion: 'v1beta' } });
 if (!fs.existsSync(CYCLE_LOG_DIR)) fs.mkdirSync(CYCLE_LOG_DIR, { recursive: true });
 
 process.on('exit', (code) => {

@@ -14,7 +14,7 @@ import { BidiLiveSession } from './bidiLiveRunner.ts';
 import { formatMemoryIndicator } from '../src/shared/telemetry/memoryIndicator.ts';
 
 const ROOT_DIR = process.cwd();
-const MODEL_NAME = process.env.LIVE_MODEL || process.env.GEMINI_MODEL || 'gemini-3.8-live';
+const MODEL_NAME = process.env.LIVE_MODEL || process.env.GEMINI_MODEL || 'gemini-4-live';
 const API_KEY = process.env.GEMINI_API_KEY;
 
 if (!API_KEY) {
@@ -22,7 +22,7 @@ if (!API_KEY) {
   process.exit(1);
 }
 
-const ai = new GoogleGenAI({ apiKey: API_KEY, apiVersion: 'v1alpha' });
+const ai = new GoogleGenAI({ apiKey: API_KEY, httpOptions: { apiVersion: 'v1beta' } });
 let sessionCreatedTicket: string | null = null;
 
 function executeSamradTool(name: string, args: Record<string, any>): string {
