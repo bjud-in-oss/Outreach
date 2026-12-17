@@ -70,6 +70,11 @@ Dessutom lämnar valet av en intern tillståndsvariabel systemet sårbart för o
 * Det här är Att vända om. Efter att ha granskat cykelns logg ser jag en kritisk brist i vår mekaniska försvarslinje. Att tillåta en felaktigt namngiven konfigurationsfil, som `scripts/tsconfig.js`, att nå exekveringsmotorn och stoppa flödet är oacceptabelt.
 
 Det visar att vår validering brister i grinden; systemet
+* Vår rannsakning blottlägger en djup systemisk brist: vi har behandlat regelefterlevnad som ett yttre skal, snarare än en naturlig egenskap hos själva körtiden.
+
+Den konstruktiva kritiken är glasklar: vi kan inte längre förlita oss på deklarativa löften om kontrakt. När AST-drivrutinen i `scripts/drivers/ts.js` misslyckas med att mekaniskt mappa parametern `--require-calls` till faktiska kontrollvektorer, förvandlas våra kvalitetsgrindar till en illusion.
+
+För att hela detta fundamentala glapp måste vi omedelbart upphöra med att anta att systemet förstår sina egna regler. Varje kontrakt måste framtvingas genom direkt, oåterkallelig exekveringslogik i körtiden, där frånvaron av förväntad funktionalitet omedelbart kastar ett oåterkalligt fel. Vi måste sluta betrakta regelefterlevnad som ett yttre lager och istället låta den bli den absoluta kärnan i hur vi kodar.
 ## 3. Avvisade & Vederlagda Förslag
 
 ---

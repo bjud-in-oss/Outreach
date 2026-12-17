@@ -1,176 +1,190 @@
-diff --git a/src/__tests__/transient_TCK-072.test.ts b/src/__tests__/transient_TCK-072.test.ts
+diff --git a/scripts/__tests__/gate3aSyntaxGuard.test.ts b/scripts/__tests__/gate3aSyntaxGuard.test.ts
 new file mode 100644
-index 0000000..29ef9bd
+index 0000000..faf6711
 --- /dev/null
-+++ b/src/__tests__/transient_TCK-072.test.ts
-@@ -0,0 +1,170 @@
-+import { describe, it, expect } from 'vitest';
-+import {
-+  skapaBidiLiveAdapter,
-+  isTransientLiveError,
-+  computeBackoffDelayMs
-+} from '../features/path/engine/bidiLiveAdapter';
-+import { BidiLiveAdapterConfigSchema } from '../features/path/contracts/pathSchema';
++++ b/scripts/__tests__/gate3aSyntaxGuard.test.ts
+@@ -0,0 +1,69 @@
++import { describe, it, expect, beforeEach, afterEach } from 'vitest';
++import { validateTestFileSyntax } from '../lib/gate3aSyntaxGuard';
++import fs from 'fs';
++import path from 'path';
++import os from 'os';
++import { execFileSync } from 'child_process';
 +
-+describe('transient_TCK-072 (Hermetiska enhetstester utan vi.fn())', () => {
-+  it('skall validera transientfel och backoff korrekt', () => {
-+    expect(isTransientLiveError(null)).toBe(false);
-+    expect(isTransientLiveError('Vanligt fel')).toBe(false);
-+    expect(isTransientLiveError(1011)).toBe(true);
-+    expect(isTransientLiveError('handshake failed')).toBe(true);
-+    expect(isTransientLiveError(new Error('ECONNRESET'))).toBe(true);
-+
-+    const delay = computeBackoffDelayMs(0, 1000, 0);
-+    expect(delay).toBe(2000);
++describe('gate3aSyntaxGuard', () => {
++  it('negative unit test: returns invalid for code with unbalanced closing brace', () => {
++    const brokenCode = `
++      describe('test', () => {
++        it('works', () => {
++          const x = 1;
++        });
++      });
++      });
++    `;
++    const result = validateTestFileSyntax(brokenCode, 'broken.test.ts');
++    expect(result.valid).toBe(false);
++    expect(result.errors.length).toBeGreaterThan(0);
 +  });
 +
-+  it('skall kasta omedelbart om apiKey saknas vid inbyggt sdk', async () => {
-+    const adapter = skapaBidiLiveAdapter({});
-+    await expect(async () => {
-+      await adapter.skicka({ renderedContent: 'hej' });
-+    }).rejects.toThrow('API-nyckel saknas för Gemini Live SDK');
++  it('positive control test: allows valid typescript syntax with as const and future domain import', () => {
++    const validCode = `
++      import type { SomeType } from '../features/framtida_doman';
++      export const config = {
++        key: 'value' as const,
++        active: true,
++      };
++    `;
++    const result = validateTestFileSyntax(validCode, 'valid.test.ts');
++    expect(result.errors).toEqual([]);
++    expect(result.valid).toBe(true);
 +  });
 +
-+  it('skall hantera connection och strömning via kund-SDK' , async () => {
-+    const events: any[] = [];
++  it('negative CLI test: verifies Gate 3a rejects syntax errors via execFileSync', () => {
++    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gate3a-cli-'));
++    const testFile = path.join(tmpDir, 'cli-broken.test.ts');
++    try {
++      fs.writeFileSync(
++        testFile,
++        `
++        import { describe, it } from 'vitest';
++        describe('cli test', () => {
++          it('breaks', () => {
++            const x = ; // syntax error
++          });
++        });
++        `
++      );
 +
-+    class MockSDKSession {
-+      closed = false;
-+      async sendClientContent(payload: any) {
-+        events.push({ type: 'sendClientContent', payload });
++      let thrown = false;
++      try {
++        execFileSync('node', ['scripts/drivers/ts.js', '--check-alibi', '--file', testFile], {
++          encoding: 'utf-8',
++        });
++      } catch (err: any) {
++        thrown = true;
++        expect(err.status || err.code).not.toBe(0);
++        expect(err.stdout + err.stderr).toContain('❌ GATE 3a BROTT (SYNTAXFEL)');
 +      }
-+      async *receiveStream() {
-+        yield {
-+          serverContent: {
-+            modelTurn: {
-+              parts: [{ text: 'Härlig respons' }]
-+            }
-+          }
-+        };
-+      }
-+      async sendToolResponse(payload: any) {}
-+      async close() {
-+        this.closed = true;
-+      }
-+    }
-+
-+    class MockSDK {
-+      configArgs: any;
-+      connectArgs: any[] = [];
-+      session = new MockSDKSession();
-+      constructor(cfg: any) {
-+        this.configArgs = cfg;
-+      }
-+      async liveConnect(opts: any) {
-+        this.connectArgs.push(opts);
-+        return this.session;
-+      }
-+      get live() {
-+        return {
-+          connect: (opts: any) => this.liveConnect(opts)
-+        };
++      expect(thrown).toBe(true);
++    } finally {
++      if (fs.existsSync(tmpDir)) {
++        fs.rmSync(tmpDir, { recursive: true, force: true });
 +      }
 +    }
-+
-+    const sdkInstance = new MockSDK({ apiKey: 'hemlig-nyckel', apiVersion: 'v1alpha' });
-+    const adapter = skapaBidiLiveAdapter(
-+      {
-+        apiKey: 'hemlig-nyckel',
-+        model: 'gemini-live-1',
-+        sdkConstructor: class extends MockSDK {
-+          constructor(cfg: any) {
-+            super(cfg);
-+            Object.assign(this, sdkInstance);
-+          }
-+        }
-+      }
-+    );
-+
-+    const res = await adapter.skicka({ userPrompt: 'Fråga' });
-+    expect(res.svar).toBe('Härlig respons');
-+    expect(sdkInstance.connectArgs.length).toBe(1);
-+    expect(sdkInstance.session.closed).toBe(true);
-+    expect(events.length).toBe(1);
-+    expect(events[0].type).toBe('sendClientContent');
-+  });
-+
-+  it('skall propagera fel till eventBus om sessionen fallerar', async () => {
-+    const emittedErrors: any[] = [];
-+    const dummyEventBus = {
-+      emit: (event: string, ...args: any[]) => {
-+        emittedErrors.push({ event, args });
-+      }
-+    };
-+
-+    class FailingSession {
-+      async sendClientContent() {
-+        throw new Error('Allvarligt fel');
-+      }
-+      async close() {}
-+    }
-+
-+    class FailingClient {
-+      constructor() {}
-+      get live() {
-+        return {
-+          connect: async () => new FailingSession()
-+        };
-+      }
-+    }
-+
-+    const adapter = skapaBidiLiveAdapter({
-+      apiKey: 'test-key',
-+      eventBus: dummyEventBus,
-+      sdkConstructor: FailingClient
-+    });
-+
-+    await expect(async () => {
-+      await adapter.skicka({ userPrompt: 'test' });
-+    }).rejects.toThrow('Allvarligt fel');
-+
-+    expect(emittedErrors.length).toBeGreaterThan(0);
-+    expect(emittedErrors[0].event).toBe('error');
-+  });
-+
-+  it('skall stödja verktygsexekvering i sessionen', async () => {
-+    let toolCallReceived = false;
-+
-+    class ToolSession {
-+      async sendClientContent() {}
-+      async *receiveStream() {
-+        yield {
-+          toolCall: {
-+            functionCalls: [
-+              { id: 'call-1', name: 'calc', args: { x: 10 } }
-+            ]
-+          }
-+        };
-+      }
-+      async sendToolResponse(payload: any) {
-+        if (payload.functionResponses[0].response.result === 20) {
-+          toolCallReceived = true;
-+        }
-+      }
-+      async close() {}
-+    }
-+
-+    const adapter = skapaBidiLiveAdapter({
-+      apiKey: 'test-key',
-+      executeTool: async (name: string, args: any) => {
-+        if (name === 'calc') return { result: args.x * 2 };
-+        return {};
-+      },
-+      sdkConstructor: class {
-+        constructor() {}
-+        get live() {
-+          return {
-+            connect: async () => new ToolSession()
-+          };
-+        }
-+      }
-+    });
-+
-+    await adapter.skicka({ userPrompt: 'calc v2' });
-+    expect(toolCallReceived).toBe(true);
 +  });
 +});
+diff --git a/scripts/drivers/ts.js b/scripts/drivers/ts.js
+index fb04e97..51b1591 100644
+--- a/scripts/drivers/ts.js
++++ b/scripts/drivers/ts.js
+@@ -10,6 +10,7 @@ import fs from 'fs';
+ import path from 'path';
+ import ts from 'typescript';
+ import { runGate2cCheck } from '../lib/gate2cGuard.js';
++import { validateTestFileSyntax } from '../lib/gate3aSyntaxGuard.js';
+ 
+ const ROOT_DIR = process.cwd();
+ const args = process.argv.slice(2);
+@@ -30,6 +31,13 @@ if (args.includes('--check-alibi')) {
+   }
+ 
+   console.log(`🔒 [Gate 3a AST] Granskar testfil mot alibi-mönster: ${targetFile}`);
++  const syntaxResult = validateTestFileSyntax(content, targetFile);
++  if (!syntaxResult.valid) {
++    console.error(`❌ GATE 3a BROTT (SYNTAXFEL)`):
++    console.error(syntaxResult.errors.join('\n'));
++    process.exit(1);
++  }
++
+   const reqIdx = args.indexOf('--require-calls');
+   const requiredCalls = reqIdx !== -1 && args[reqIdx + 1] ? args[reqIdx + 1].split(',').filter(Boolean) : [];
+   const calledFns = new Set();
+diff --git a/scripts/lib/fas2Tooling.ts b/scripts/lib/fas2Tooling.ts
+index 1be6590..5c6d170 100644
+--- a/scripts/lib/fas2Tooling.ts
++++ b/scripts/lib/fas2Tooling.ts
+@@ -5,6 +5,7 @@ import { applySourcePatch } from '../drivers/patchMutator.js';
+ import { executeInspection } from './channelRunner.js';
+ import { getLineLimitForFile } from './sizeGate.js';
+ import { assertFas2WriteScope } from './fas2ScopeGuard.js';
++import { validateTestFileSyntax } from './gate3aSyntaxGuard.js';
+ 
+ export { assertFas2WriteScope };
+ const ROOT_DIR = process.cwd();
+@@ -105,14 +106,11 @@ export function createFas2ToolExecutor(
+ 
+       checkForDuplicateExports(args.code, rel);
+ 
+-      const transpileResult = ts.transpileModule(args.code, {
+-        fileName: rel,
+-        compilerOptions: { target: ts.ScriptTarget.ES2022, reportDiagnostics: true, allowJs: true }
+-      });
+-
+-      if (transpileResult.diagnostics && transpileResult.diagnostics.length > 0) {
+-         const diag = transpileResult.diagnostics[0];
+-         throw new Error(`Syntaxfel i ny kod: ${typeof diag.messageText === 'string' ? diag.messageText : diag.messageText.messageText}`);
++      if (['.ts', '.tsx', '.js', '.jsx'].some((ext) => rel.endsWith(ext))) {
++        const syntaxCheck = validateTestFileSyntax(args.code, rel);
++        if (!syntaxCheck.valid) {
++          throw new Error(syntaxCheck.errors.join('; '));
++        }
+       }
+ 
+       const newLines = args.code.split('\n').length;
+@@ -147,14 +145,11 @@ export function createFas2ToolExecutor(
+ 
+       checkForDuplicateExports(patchedContent, rel);
+ 
+-      const transpileResult = ts.transpileModule(patchedContent, {
+-        fileName: rel,
+-        compilerOptions: { target: ts.ScriptTarget.ES2022, reportDiagnostics: true, allowJs: true }
+-      });
+-
+-      if (transpileResult.diagnostics && transpileResult.diagnostics.length > 0) {
+-         const diag = transpileResult.diagnostics[0];
+-         throw new Error(`Syntaxfel i patchad kod: ${typeof diag.messageText === 'string' ? diag.messageText : diag.messageText.messageText}`);
++      if (['.ts', '.tsx', '.js', '.jsx'].some((ext) => rel.endsWith(ext))) {
++        const syntaxCheck = validateTestFileSyntax(patchedContent, rel);
++        if (!syntaxCheck.valid) {
++          throw new Error(syntaxCheck.errors.join('; '));
++        }
+       }
+ 
+       const newLines = patchedContent.split('\n').length;
+diff --git a/scripts/lib/gate3aSyntaxGuard.js b/scripts/lib/gate3aSyntaxGuard.js
+new file mode 100644
+index 0000000..6e760bf
+--- /dev/null
++++ b/scripts/lib/gate3aSyntaxGuard.js
+@@ -0,0 +1,31 @@
++import ts from 'typescript';
++
++export function validateTestFileSyntax(code, filePath = 'transient.test.ts') {
++  const isJsx = filePath.endsWith('.tsx') || filePath.endsWith('.jsx');
++  const result = ts.transpileModule(code, {
++    fileName: filePath,
++    reportDiagnostics: true,
++    compilerOptions: {
++      target: ts.ScriptTarget.ES2022,
++      module: ts.ModuleKind.ESNext,
++      jsx: isJsx ? ts.JsxEmit.ReactJSX : ts.JsxEmit.None,
++    },
++  });
++
++  const diagnostics = result.diagnostics || [];
++  const errorDiagnostics = diagnostics.filter(
++    (d) => Boolean(d.file) && d.category === ts.DiagnosticCategory.Error
++  );
++
++  const errors = errorDiagnostics.map((d) => {
++    const pos = d.file.getLineAndCharacterOfPosition(d.start || 0);
++    const lineNumber = pos.line + 1;
++    const message = ts.flattenDiagnosticMessageText(d.messageText, ' ');
++    return `Line ${lineNumber}: ${message}`;
++  });
++
++  return {
++    valid: errors.length === 0,
++    errors,
++  };
++}
