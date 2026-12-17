@@ -352,7 +352,10 @@
       "files": [
         "contracts/inviteSchema.ts",
         "index.ts",
-        "utils/inviteLinksAndIcs.ts"
+        "utils/inviteLinksAndIcs.ts",
+        "utils/localQrSvg.ts",
+        "utils/qrMatrix.ts",
+        "utils/qrReedSolomon.ts"
       ],
       "exports": [
         "AreaFilterPreferenceSchema",
@@ -370,17 +373,26 @@
         "MeetingModeSchema",
         "PUSH_WATCH_SMS_LINE",
         "QUICK_REPLY_TEMPLATES_SV",
+        "QrEccLevelSchema",
+        "QrSvgOptionsSchema",
         "SUPPORTED_LANGUAGES",
+        "VERSION_SPECS",
         "buildInviteIcs",
+        "buildInviteShareQrSvg",
         "buildSmsHref",
         "buildSmsReplyBody",
+        "buildSmsReplyQrSvg",
         "buildTelHref",
         "computeInviteExpiresAt",
+        "computeReedSolomonRemainder",
         "createInviteCard",
+        "createQrMatrix",
         "detectSmsPlatform",
+        "encodeQrCodewords",
         "isInviteExpired",
         "normalizePhoneUriNumber",
-        "purgeExpiredInvites"
+        "purgeExpiredInvites",
+        "renderLocalQrSvg"
       ],
       "types": [
         "AreaFilterPreference",
@@ -392,7 +404,11 @@
         "InviteEventEmitter",
         "InviteLanguage",
         "InvitePurpose",
-        "MeetingMode"
+        "MeetingMode",
+        "QrEccLevel",
+        "QrMatrix",
+        "QrSvgOptions",
+        "VersionSpec"
       ]
     },
     "path": {
