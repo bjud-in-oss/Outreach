@@ -348,6 +348,53 @@
         "ToolRoutingResult"
       ]
     },
+    "motesbryggan_invite": {
+      "files": [
+        "contracts/inviteSchema.ts",
+        "index.ts",
+        "utils/inviteLinksAndIcs.ts"
+      ],
+      "exports": [
+        "AreaFilterPreferenceSchema",
+        "DEFAULT_INVITE_TTL_MS",
+        "GOTEBORG_AREAS",
+        "GoteborgAreaSchema",
+        "INVITE_PURPOSES",
+        "INVITE_PURPOSE_LABELS",
+        "InviteCardCreateInputSchema",
+        "InviteCardSchema",
+        "InviteLanguageSchema",
+        "InvitePurposeSchema",
+        "MEETING_MODES",
+        "MEETING_MODE_LABELS",
+        "MeetingModeSchema",
+        "PUSH_WATCH_SMS_LINE",
+        "QUICK_REPLY_TEMPLATES_SV",
+        "SUPPORTED_LANGUAGES",
+        "buildInviteIcs",
+        "buildSmsHref",
+        "buildSmsReplyBody",
+        "buildTelHref",
+        "computeInviteExpiresAt",
+        "createInviteCard",
+        "detectSmsPlatform",
+        "isInviteExpired",
+        "normalizePhoneUriNumber",
+        "purgeExpiredInvites"
+      ],
+      "types": [
+        "AreaFilterPreference",
+        "BuildSmsHrefParams",
+        "BuildSmsReplyBodyParams",
+        "GoteborgArea",
+        "InviteCard",
+        "InviteCardCreateInput",
+        "InviteEventEmitter",
+        "InviteLanguage",
+        "InvitePurpose",
+        "MeetingMode"
+      ]
+    },
     "path": {
       "files": [
         "contracts/pathSchema.ts",

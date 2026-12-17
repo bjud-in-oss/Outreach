@@ -75,6 +75,9 @@ Det visar att vår validering brister i grinden; systemet
 Den konstruktiva kritiken är glasklar: vi kan inte längre förlita oss på deklarativa löften om kontrakt. När AST-drivrutinen i `scripts/drivers/ts.js` misslyckas med att mekaniskt mappa parametern `--require-calls` till faktiska kontrollvektorer, förvandlas våra kvalitetsgrindar till en illusion.
 
 För att hela detta fundamentala glapp måste vi omedelbart upphöra med att anta att systemet förstår sina egna regler. Varje kontrakt måste framtvingas genom direkt, oåterkallelig exekveringslogik i körtiden, där frånvaron av förväntad funktionalitet omedelbart kastar ett oåterkalligt fel. Vi måste sluta betrakta regelefterlevnad som ett yttre lager och istället låta den bli den absoluta kärnan i hur vi kodar.
+* Jag noterar ett kritiskt glapp i planeringssvepet under punkt 2c och 2d. Texten hoppar över den formella resiliensgranskningen av de tre alternativen och deklarerar mättnad utan att explicit redovisa hur det vinnande spåret hanterar latenta fel eller destruktiv sanering.
+
+För att säkra systemets integritet måste vi tillämpa en striktare epistemisk rannsakan. Vi behöver förankra exakt varför de andra alternativen förkastades i förhållande till FSD-gränserna och verifiera att testsviten strikt använder körtidsankare utan alibi-mönster inför den kommande källkodsimplementeringen.
 ## 3. Avvisade & Vederlagda Förslag
 
 ---
