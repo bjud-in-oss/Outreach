@@ -83,6 +83,11 @@ För att säkra systemets integritet måste vi tillämpa en striktare epistemisk
 Jag vill dock trycka på vikten av att gränssnittet mellan den konsoliderade tabellstrukturen i `qrReedSolomon.ts` och den nya modulen `qrFormatAndVersion.ts` hålls strikt enkel. Eftersom den nya modulen hanterar matematisk logik och maskning får vi inte introducera latenta beroenden som kan komplicera felhanteringen.
 
 Säkerställ att
+* Jag ser en stark ansats i att balansera minne och radbudget genom en engångsallokering av matrisen.
+
+Dock ser jag en risk i att utföra mutationer direkt i destinationsmatrisen. Om ett gränsfel eller undantag inträffar halvvägs genom processen riskerar vi att lämna efter oss ett korrupt, halvfärdigt tillstånd i minnet.
+
+För att till fullo efterleva devisen om resiliens bör ni säkra atomäritet: allokera en arbetsyta internt
 ## 3. Avvisade & Vederlagda Förslag
 
 ---
