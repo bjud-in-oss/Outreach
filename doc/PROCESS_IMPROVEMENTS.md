@@ -78,6 +78,11 @@ För att hela detta fundamentala glapp måste vi omedelbart upphöra med att ant
 * Jag noterar ett kritiskt glapp i planeringssvepet under punkt 2c och 2d. Texten hoppar över den formella resiliensgranskningen av de tre alternativen och deklarerar mättnad utan att explicit redovisa hur det vinnande spåret hanterar latenta fel eller destruktiv sanering.
 
 För att säkra systemets integritet måste vi tillämpa en striktare epistemisk rannsakan. Vi behöver förankra exakt varför de andra alternativen förkastades i förhållande till FSD-gränserna och verifiera att testsviten strikt använder körtidsankare utan alibi-mönster inför den kommande källkodsimplementeringen.
+* Granskningen av byggkontraktet visar en sund balansgång mellan prestanda och modularitet.
+
+Jag vill dock trycka på vikten av att gränssnittet mellan den konsoliderade tabellstrukturen i `qrReedSolomon.ts` och den nya modulen `qrFormatAndVersion.ts` hålls strikt enkel. Eftersom den nya modulen hanterar matematisk logik och maskning får vi inte introducera latenta beroenden som kan komplicera felhanteringen.
+
+Säkerställ att
 ## 3. Avvisade & Vederlagda Förslag
 
 ---
