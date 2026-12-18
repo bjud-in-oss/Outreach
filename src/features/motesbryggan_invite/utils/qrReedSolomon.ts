@@ -66,10 +66,7 @@ export interface QrVersionSpec {
   maxByteCapacity: number;
 }
 
-const TOTAL_CODEWORDS_L = [19, 34, 55, 80, 108, 136, 156, 194, 232, 274, 308, 352, 396, 436, 480, 528, 560, 608, 656, 720];
-const TOTAL_CODEWORDS_M = [26, 44, 70, 100, 134, 172, 196, 242, 292, 346, 388, 444, 532, 590, 662, 738, 818, 902, 990, 1085];
-const MAX_BYTE_CAPACITY_L = [19, 34, 55, 80, 108, 136, 156, 194, 232, 274, 308, 352, 396, 436, 480, 528, 560, 608, 656, 858];
-const MAX_BYTE_CAPACITY_M = [14, 31, 48, 62, 85, 110, 125, 155, 188, 224, 250, 287, 331, 375, 421, 469, 520, 573, 629, 666];
+export const TOTAL_CODEWORDS = [26,44,70,100,134,172,196,242,292,346,404,466,532,581,655,733,815,901,991,1085];
 
 const EC_CODEWORDS_L = [7,10,15,20,26,18,20,24,30,18,20,24,26,30,22,24,28,30,28,28];
 const EC_CODEWORDS_M = [10,16,26,18,24,16,18,22,22,26,30,22,22,24,24,28,28,26,26,26];
@@ -80,19 +77,20 @@ export function getQrVersionSpec(version: number, eccLevel: QrEccLevel): QrVersi
   if (version < 1 || version > 20) throw new Error('Invalid version');
 
   const idx = version - 1;
-  const total = eccLevel === 'L' ? TOTAL_CODEWORDS_L[idx] : TOTAL_CODEWORDS_M[idx];
-  const maxCap = eccLevel === 'L' ? MAX_BYTE_CAPACITY_L[idx] : MAX_BYTE_CAPACITY_M[idx];
+  const total = TOTAL_CODEWORDS[idx];
   const ecPerBlock = (eccLevel === 'L' ? EC_CODEWORDS_L : EC_CODEWORDS_M)[idx];
   const numBlocks = (eccLevel === 'L' ? NUM_BLOCKS_L : NUM_BLOCKS_M)[idx];
+  const dataCodewords = total - (ecPerBlock * numBlocks);
+  const maxByteCapacity = dataCodewords - (version <= 9 ? 2 : 3);
 
   return {
     version,
     size: version * 4 + 17,
     totalCodewords: total,
-    dataCodewords: total - (ecPerBlock * numBlocks),
+    dataCodewords,
     ecCodewordsPerBlock: ecPerBlock,
     numBlocks,
-    maxByteCapacity: maxCap
+    maxByteCapacity
   };
 }
 
@@ -144,7 +142,7 @@ export function encodeQrCodewords(text: string, eccLevel: QrEccLevel = 'M'): Uin
   let offset = 0;
 
   for (let i = 0; i < spec.numBlocks; i++) {
-    const bLen = groupSize + (i < rem ? 1 : 0);
+    const bLen = groupSize + (i >= spec.numBlocks - rem ? 1 : 0);
     const bData = payload.slice(offset, offset + bLen);
     offset += bLen;
     dataBlocks.push(bData);
