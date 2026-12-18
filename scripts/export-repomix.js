@@ -5,6 +5,8 @@ import { execFileSync } from 'node:child_process';
 
 const ROOT_DIR = process.cwd();
 const OUT_DIR = path.resolve(ROOT_DIR, '..', `${path.basename(ROOT_DIR)}-repomix`);
+const CHANGED_DIR = path.join(OUT_DIR, 'andrade');
+const UNCHANGED_DIR = path.join(OUT_DIR, 'oforandrade');
 const MANIFEST = path.join(OUT_DIR, '.repomix-manifest.json');
 const MAX_RAW_BYTES = 105 * 1024;
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', 'coverage', '.agents']);
@@ -26,9 +28,8 @@ function walk(relDir, skipSub = new Set()) {
 }
 function snapFile(rel) {
   const buf = fs.readFileSync(path.join(ROOT_DIR, rel));
-  const lines = buf.toString('utf-8').split('\n').length;
   const sha = crypto.createHash('sha256').update(buf).digest('hex').slice(0, 12);
-  return { size: buf.length, lines, sha };
+  return { size: buf.length, lines: buf.toString('utf-8').split('\n').length, sha };
 }
 function chunkFiles(files) {
   const chunks = [];
@@ -51,47 +52,60 @@ const groups = [
 ];
 const fDir = path.join(ROOT_DIR, 'src', 'features');
 if (fs.existsSync(fDir)) {
-  const dirs = fs.readdirSync(fDir, { withFileTypes: true }).filter((e) => e.isDirectory()).sort((a, b) => a.name.localeCompare(b.name));
-  for (const d of dirs) groups.push({ name: `feature-${d.name}`, files: walk(`src/features/${d.name}`) });
+  for (const d of fs.readdirSync(fDir, { withFileTypes: true }).filter((e) => e.isDirectory()).sort((a, b) => a.name.localeCompare(b.name))) {
+    groups.push({ name: `feature-${d.name}`, files: walk(`src/features/${d.name}`) });
+  }
 }
-fs.mkdirSync(OUT_DIR, { recursive: true });
+for (const d of [OUT_DIR, CHANGED_DIR, UNCHANGED_DIR]) fs.mkdirSync(d, { recursive: true });
 const hadPrev = fs.existsSync(MANIFEST);
-const prev = hadPrev ? JSON.parse(fs.readFileSync(MANIFEST, 'utf-8')) : {};
-const curr = {}, changed = [];
+const rawPrev = hadPrev ? JSON.parse(fs.readFileSync(MANIFEST, 'utf-8')) : {};
+const prevFiles = rawPrev.files || rawPrev;
+const prevPacks = rawPrev.packs || {};
+const currFiles = {}, currPacks = {}, changed = [];
 for (const g of groups) {
   for (const f of g.files) {
-    const s = snapFile(f); curr[f] = { ...s, pack: g.name };
+    const s = snapFile(f); currFiles[f] = { ...s, pack: g.name };
     if (!hadPrev) continue;
-    const p = prev[f];
+    const p = prevFiles[f];
     if (!p) changed.push({ f, pack: g.name, tag: 'NY', dL: s.lines, dB: s.size });
     else if (p.sha !== s.sha) changed.push({ f, pack: g.name, tag: 'ÄNDRAD', dL: s.lines - p.lines, dB: s.size - p.size });
   }
 }
 if (hadPrev) {
-  for (const [f, p] of Object.entries(prev)) {
-    if (!curr[f]) changed.push({ f, pack: p.pack || 'okänd', tag: 'RADERAD', dL: -p.lines, dB: -p.size });
+  for (const [f, p] of Object.entries(prevFiles)) {
+    if (!currFiles[f] && p?.lines !== undefined) changed.push({ f, pack: p.pack || 'okänd', tag: 'RADERAD', dL: -p.lines, dB: -p.size });
   }
 }
 const touched = new Set(changed.map((c) => c.pack));
-for (const old of fs.readdirSync(OUT_DIR).filter((f) => f.endsWith('.xml'))) fs.unlinkSync(path.join(OUT_DIR, old));
+const findXml = (file) => [CHANGED_DIR, UNCHANGED_DIR, OUT_DIR].map((d) => path.join(d, file)).find((p) => fs.existsSync(p));
+const keepC = new Set(), keepU = new Set();
 console.log(`\n📦 [REPOMIX] -> ${OUT_DIR}`);
 for (const g of groups) {
   const chunks = chunkFiles(g.files);
+  const xmls = chunks.map((_, i) => (chunks.length === 1 ? `${g.name}.xml` : `${g.name}-del${i + 1}.xml`));
+  currPacks[g.name] = xmls;
+  const dirty = !hadPrev || touched.has(g.name) || JSON.stringify(prevPacks[g.name] || []) !== JSON.stringify(xmls) || xmls.some((f) => !findXml(f));
   chunks.forEach((ch, i) => {
-    const file = chunks.length === 1 ? `${g.name}.xml` : `${g.name}-del${i + 1}.xml`;
-    const out = path.join(OUT_DIR, file);
-    execFileSync('npx', ['--yes', 'repomix', '--include', ch.join(','), '--ignore', '**/node_modules/**,**/.env*', '-o', out], { cwd: ROOT_DIR, stdio: 'pipe' });
-    console.log(`   ${touched.has(g.name) ? '✏️' : '·'} ${file} (${(fs.statSync(out).size / 1024).toFixed(1)} KB)`);
+    const file = xmls[i];
+    if (dirty) {
+      const dst = path.join(CHANGED_DIR, file);
+      execFileSync('npx', ['--yes', 'repomix', '--include', ch.join(','), '--ignore', '**/node_modules/**,**/.env*', '-o', dst], { cwd: ROOT_DIR, stdio: 'pipe' });
+      keepC.add(file); console.log(`   ✏️ andrade/${file} (${(fs.statSync(dst).size / 1024).toFixed(1)} KB)`);
+    } else {
+      const src = findXml(file), dst = path.join(UNCHANGED_DIR, file);
+      if (src && src !== dst) fs.renameSync(src, dst);
+      keepU.add(file); console.log(`   · oforandrade/${file} (cachad)`);
+    }
   });
 }
+for (const [dir, keep] of [[CHANGED_DIR, keepC], [UNCHANGED_DIR, keepU], [OUT_DIR, new Set()]]) {
+  for (const f of fs.readdirSync(dir).filter((n) => n.endsWith('.xml') && !keep.has(n))) fs.unlinkSync(path.join(dir, f));
+}
 const fmt = (n) => (n >= 0 ? `+${n}` : `${n}`);
-const rows = !hadPrev
-  ? [`Baslinje sparad (${Object.keys(curr).length} filer). Nästa körning visar exakta filändringar.`]
-  : changed.length === 0
-    ? ['Inga ändrade filer sedan föregående export.']
-    : changed.map((c) => `- [${c.tag}] \`${c.f}\` (${fmt(c.dL)} rader, ${fmt(c.dB)} B) -> \`${c.pack}.xml\``);
-const md = [`# Senaste ändringar i ${path.basename(ROOT_DIR)} (${new Date().toISOString()})`, '', ...rows].join('\n') + '\n';
-fs.writeFileSync(path.join(OUT_DIR, '00-ANDRINGAR.md'), md, 'utf-8');
-fs.writeFileSync(MANIFEST, JSON.stringify(curr, null, 2), 'utf-8');
-console.log(`\n📝 [ÄNDRINGAR] (${changed.length} filer -> 00-ANDRINGAR.md):`);
+const rows = !hadPrev ? [`Baslinje sparad (${Object.keys(currFiles).length} filer).`]
+  : changed.length === 0 ? ['Inga ändrade filer sedan föregående export.']
+  : changed.map((c) => `- [${c.tag}] \`${c.f}\` (${fmt(c.dL)} rader, ${fmt(c.dB)} B) -> \`andrade/${c.pack}.xml\``);
+fs.writeFileSync(path.join(OUT_DIR, '00-ANDRINGAR.md'), `# Senaste ändringar (${new Date().toISOString()})\n\n${rows.join('\n')}\n`, 'utf-8');
+fs.writeFileSync(MANIFEST, JSON.stringify({ files: currFiles, packs: currPacks }, null, 2), 'utf-8');
+console.log(`\n📝 [ÄNDRINGAR] (${changed.length} filer):`);
 for (const r of rows.slice(0, 20)) console.log(`   ${r}`);
