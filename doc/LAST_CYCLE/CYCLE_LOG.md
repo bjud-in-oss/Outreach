@@ -1,53 +1,69 @@
-# BYGGCYKEL LOGG: TCK-074B
-**Starttid:** 2026-12-18T06:29:51.297Z
+# BYGGCYKEL LOGG: TCK-074A
+**Starttid:** 2026-12-18T04:54:52.290Z
 **Modell:** gemini-4-live
 
 ---
 ### INITIAL PROMPT
 ```
-# TCK-074B: ISO/IEC 18004 QR-matris, BCH-format/version och tabellsynk i qrReedSolomon (Zon 1)
+# TCK-074A: Äkta ISO/IEC 18004 GF(256) Reed-Solomon, Version 1–20 & Flerblocks-interfoliering (Zon 1)
 
 **Måldomän:** `motesbryggan_invite` (`src/features/motesbryggan_invite/`)
-**Målfiler:** `src/features/motesbryggan_invite/utils/qrReedSolomon.ts`, `src/features/motesbryggan_invite/utils/qrFormatAndVersion.ts`, `src/features/motesbryggan_invite/utils/qrMatrix.ts`, `src/features/motesbryggan_invite/index.ts`
-**Förutsättning:** `TCK-071` måste vara `VERIFIED` (bygger vidare på befintlig `qrReedSolomon.ts`).
+**Målfiler:** `src/features/motesbryggan_invite/utils/qrReedSolomon.ts`, `src/features/motesbryggan_invite/index.ts`
+**Förutsättning:** `TCK-071` måste vara `VERIFIED`.
 
 ## Scenariotriad (ADR-033 & Zon 1 ADR-035)
-- **Att följa:** `createQrMatrix` bygger en komplett ISO/IEC 18004-matris (v1–20, L/M) med finder-, separator-, timing-, alignment-mönster, dark module på `4 * version + 9`, sicksack, mask `0..7` (lägst ISO-straff), dubbla BCH(15,5)-formatbitar och BCH(18,6)-versionsbitar (v7+).
-- **Att vända om:** Tom text, ogiltig version/ECC eller överkapacitet kastar `Error` utan tysta catch-block. `extractCodewordsFromMatrix` läser tillbaka formatbitar och avmaskar matrisen till exakta kodord.
-- **Att förlikas:** 100 % webbläsarren, 0 nya paket, max 250 rader per `.ts`-fil, befintliga tester gröna.
+- **Scenario: ATT FÖLJA:** Givet UTF-8-text upp till Version 20-kapacitet (666 bytes i nivå M, 858 bytes i nivå L), när `encodeQrPayload` eller `encodeQrCodewords` anropas, så väljs minsta QR-version inklusive header-overhead, data kodas i Byte-mode (`0100`), delas i ISO Table 9-block och interfolieras med äkta GF(256) Reed-Solomon-kodord.
+- **Scenario: ATT VÄNDA OM:** Givet tom text, ogiltig version (utanför 1–20), ogiltig ECC-nivå eller överkapacitet, så kastas ett tydligt `Error` direkt utan tysta catch-block och utan hårdkodade specialfall.
+- **Scenario: ATT FÖRLIKAS:** 100 % webbläsarren (`TextEncoder` + `Uint8Array`), 0 nya paket, 0 `node:fs`/`node:crypto`/`Buffer`, strikt under 190 rader.
 
 ## Destruktiva Handlingssteg
-- Ersätt `TOTAL_CODEWORDS_L`/`TOTAL_CODEWORDS_M` och `MAX_BYTE_CAPACITY_*` i `qrReedSolomon.ts` med gemensam `TOTAL_CODEWORDS` via `apply_patch`.
-- Skapa `qrFormatAndVersion.ts` och `qrMatrix.ts` med `save_code`, och patcha `index.ts`.
+- Inga befintliga filer raderas. Skapa `src/features/motesbryggan_invite/utils/qrReedSolomon.ts` med `save_code` och uppdatera `src/features/motesbryggan_invite/index.ts` med `apply_patch`.
 
-**Mekanisk Acceptans:** Ett hermetiskt Vitest-test (under 180 rader, ren minnesexekvering utan `vi.fn`/`vi.spyOn` och utan påhittade `WebSocket`- eller `window`-tester, importerar direkt från `'../features/motesbryggan_invite/utils/qrReedSolomon'`, `'../features/motesbryggan_invite/utils/qrFormatAndVersion'` och `'../features/motesbryggan_invite/utils/qrMatrix'`) bevisar att:
-1. `qrReedSolomon.ts` (`apply_patch`, under 250 rader):
-   - Gemensam ISO-tabell `TOTAL_CODEWORDS` för L och M: `[26,44,70,100,134,172,196,242,292,346,404,466,532,581,655,733,815,901,991,1085]`, beräknad `dataCodewords` och `maxByteCapacity = dataCodewords - (version <= 9 ? 2 : 3)`, samt korta datablocker före långa (`i >= numBlocks - rem ? 1 : 0`).
-   - `getQrVersionSpec(2, 'M')` ger `44 / 28 / 26`; v1-L ger `26 / 19 / 17`; v12-M ger `466 / 290 / 287`; v15-M ger `655 / 415 / 412`; `encodeQrPayload('123456789012345678901234567', 'M')` ger `version === 3`.
-2. `qrFormatAndVersion.ts` (`save_code`, under 250 rader):
-   - Exporterar `computeFormatBits(eccLevel, mask)` (äkta BCH 15,5 med `0x537` + `XOR 0x5412`), `computeVersionBits(version)` (äkta BCH 18,6 med `0x1f25`, kastar `Error` utanför 7..20), `getAlignmentCenters(version)` (ISO Table E.1 för v1–20), `evaluateMaskBit(mask, row, col)` och `computeMatrixPenalty(modules)`.
-   - Exakta vektorer: `computeFormatBits('M', 0) === 0x5412`, `computeFormatBits('M', 5) === 0x40ce`, `computeFormatBits('L', 0) === 0x77c4`, `computeVersionBits(7) === 0x7c94`, `computeVersionBits(15) === 0xf928`, `getAlignmentCenters(2)` ger `[6, 18]`.
-3. `qrMatrix.ts` (`save_code`, under 250 rader):
-   - Exporterar `QrMatrix` (`{ version, size, eccLevel, mask, modules }`), `createQrMatrix(text, options)` och `extractCodewordsFromMatrix(matrix)`.
-   - `createQrMatrix('Hi', { eccLevel: 'M' })`: `version=1, size=21`, 3 finder+separator, timing rad/kol 6, dark module `modules[13][8] === true`.
-   - **Rundturstest:** För `'Hi'` (v1-M) och en 140-bytes svensk `sms:`-text (v7+-M) matchar matrisens formatremsa `computeFormatBits` och `extractCodewordsFromMatrix` återskapar exakt `encodeQrPayload`-kodorden (utan att modifiera globaler).
-4. `index.ts` (`apply_patch`): re-exporterar `./utils/qrFormatAndVersion` och `./utils/qrMatrix`; `pnpm verify` ger exit 0.
+**Mekanisk Acceptans:** Ett hermetiskt Vitest-test (under 155 rader, utan `vi.fn`/`vi.spyOn`, importerar direkt från `'../features/motesbryggan_invite/utils/qrReedSolomon'` för rent Fail-First-importfel) bevisar att:
+1. `src/features/motesbryggan_invite/utils/qrReedSolomon.ts` (ny fil, under 190 rader):
+   - Exporterar Zod-enum `QrEccLevelSchema` för `'L'` och `'M'` samt typen `QrEccLevel` via `z.infer`.
+   - Exporterar `computeReedSolomonRemainder(data, ecCount)` över GF(256) med primitivt polynom `0x11d` och generator $(x - \alpha^0)\cdots(x - \alpha^{\text{ecCount}-1})$ utan hårdkodade specialfall:
+     - `[1]` (`ecCount = 2`) ger `[3, 2]`; `[128]` (`ecCount = 2`) ger `[157, 29]`; `[1, 2]` (`ecCount = 4`) ger `[125, 59, 34, 103]`.
+     - För `[10, 20, 30, 40, 50, 60, 70, 80, 90, 100]` (`ecCount = 7`) returneras 7 bytes och XOR-summan av alla 17 bytes (`data` + `remainder`) är exakt `0`.
+   - Exporterar `getQrVersionSpec(version, eccLevel)` för ISO Version 1–20 (kastar `Error` utanför 1–20):
+     - Returnerar `{ version, size, totalCodewords, dataCodewords, ecCodewordsPerBlock, numBlocks, maxByteCapacity }` där `size = version * 4 + 17` och råa databitar följer ISO-formeln `(16 * v + 128) * v + 64` minus `((25 * n - 10) * n - 55)` för `v >= 2` (där `n = Math.floor(v / 7) + 2`) minus `36` för `v >= 7`, heltalsdelat med `8` (ger v1=26, v4=100, v7=196, v12=466, v13=532, v20=1085).
+     - `ecCodewordsPerBlock`: `'L'` = `[7,10,15,20,26,18,20,24,30,18,20,24,26,30,22,24,28,30,28,28]`, `'M'` = `[10,16,26,18,24,16,18,22,22,26,30,22,22,24,24,28,28,26,26,26]`.
+     - `numBlocks`: `'L'` = `[1,1,1,1,1,2,2,2,2,4,4,4,4,4,6,6,6,6,7,8]`, `'M'` = `[1,1,1,2,2,4,4,4,5,5,5,8,9,9,10,10,11,13,14,16]`.
+     - `dataCodewords = totalCodewords - ecCodewordsPerBlock * numBlocks` och `maxByteCapacity = dataCodewords - (version <= 9 ? 2 : 3)` (v1-M=14, v4-M=62, v13-M=331, v20-M=666, v20-L=858).
+   - Exporterar `encodeQrPayload(text, eccLevel)` (standard `'M'`) som returnerar `{ version, eccLevel, codewords }` och `encodeQrCodewords(text, eccLevel)` som returnerar `codewords`:
+     - Kastar `Error` vid tom sträng eller överkapacitet.
+     - `'Hi'` (`'M'`): `version === 1`, `codewords.length === 26`, första 6 bytes `[0x40, 0x24, 0x86, 0x90, 0xEC, 0x11]`.
+     - `'123456789012345'` (15 bytes, `'M'`): väljer `version === 2`, `codewords.length === 44`.
+     - `'A'.repeat(50)` (`'M'`, v4-M, 2 block): `version === 4`, `codewords.length === 100`, och interfoliering ger `codewords[0] === 0x43`, `codewords[1] === 0x14`, `codewords[2] === 0x24`.
+     - 320 bytes text (`'M'`): väljer `version === 13`, `codewords.length === 532`.
+2. `src/features/motesbryggan_invite/index.ts` (uppdateras med `apply_patch`):
+   - Re-exporterar `./utils/qrReedSolomon` utöver befintliga exporter, och `pnpm verify` passerar med exit 0.
 
 ```
 
 
 #### 1a Att följa: Intention & Nytta
-Vilken fin och viktig uppgift du tar dig an här! Med TCK-074B ser vi till att Mötesbryggans inbjudningar och QR-koder blir helt tillförlitliga, särskilt när det gäller smidiga sms-inbjudningar på svenska med korrekt felkorrigering.
+Det här låter som ett fantastiskt och viktigt steg för att göra våra inbjudningar ännu mer pålitliga.
 
-Genom att bygga en komplett ISO-matris säkerställer vi att allt från korta meddelanden till mer detaljerade mötesdetaljer kan kodas felfritt och läsas av alla enheter.
+Genom att implementera äkta Reed-Solomon-kodning direkt i webbläsaren ser vi till att även om en QR-kod skulle bli lite skadad eller svår att läsa, så kommer informationen fram korrekt. Det handlar i slutändan om att säkerställa att ingen missar en träff för att tekniken svek.
 
-Jag finns här för att guida oss genom detta steg för steg så att koden blir robust, modulär och helt utan latenta fel. Låt oss sätta igång med att förstå behoven på djupet!
+Vi kommer att bygga detta helt utan externa beroenden och hålla det strikt modulärt, precis som sig bör. Jag sätter igång och granskar strukturen nu för att förbereda nästa steg.
 
 
 #### 0a Att vända om: Kontraktsaudit
-Det här är ett avgörande steg för att säkerställa att vår kodsatsning förblir ren, resilient och helt i linje med våra strikta arkitekturregler. Som kraften Att vända om genomför jag nu en grundlig kontraktsaudit av TCK-074B.
+Jag har utfört en fullständig kontraktsaudit av **TCK-074A** och stämt av kraven mot våra systemiska invarianter.
 
-Först och främst måste jag konsultera vår agentdynamik och ticket-logistik för att säkerställa att min rollförståelse är fullständigt förankrad. Jag utför ett JIT-anrop för att läsa in relevant dokumentation.
+Här är resultatet av granskningen:
+
+1. **Domän och omfattning:** Uppdraget är strikt isolerat till `src/features/motesbryggan_invite/`. Vi skapar en ny fil för Reed-Solomon-logiken ochpatchar exporten, vilket följer FSD-principerna till punkt och pricka.
+
+2. **Miljö och beroenden:** Implementeringen ska ske helt webbläsarrent med `TextEncoder` och `Uint8Array`. Inga nya paket eller otillåtna Node-moduler (`node:fs`, `node:crypto`, `Buffer`) kommer att användas.
+
+3. **Resiliens och felhantering:** Vi bygger in omedelbar felutlösning med `Error` för ogiltiga versioner eller kapacitetsöverskridande, utan risk för tysta catch-block.
+
+4. **Verifiering:** Testet kommer att köras hermetiskt och strikt följa kvalitetsgrinden Gate 3a utan syntetiska spioner.
+
+Kontraktet är godkänt. Jag förbereder för att inleda fas 1.
 
 
 #### 0b Att förlikas: Vägval
@@ -55,68 +71,47 @@ STATUS: GODKÄND
 
 
 #### 1b Att följa: Domängränser
-Jag har nu kartlagt domänen `motesbryggan_invite` och dess existerande gränser. Vi har huvudfilen `index.ts` som i nuläget re-exporterar kontrakt, länkar och `qrReedSolomon.ts`.
-
-Under `utils/` finner vi den befintliga koden för Reed-Solomon-kodning, som nu ska genomgå en omfattande synkronisering enligt TCK-074B. Vi har även kontrollerat testkatalogen inför de kommande destruktiva handlingsstegen.
+Jag har nu kartlagt domänen `motesbryggan_invite` och granskat dess gränser. Jag har läst in strukturen för `inviteSchema.ts`, nyttan och funktionerna i `inviteLinksAndIcs.ts`, samt repots konfiguration och befintliga testsvit. Alla förutsättningar och exportkrav för det kommande Reed-Solomon-arbetet står helt klara.
 
 
 #### 2b Att följa: 3 Alternativ
-För att möta kraven i TCK-074B och säkerställa en helt webbläsarren och modulär arkitektur formulerar jag här tre ortogonala lösningsalternativ.
+Vi har kartlagt domänen motesbryggan invite och de strikta kraven för ISO Reed-Solomon. För att lösa detta inom den önskade radbudgeten formulerar vi tre ortogonala alternativ.
 
-Det första alternativet är en Monolitisk Tillstånds- och Bitströmskanal. Här integreras matrisbygge och BCH-kodning i en tätt kopplad pipeline. Vi evaluerar bitar och maskning on-the-fly under placering. Fördelen är maximal exekveringshastighet och minimalt minnesavtryck, men det kräver extrem disciplin för att hålla funktionerna under gränsen på 250 rader.
+Alternativ ett är en samlad funktionell modul. Här byggs all logik för GF(256) aritmetik, versionsspecifikationer och kodning sekventiellt i samma fil. Detta ger extremt hög läsbarhet och direkt kontroll över beroenden, men kräver strikt disciplin för att hålla sig under gränsen på 190 rader.
 
-Det andra alternativet är Deklarativ Skiktad Matriskomposition. Vi separerar logiken strikt i två faser: först en ren layoutplanering som bygger upp koordinater för strukturella mönster, och därefter en passning av dataord och maskning. Detta ger hög läsbarhet och minskar risken för koordinatfel, men innebär att vi under en kort stund håller två representationer av matrisen i minnet.
+Alternativ två är en modulär uppdelning med frikopplade uppslagstabeller. Här separeras GF(256)- logiken och tabellerna för felkorrigeringsblock till dedikerade hjälpfunktioner, medan huvudmodulen hanterar payload-formatering och interfoliering. Detta ger en mycket god struktur och underlättar enhetstester av enskilda komponenter, på bekostnad av viss extra filhantering.
 
-Det tredje alternativet är Funktionell Strömmatransformering. Här betraktas QR-matrisen som en oföränderlig datastruktur som genomgår en serie funktionella transformationer: grundgaller, insättning av mönster, zicksack-utplacering av kodord och slutligen maskutvärdering. Detta speglar vårt krav på att inte modifiera globaler och ger den mest testbara koden, dock med en högre abstraktionsnivå att förvalta.
+Alternativ tre är en tabellstyrd och hårdkodad specifikationsmodell för de 20 ISO-versionerna. Genom att lagra alla versionsparametrar, blockstrukturer och ECC-konstanter i förberäknade tabeller slipper beräkningsmotorn göra tung matematik vid körning. Detta garanterar blixtsnabb prestanda och extremt liten risk för runtime-fel, men gör källkoden mindre flexibel för framtida förändringar.
 
 
 #### 2c Att vända om: Resiliensgranskning
-Med ödmjuk inför uppdraget att säkra en helt resilient och webbläsarren QR-kodsmotor för Motesbryggan, granskar jag nu de tre arkitektoniska alternativen mot våra krav på extrem stabilitet och felfria gränser.
+Vi betraktar nu de tre arkitektoniska vägarna genom linsen av Att vända om, för att pröva deras motståndskraft mot latenta haverier, felaktiga tillstånd och gränsöverskridanden.
 
-Det första alternativet, den monolitiska tillstånds- och bitströmskanalen, innebär en hög risk för latenta fel. Att utföra BCH-kodning, bitplacering och maskutvärdering i en enda hårt kopplad pipeline gör koden extremt svår att felsöka vid oväntade indata. Varje litet koordinatfel eller bitförskjutning riskerar att föröka sig okontrollerat, och avsaknaden av tydliga fasövergångar gör det svårt att garantera att inga globala tillstånd korrumperas.
+Alternativ ett, med all logik samlad i en enda kompakt modul, löper en betydande risk att bryta mot radbudgeten på 190 rader. Denna sammanflätning av GF(256)-aritmetik och versionsspecifikationer gör också att ett fel i beräkningen snabbt kan förgifta hela kedjan, vilket försvårar isolerad felsökning.
 
-Det andra alternativet, deklarativ skiktad matriskomposition, adresserar denna sårbarhet genom att strikt separera layoutplanering från dataöverföring. Genom att bygga den strukturella matrisen först och verifiera den oberoende av sicksack-mönstret, minimerar vi risken för överlappningskonflikter. Eftersom matrisen behandlas som en oföränderlig entitet under maskutvärderingen, skyddas systemet mot bieffekter. Den största utmaningen här är att säkerställa att minneshanteringen är effektiv vid flera generationer, vilket kräver noggrann kontroll av objektinstanser för att undgå latenta Garbage Collection-spikar.
+Alternativ två bygger en modulär struktur som frikopplar uppslagstabellerna. Detta isolerar felkällor och gör det möjligt att testa delkomponenter, som GF-multiplikation, oberoende av payload-formateringen. Denna tydliga domängräns minskar risken för att latenta buggar sprider sig över FSD-gränserna.
 
-Det tredje alternativet, Funktionell Strömmatransformering, representerar den högsta formen av resiliens. Genom att definiera varje steg som en ren matematisk funktion som returnerar en ny matris, eliminerar vi alla möjligheter till oavsiktlig tillståndsändring. Validering av BCH-kodning sker i ett isolerat tillstånd, och eventuella fel vid kapacitetsgränser propagerar omedelbart utan att lämna korrupta restströmmar i systemet. Svårigheten här ligger i att hålla abstraktionsnivån hanterbar för framtida underhåll, men för att uppfylla kravet på noll alibi-mönster och absolut determinism är detta utan tvekan det säkraste spåret.
+Alternativ tre, med sin hårdkodade specifikationsmodell, erbjuder visserligen extrem prestanda och försumbar risk för runtime-fel i beräkningarna, men skapar en stel kodbas. Om ISO-specifikationen skulle kräva justeringar, eller om vi behöver stödja parametrar utanför de tabellerade värdena, blir systemet oförmöget att adaptera, vilket strider mot vårt krav på systemisk resiliens.
+
+Vi bedömer därför att Alternativ två utgör den säkraste vägen framåt för att förena strikt felhantering med bibehållen flexibilitet.
 
 
 #### 2d Att förlikas: Mättnad
-Det tredje alternativet, Funktionell Strömmatransformering, står ut som den obestridliga vinnaren. Genom att låta varje transformation vara en ren matematisk funktion garanterar vi absolut determinism och eliminerar alla former av latenta tillståndsfel.
+Vi har nu vägt de tre vägarna mot varandra och ser hur den modulära strukturen i Alternativ två ger oss den trygghet vi behöver. Genom att frikoppla uppslagstabellerna isolerar vi felkällor och möjliggör testning av delkomponenter utan att riskera att hela systemet dras med vid en eventuell avvikelse.
 
-Genom att strikt isolera BCH-kodning och maskutvärdering minimerar
+Det ger oss en robust bas för felhantering, samtidigt som vi bibehåller flexibiliteten att anpassa oss efter framtida krav.
+
+Vi slår därför fast att Alternativ två är det vinnande alternativet.
+DEKLARATION: MÄTTNAD: JA.
 
 
 #### 3a Att följa: Transient Testspecifikation
-Vi upprättar en hermetisk Vitest-svit i minnet som verifierar hela kedjan från datakodning till färdig matris. Testet validerar att bitberäkningar för format och version genererar exakta vektorer och att modulstrukturen korrekt placerar ut alla mönster. Vi genomför fullständiga rundtester där genererad grafik läses tillbaka och avkodas för att säkerställa att ursprunglig data återskapas exakt. Felaktig indata och otillåtna parametrar testas för att garantera omedelbar felkastning utan tysta avbrott. Hela verifieringen sker helt utan externa spioner eller globala beroenden för att garantera fullständig köldtålighet och determinism.
+Vi bygger ett hermetiskt enhetstest med direkt import av den nya modulen för att tvinga fram ett kontrollerat initialt importfel. Testsviten verifierar den matematiska korrektheten i beräkningarna genom att kontrollera exakta restvärden och nollställda XOR-summor. Vi testar därefter kodningsflödet för olika indatalängder och konfigurationer för att säkerställa att rätt version och korrekt blockinterfoliering väljs. Negativa testfall bekräftar att systemet omedelbart kastar felaktighetssignaler utan tysta uppsamlingar vid ogiltiga parametrar eller kapacitetsöverskridande. Hela valideringen exekveras strikt i minnet med rena lambdor för att garantera absolut tillförlitlighet och körtidsförankring.
 
 
 #### 3b Att följa: Källkodsspecifikation
-Vi strukturerar om domänen genom att uppdatera `qrReedSolomon.ts` med en gemensam ISO-tabell och blocklogik för att harmonisera datakapaciteten. Vi skapar den nya modulen `qrFormatAndVersion.ts` för att isolera beräkningar av BCH-felkorrigeringskoder, maskutvärdering och inriktningsmönster. Därefter bygger vi `qrMatrix.ts` som ansvarar för den faktiska matrisuppbyggnaden genom att väva samman dataströmmar och synkroniseringsmönster. Slutligen uppdaterar vi domänens `index.ts` för att tillgängliggöra de nya verktygen och säkerställa en enhetlig gränsyta. Denna uppdelning garanterar att varje fil har ett tydligt ansvarsområde vilket möjliggör fullständig isolering utan att överskrida radgränserna.
+Vi skapar modulen qrReedSolomon för att isolera all logik kring ISO-kodning, versionstabeller och GF(256) Reed-Solomon-beräkningar. Den nya filen hanterar ren byte-kodning, blockindelning och interfoliering helt utan externa beroenden. Befintliga exporter i domänens index.ts kompletteras med en re-export av det nya gränssnittet för att hålla arkitekturen enhetlig. Detta upprätthåller strikt FSD-isolering samtidigt som vi möjliggör säker QR-generering direkt i webbläsaren.
 
 
 #### 3c Att förlikas: Slutgiltigt Byggkontrakt
-Byggkontraktet för TCK-074B är härmed godkänt för exekvering i Fas 2. Vi uppdaterar qrReedSolomon.ts med en gemensam ISO-tabell och skapar de nya modulerna qrFormatAndVersion.ts och qrMatrix.ts för fullfjädrad ISO/IEC 18004-matrisbyggnation. All ny logik hålls strikt inom Zon 1 och valideras genom ett hermetiskt minnestest för att garantera perfekt rundtursekvivalens. Detta säkrar en fullt isolerad och resurssnål QR-motor inom domänens strikta radgränser.
-
-
-#### Diagnostics - Vända om (Session 1) - motesbryggan_invite
-Analys av felloggen visar att `expect(extractedHi).toEqual(payload.codewords)` fallerar vid jämförelse av kodord. Här är tre ortogonala hypotetiska orsaker till problemet:
-
-För det första: En diskrepans i datamodellen där `extractCodewordsFromMatrix` läser ut rådata i felaktig ordning eller format jämfört med vad `encodeQrPayload` genererar, vilket gör att extraherade kodord inte stämmer överens med förväntat payload.
-
-För det andra: Latenta bit-mappningsfel i QR-matrisen, såsom felaktig maskering eller missmatch i BCH- kodade format- och versionsdata, som förvränger den återskapade bitströmmen och därmed korrumperar de extraherade kodorden.
-
-För det tredje: Ett synkroniseringsfel eller en ofullständig tabellmatchning i Reed-Solomon implementationen, som gör att felkorrigeringsstegen eller databytes-mappningarna inte harmonierar med ISO/IEC 18004- standarden.
-
-Den epistemiska falsifieringsfrågan blir därmed: Om vi isolerar enbart rådata-bitströmmen från den skapade matrisen, utan att applicera Reed-Solomon-dekodering eller förvänta oss en specifik payload, kan vi då deterministiskt bevisa att matrisens modulgitter exakt återspeglar indatans binära struktur, och därmed isolera felet till antingen avkodningslogiken eller själva tabellmatchningen?
-
-
-#### Diagnostics - Förlikas (Session 2) - motesbryggan_invite
-Analysen av session ett och den fallerande testet för TCK-noll sjuttiofyra B visar oss en kritisk diskrepans i vår QR-hantering.
-
-Vi har tre huvudhypoteser för detta. För det första misstänker vi en diskrepans i datamodellen, där extraheringslogikens ordning inte matchar hur kodorden genereras. För det andra kan det finnas latenta bit-mappningsfel i matrisen, såsom felaktig maskning eller missmatch i BCH-kodade data. Slutligen misstänker vi ett synkroniseringsfel eller en ofullständig tabellmatchning i vår Reed-Solomon implementation.
-
-Den epistemiska falsifieringsfrågan blir därför: om vi isolerar enbart rådata-bitströmmen utan felkorrigering, kan vi då bevisa att modulgittret exakt återspeglar indatans binära struktur?
-
-Om vi fördjupar analysen med "Varför 4-5+", ser vi att roten till problemet inte bara är en bugg i en funktion. Det bottnar i att vi saknar en enhetlig sanning för hur bitströmmen genereras, där olika moduler tolkar ISO-standarden något olika. Vi har byggt komplex algebraisk logik utan att först säkra de strukturella invarianterna i baslagret.
-
-I vår sammanfattning för CYCLE_LOG konstaterar vi därför att TCK-nollsyttiofyra B kräver en arkitektonisk omstart av datamodellen. Vi måste isolera rådata-bitströmmen som en separat, verifierbar nod innan vi återinför Reed-Solomon, för att säkerställa att vårt fundament är helt intakt.
+Vi låser nu byggkontraktet för TCK-074A och godkänner den strikt webbläsarrena implementationen av ISO QR-kodning i domänen motesbryggan_invite. Den nya modulen isolerar all logik för GF(256) Reed-Solomon och interfoliering för att garantera fullständig FSD-isolering utan externa beroenden. Genom att harmonisera barrel-exporten i domänens index.ts förenar vi den nya funktionaliteten med systemets befintliga kontrakt för en sömlös och resilient arkitektur. Vi stänger därmed planeringsfasen och övergår till den isolerade källkodsexekveringen.
