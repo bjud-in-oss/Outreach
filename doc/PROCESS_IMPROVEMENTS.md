@@ -78,11 +78,6 @@ För att hela detta fundamentala glapp måste vi omedelbart upphöra med att ant
 * Jag noterar ett kritiskt glapp i planeringssvepet under punkt 2c och 2d. Texten hoppar över den formella resiliensgranskningen av de tre alternativen och deklarerar mättnad utan att explicit redovisa hur det vinnande spåret hanterar latenta fel eller destruktiv sanering.
 
 För att säkra systemets integritet måste vi tillämpa en striktare epistemisk rannsakan. Vi behöver förankra exakt varför de andra alternativen förkastades i förhållande till FSD-gränserna och verifiera att testsviten strikt använder körtidsankare utan alibi-mönster inför den kommande källkodsimplementeringen.
-* Jag ser att ni valt en abstraktionsdriven lagerarkitektur för QR-motorn, vilket är helt rätt väg för att garantera isolering och resiliens i Zon 1.
-
-Min kritiska granskning av cykeln landar dock i en påminnelse om den mekaniska uppföljningen. När ni förlitar er på Zod-scheman som grindvakter mellan de matematiska lagren och SVG-rendreringen, får ni inte lämna något utrymme för godtycklig felhantering.
-
-Säkerställ att felen propagerar helt ofiltrerat till EventBus utan tysta catch-block, och att barrel-auditen i index.ts exekveras strikt så att inga interna implementationer läcker ut och bryter mot FSD-isoleringen. Byggkontraktet är godkänt – låt nu implementationen spegla denna renhet.
 ## 3. Avvisade & Vederlagda Förslag
 
 ---

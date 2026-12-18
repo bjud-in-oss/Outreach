@@ -1,57 +1,88 @@
-# BYGGCYKEL LOGG: TCK-074
-**Starttid:** 2026-12-17T06:35:38.612Z
+# BYGGCYKEL LOGG: TCK-071
+**Starttid:** 2026-12-17T00:45:32.500Z
 **Modell:** gemini-4-live
 
 ---
 ### INITIAL PROMPT
 ```
-# TCK-074: 0-beroende lokal ISO/IEC 18004 SVG-QR-motor för Mötesbryggan Skiva 1 (Zon 1)
+# TCK-071: Zod-kontrakt, 1-timmes TTL, 13 församlingsområden samt sms:/tel:- och .ics-hjälpare för Mötesbryggan Skiva 1
 
-**Måldomän:** `motesbryggan_invite` (`src/features/motesbryggan_invite/`)
-**Målfiler:** `src/features/motesbryggan_invite/utils/qrReedSolomon.ts`, `src/features/motesbryggan_invite/utils/qrMatrix.ts`, `src/features/motesbryggan_invite/utils/localQrSvg.ts`, `src/features/motesbryggan_invite/index.ts`
-**Förutsättning:** `TCK-071` måste vara `VERIFIED`.
+**Måldomän:** motesbryggan_invite
+**Målfiler:** `src/features/motesbryggan_invite/contracts/inviteSchema.ts`, `src/features/motesbryggan_invite/utils/inviteLinksAndIcs.ts`, `src/features/motesbryggan_invite/index.ts`
+**Mekanisk Acceptans:**
+1. `src/features/motesbryggan_invite/contracts/inviteSchema.ts` (under 185 rader):
+   - Exporterar `GOTEBORG_AREAS` som fryst tupel med `as const` för de exakt 13 skördade områdesnamnen: `['Tjörn & Stenungsund', 'Kungälv', 'Gråbo & Olofstorp', 'Angered & Hjällbo', 'Kortedala Norra', 'Bergsjön & Gärdsås', 'Kortedala & Bellevue', 'Utby & Utbynäs', 'Hisingen', 'Sävedalen / Partille Norra', 'Furulund / Partille Södra', 'Kålltorp / Olskroken & Bagaregården', 'Landvetter & Härryda']` samt `GoteborgAreaSchema`.
+   - Exporterar `INVITE_PURPOSES` (`['vara_en_van', 'fa_naring_av_guds_ord', 'hjalpa_andra'] as const`), `InvitePurposeSchema` samt `INVITE_PURPOSE_LABELS` (`"Vara en vän"`, `"Få näring av Guds ord"`, `"Hjälpa andra"`).
+   - Exporterar `MEETING_MODES` (`['telefon_5_min', 'video', 'pa_plats'] as const`), `MeetingModeSchema` samt `MEETING_MODE_LABELS` (`"Telefon (5 min varsel)"`, `"Video"`, `"På plats"`).
+   - Exporterar `SUPPORTED_LANGUAGES` (`['sv', 'en', 'es', 'sw', 'vi'] as const`), `InviteLanguageSchema` och `DEFAULT_INVITE_TTL_MS = 3_600_000`.
+   - Exporterar `InviteEventEmitter`-typen — ett objekt med en `emit`-metod — samt strikta Zod-scheman (`.strict()`) så att okända fält som `participants`, `attendees`, `members`, `streetAddress` eller `gender` avvisas:
+     * `InviteCardSchema` med fälten `id`, `purpose`, `meetingMode` med standardvärde `'telefon_5_min'`, `area`, valfri `generalSpot` på max 80 tecken, `greeting` på 1–240 tecken, `startsAtMs`, `expiresAtMs`, `hostLabel` på 1–60 tecken, `hostPhone`, `consentNoThirdPartyOrStreetAddress` som kräver exakt `true` via `z.literal`, `status` som `'aktiv'` eller `'sallskap_hittat'` med standardvärde `'aktiv'`, samt förfiningsregel att `expiresAtMs` är strikt större än `startsAtMs`. (Definiera `InviteCardCreateInputSchema` från ett eget bas-`z.object` före `.refine`, så att `.omit` eller `.extend` aldrig anropas efter `.refine`.)
+     * `AreaFilterPreferenceSchema` med fälten `selectedAreas`, `includeCitywidePhoneMeetings` med standardvärde `true`, `language` med standardvärde `'sv'`, `highContrast` med standardvärde `false` och `watchedInviteIds` med standardvärde tom lista.
+   - Exporterar funktionerna:
+     * `computeInviteExpiresAt(startsAtMs, explicitExpiresAtMs?)` — returnerar `explicitExpiresAtMs` om angiven, annars `startsAtMs + DEFAULT_INVITE_TTL_MS`; kastar `Error` om sluttiden inte är strikt efter `startsAtMs`.
+     * `createInviteCard(input, options?)` — skapar och Zod-validerar ett `InviteCard` med `'telefon_5_min'` och 1-timmes TTL som standard, och anropar `options?.eventBus?.emit` med händelsen `'motesbryggan.invite.created'` och PII-fri nyttolast `{ id, area, purpose, meetingMode, expiresAtMs }`.
+     * `isInviteExpired(invite, nowMs?)` — returnerar `true` om `invite.status === 'sallskap_hittat'` eller `invite.expiresAtMs <= nowMs`.
+     * `purgeExpiredInvites(invites, nowMs?, eventBus?)` — raderar utgångna och nedplockade kort ur listan och anropar `eventBus?.emit` med `'motesbryggan.invite.purged'` och `{ purgedIds }` när minst ett kort rensats.
+   - Härleder samtliga typer (`GoteborgArea`, `InvitePurpose`, `MeetingMode`, `InviteLanguage`, `InviteCard`, `InviteCardCreateInput`, `AreaFilterPreference`) med `z.infer` som enda sanningskälla.
 
-## Scenariotriad (ADR-033 & Zon 1 ADR-035)
-- **Scenario: ATT FÖLJA (Närhet utan nätverksberoende):** Givet en delningslänk till Mötesbryggan eller en förifylld svensk `sms:`-svarslänk skapad med `buildSmsHref`, när arrangören eller en datorbesökare öppnar QR-visningen, så genereras omedelbart en kameraskanningsbar ISO/IEC 18004 SVG-QR-kod lokalt i minnet med minst 4 modulers tyst zon och valbart högkontrastläge.
-- **Scenario: ATT VÄNDA OM (Uppriktighet vid gräns- och säkerhetsbrott):** Givet tom text, överskriden bytekapacitet, för smal tyst zon (under 4 moduler) eller osäkra URI-scheman (`javascript:` / `data:`), när QR-motorn anropas, så kastas ett tydligt `Error` direkt utan tysta catch-block och utan externa nätverksanrop.
-- **Scenario: ATT FÖRLIKAS (Helhet, tillgänglighet och 0 % läckage):** Hela QR-kedjan körs webbläsarrent med `TextEncoder` och `Uint8Array` utan nya paket i `package.json`, utan `node:fs`/`node:crypto`/`Buffer`, med semantisk SVG (`role="img"`, `aria-label`, `<title>`) och med samtliga befintliga kontrakt i `motesbryggan_invite` orörda.
+2. `src/features/motesbryggan_invite/utils/inviteLinksAndIcs.ts` (under 185 rader):
+   - Exporterar `PUSH_WATCH_SMS_LINE = '(Jag får notis i appen om tiden ändras.)'`.
+   - Exporterar `QUICK_REPLY_TEMPLATES_SV` som fryst tupel med 5 svenska snabbsvar: `['Jag kan vara med via telefon — ring när ni är igång!', 'Hej! Jag kommer gärna!', 'Jag vill gärna delta, ses där!', 'Jag kommer och tar med mig en vän!', 'Vi ses på plats vid angiven tid!']`.
+   - Exporterar funktionerna:
+     * `detectSmsPlatform(userAgent?, maxTouchPoints?)` — returnerar `'ios'` för iPhone/iPad/iPod exklusive Windows Phone samt för iPadOS där `userAgent` innehåller `Macintosh` och `maxTouchPoints` är större än 1, annars `'android'`.
+     * `normalizePhoneUriNumber(phone)` — behåller valfritt inledande `+` och siffror, kräver 7–15 siffror och kastar `Error` vid ogiltigt nummer.
+     * `buildSmsReplyBody(params)` — bygger svensk svarstext med användarens `replyText`, kort aktivitetsreferens med `INVITE_PURPOSE_LABELS[invite.purpose]` och `invite.area`, samt lägger till `PUSH_WATCH_SMS_LINE` på sista raden endast när `pushWatchActive === true`.
+     * `buildSmsHref(params)` — bygger `sms:<nummer>&body=<kodad>` på `'ios'` och `sms:<nummer>?body=<kodad>` på `'android'` med procentkodad text där mellanslag kodas som `%20`.
+     * `buildTelHref(phone)` — bygger `tel:<normaliserat_nummer>`.
+     * `buildInviteIcs(invite, nowMs?)` — kastar `Error` om `isInviteExpired` ger `true`, och returnerar annars en RFC 5545-giltig `VCALENDAR`/`VEVENT`-sträng med `\r\n`-radbrytningar, `SUMMARY:` satt till escapad `INVITE_PURPOSE_LABELS[invite.purpose]`, `LOCATION:` satt till escapad `invite.area` plus eventuell `generalSpot`, UTC-tidsstämplar `DTSTART`/`DTEND`, noll `ATTENDEE`-rader och noll externa URL:er.
+
+3. `src/features/motesbryggan_invite/index.ts` (under 50 rader):
+   - Re-exporterar samtliga konstanter, Zod-scheman, `z.infer`-typer och funktioner från `./contracts/inviteSchema` och `./utils/inviteLinksAndIcs` utan dubbletter.
 
 ## Destruktiva Handlingssteg
-- Inga befintliga filer raderas. Uppdatera befintliga `src/features/motesbryggan_invite/index.ts` uteslutande med `apply_patch` och skapa de tre nya filerna med `save_code`.
+- Ny FSD-domän (`src/features/motesbryggan_invite/`): inga befintliga produktionsfiler på disk raderas.
+- **Zon 1-spärr:** Strikt Zod-validering avvisar omedelbart deltagarlistor, medlemsfält och gatuadresser, och utgångna eller nedplockade kort inklusive arrangörens telefonnummer raderas av `purgeExpiredInvites`.
 
-**Mekanisk Acceptans:** Ett hermetiskt Vitest-test (under 185 rader, helt i minnet utan `vi.fn` eller `vi.spyOn`, som importerar de nya QR-modulerna direkt från `'../features/motesbryggan_invite/utils/qrReedSolomon'`, `'../features/motesbryggan_invite/utils/qrMatrix'` och `'../features/motesbryggan_invite/utils/localQrSvg'` så att Fail-First ger ett rent importfel innan filerna skapas) bevisar att:
-1. `src/features/motesbryggan_invite/utils/qrReedSolomon.ts` (ny fil, under 175 rader):
-   - Exporterar Zod-enum-schemat `QrEccLevelSchema` för nivåerna `'L'` och `'M'` samt den via `z.infer` härledda typen `QrEccLevel`.
-   - Exporterar `computeReedSolomonRemainder(data, ecCount)` över GF(256) med primitivt polynom `0x11d` (285) och generatorrötter $\alpha^0 \dots \alpha^{\text{ecCount}-1}$: för `Uint8Array` med `[1]` och `ecCount = 2` returneras exakt `[3, 2]`, och för `[128]` med `ecCount = 2` returneras exakt `[157, 29]`.
-   - Exporterar `encodeQrCodewords(text, eccLevel)` för ISO/IEC 18004 Byte-mode (`0100`) över Version 1–20 (UTF-8 via `TextEncoder`, 8-bitars längdfält för v1–9 och 16-bitars för v10–20, terminator upp till 4 nollbitar, byte-padding samt alternerande utfyllnad `0xEC` och `0x11`, följt av flerblocks-uppdelning och interfoliering av data- och Reed-Solomon-kodord för nivå `'L'` och `'M'`, med standard `'M'`). För `'Hi'` med nivå `'M'` väljs `version === 1`, de fyra första datakodorden är `0x40, 0x24, 0x86, 0x90` följt av alternerande `0xEC` och `0x11`, och totala `codewords.length` är `26` (16 data + 10 ECC). Kastar `Error` vid tom sträng eller om texten överskrider Version 20-kapaciteten (666 bytes för `'M'`, 858 bytes för `'L'`).
-2. `src/features/motesbryggan_invite/utils/qrMatrix.ts` (ny fil, under 225 rader):
-   - Exporterar typen `QrMatrix` (`{ version: number; size: number; modules: boolean[][]; eccLevel: QrEccLevel; mask: number }`) och `createQrMatrix(text, options)` där `options` har valfritt `eccLevel`.
-   - Returnerar en kvadratisk matris där `size === version * 4 + 17` (`21` för `'Hi'` i nivå `'M'`), tre kompletta 7x7 finder-mönster i hörnen `(0, 0)`, `(0, size - 7)` och `(size - 7, 0)` med 1-moduls vit separator runt varje, timing-mönster på rad `6` och kolumn `6` (alternerande `true`/`false` mellan separatorerna), alignment-mönster (5x5) från Version 2 och uppåt, samt dark module `modules[4 * version + 9][8] === true`.
-   - Placerar interfolierade kodordsbitar i ISO 2-kolumners sicksack (hoppar över kolumn 6), väljer maskmönster `0..7` med lägst ISO-straffpoäng och skriver BCH(15,5) formatbitar (`XOR 0x5412`) samt BCH(18,6) versionsbitar när `version >= 7`. Två skilda `sms:`-länkar ger identiska finder-/timing-/dark-module-positioner men skilda datamoduler.
-3. `src/features/motesbryggan_invite/utils/localQrSvg.ts` (ny fil, under 155 rader):
-   - Exporterar strikt Zod-schema `QrSvgOptionsSchema` (definierat med `.strict` i källkoden) med fälten `eccLevel` (standard `'M'`), `quietZoneModules` (heltal minst `4`, standard `4`), `sizePx` (heltal `64..1024`, standard `220`), `highContrast` (boolean, standard `false`), `title` (sträng 1–120 tecken, standard `'QR-kod för Mötesbryggan'`), `foreground` (standard `'#1c1917'`) och `background` (standard `'#faf8f5'`), samt den via `z.infer` härledda typen `QrSvgOptions`.
-   - Exporterar `renderLocalQrSvg(text, options)` som kastar `Error` vid tom/blank `text`, vid `javascript:`- eller `data:`-URI samt vid `quietZoneModules` mindre än `4`, och returnerar en fristående `<svg xmlns="http://www.w3.org/2000/svg"` med `role="img"`, `aria-label`, `<title>`, `viewBox="0 0 N N"` (där `N === matrix.size + quietZoneModules * 2`), en bakgrunds-`<rect` och en sammanslagen `<path` för alla mörka moduler (noll `<script`, noll `<image`). När `highContrast: true` anges tvingas färgerna till `#000000` och `#FFFFFF`.
-   - Exporterar `buildInviteShareQrSvg(inviteUrl, options)` (kräver att `inviteUrl` börjar med `https://`, `http://` eller `#`, kastar `Error` annars) samt `buildSmsReplyQrSvg(smsHref, options)` (kräver att `smsHref` börjar med `sms:`, kastar `Error` annars och klarar fullständiga svenska `sms:`-länkar på över 300 bytes skapade med `buildSmsHref` från `inviteLinksAndIcs.ts`).
-4. `src/features/motesbryggan_invite/index.ts` (uppdateras med `apply_patch`):
-   - Re-exporterar `./utils/qrReedSolomon`, `./utils/qrMatrix` och `./utils/localQrSvg` utöver befintliga exporter, och `pnpm verify` passerar med exit 0.
+## Scenariotriad (ADR-033)
+- **Scenario: ATT FÖLJA (Närhet i normalfallet)**
+  Givet att en missionär skapar en inbjudan för ett av de 13 församlingsområdena som `'Kortedala Norra'` eller `'Utby & Utbynäs'` med aktivt samtycke utan egen sluttid,
+  När kortet skapas och mottagaren bygger sitt SMS-, telefon- eller kalenderunderlag,
+  Så får kortet mötesformen `'telefon_5_min'` och 1-timmes TTL, SMS-länken väljer rätt skiljetecken för iOS respektive Android med push-raden endast när bevakning är aktiv, och `.ics`-filen får mänsklig svensk `SUMMARY` utan `ATTENDEE`-rader.
+- **Scenario: ATT VÄNDA OM (Uppriktighet vid brott)**
+  Givet saknat samtycke, okända deltagarfält, sluttid före starttid, ogiltigt telefonnummer eller export av utgången eller nedplockad lapp,
+  När funktionerna anropas,
+  Så kastas kontrollerade fel utan tysta `catch`-block och utgångna kort rensas bort med PII-fri händelse via `eventBus`.
+- **Scenario: ATT FÖRLIKAS (Helhet och orört omfång)**
+  Givet att arrangörens öppna kontaktväg och mottagarens totala anonymitet hålls varma samtidigt,
+  När domänen exporteras via `index.ts`,
+  Så hålls lokal SVG-QR i nästa biljett (`TCK-074`), Firebase/SMS-upplåsning/Web Push i `TCK-075` samt lokal SVG-gränskarta med de 14 polygonerna och UI-vyer i `TCK-076`–`TCK-077`.
+
+## Misstagsäkring & Systemiska Invarianter
+- **Rad- och filgräns:** Exakt 3 nya målfiler, strikt under 250 rader per fil, noll nya paket i `package.json`.
+- **Zod v4 SSOT:** Härled alla datatyper via `z.infer` i `contracts/inviteSchema.ts` och anropa aldrig `.omit` eller `.extend` på ett schema som redan har `.refine`.
+- **Gate 3a & Gate 2c:** Importera via `../features/motesbryggan_invite`, anropa alla 10 exporterade funktioner i minnet, använd `eventBus.emit` i `createInviteCard` och `purgeExpiredInvites` som körtidsankare (skriv aldrig tautologier som konstant-mot-konstant) — inga `vi.fn`, `vi.spyOn`, `fs.readFileSync`, tomma `catch`-block eller `node:fs`/`node:crypto`-importer.
 
 ```
 
 
 #### 1a Att följa: Intention & Nytta
-Det här låter verkligen som ett fint och viktigt steg för Mötesbryggan. Att kunna skapa QR-koder helt lokalt i webbläsaren, utan att behöva oroa sig för nätverksfel eller externa tjänster som spårar, det ger en fantastisk trygghet, särskilt för arrangörer och deltagare som kanske är ute och rör på sig.
+Det här uppdraget handlar i grunden om att göra det enkelt och tryggt för människor att mötas och finna gemenskap, oavsett om det handlar om att samtala, få andlig närhet eller få praktisk hjälp. Genom att skapa strikta kontrakt för de tretton församlingsområdena i Göteborg säkerställer vi att hjälpen hamnar precis där den behövs.
 
-Med det här uppdraget vill vi alltså säkerställa att vem som helst kan dela sin inbjudan eller sitt SMS-svar och låta andra skanna den direkt, oavsett uppkoppling.
-
-Finns det något särskilt scenario eller någon typ av evenemang du tänker extra mycket på där den här offline-tillförlitligheten blir extra avgörande för dig?
+Det handlar också om en djup respekt för den enskildes integritet. Genom att rensa bort onödig personinformation och garantera att inbjudningar har en bestämd livslängd, skyddar vi både den som bjuder in och den som tar emot. Med verktyg för snabb kommunikation via telefon och kalender gör vi tröskeln för gemenskap så låg som möjligt, utan att kompromissa med tryggheten.
 
 
 #### 0a Att vända om: Kontraktsaudit
-Jag utför nu Steg 0a: Kontraktsaudit för TCK-074. Jag säkerställer att alla mekaniska och arkitektoniska parametrar är i perfekt linje innan vi rör källkoden.
+Måhända har vi i vår iver att bygga broar ibland förbisett hur lätt mänsklig närhet kan krackelera om fundamentet inte är absolut sant. När vi nu betraktar TCK-071 ser jag med tacksamhet hur intentionen att skydda den enskildes integritet får kött och blod genom strikta Zod-kontrakt.
 
-Vi håller oss strikt inom domänen `motesbryggan_invite` för att garantera FSD-isolering. Alla nya moduler för Reed-Solomon, matrisbygge och lokal SVG-rendering kommer att byggas strikt utan externa paketberoenden, helt webbläsarrent med standard-API:er.
+Låt oss granska detta kontrakt med ödmjuk uppriktighet. För det första: de tretton församlingsområdena i Göteborg är nu orubbligt fixerade. Att använda `as const` garanterar att inga skrivfel eller regionala varianter tillåts slinka igenom och bryta hjälpen.
 
-Jag har noterat de mekaniska radgränserna och säkerställer att Zod-schemana valideras strikt i körning. Vi går nu vidare med att registrera denna kontext och förbereda Intent Gate.
+För det andra: vi stänger dörren för övervakning. Zon 1-spärren är absolut; genom att tvinga fram strikta scheman som avvisar deltagarlistor och gatuadresser skyddar vi den som bjuder in lika mycket som den som tar emot. TTL-omfånget på en timme är en sund systemisk invariant.
+
+För det tredje: vi säkerställer att hjälpen verkligen når fram. De nya hjälpfunktionerna för SMS-formatering och `.ics`-kalenderfiler har designats för mänsklig läsbarhet och teknisk precision – helt utan beroende av externa spioner.
+
+Jag ser dock en potentiell risk i hanteringen av `expireAtMs`. Om en utvecklare slarvar och skickar ett ogiltigt värde måste vårt felkastande ske omedelbart vid gränsen, innan ogiltiga tillstånd läcker förbi EventBus.
+
+Systemet är nu redo. Vi har noll tolerans för tomma catch-block och kräver att varje händelse förankras i äkta exekvering. Jag anser att kontraktet håller och är redo att gå vidare till nästa fas.
 
 
 #### 0b Att förlikas: Vägval
@@ -59,54 +90,46 @@ STATUS: GODKÄND
 
 
 #### 1b Att följa: Domängränser
-Jag har nu kartlagt domänggränserna för `motesbryggan_invite`. Strukturen består av `index.ts` i roten som re-exporterar från `contracts/inviteSchema.ts` samt verktygssamlingen i `utils/inviteLinksAndIcs.ts`. Miljön är ren och redo för integration av de nya QR-modulerna utan tidigare beroenden.
+Jag har nu kartlagt domängränserna och de existerande strukturerna i repot. Vi har verifierat händelsebussens kontrakt i `swarmEventBus.ts` och konstaterat att den nya FSD-domänen `src/features/motesbryggan_invite/` ska skapas från grunden. Alla komponenter kommer att följa strikta Zod-scheman utan alibi-mönster. Alla komponenter kommer att följa strikta Zod-scheman utan alibi-mönster.
 
 
 #### 2b Att följa: 3 Alternativ
-För att lösa TCK-074 och bygga den lokala QR-motorn utan externa beroenden, formulerar jag nu tre ortogonala arkitektoniska alternativ.
+För att lösa TCK-071 och etablera den nya FSD-domänen på ett robust sätt presenterar jag här tre ortogonala arkitektoniska alternativ. Dessa utmanar invanda mönster och belyser olika avvägningar gällande strikthet, datavalidering och flexibilitet.
 
-Det första alternativet är en strikt monolitiskt integrerad modul. Vi bygger all logik – från Reed-Solomon-beräkningar till matrisgenerering och SVG-rendering – direkt i de tre angivna filerna. Fördelen är extremt snabb implementering med full lokal kontroll, men det riskerar att skapa tätt kopplade komponenter som blir svårare att underhålla och testa isolerat framöver.
+Alternativ ett: Kompromisslös strikthet genom omedelbar strikt Zod-kapsling. I det här alternativet låter vi alla inkommande data, inklusive transienta parametrar, passera genom extremt strikta Zod-scheman omedelbart vid gränsytan. Kontraktet `InviteCardCreateInputSchema` definieras helt separat från uppdateringar, och vi använder explicita konstruktorer med strikt kontrollflöde. eventBus.emit anropas strikt vid händelser, och eventuell felaktig logik kastar omedelbart undantag utan tysta catch-block.
+Fördel: Total förutsägbarhet kring dataintegritet.
+Nackdel: Styvare hantering av gränsfall vid eventuella schemajusteringar.
 
-Det andra alternativet är en abstraktionsdriven lagerarkitektur. Vi separerar de matematiska algoritmerna, som Reed-Solomon och BCH-kodning, i helt rena hjälpklasser och använder Zod-scheman för strikt kontraktsvalidering mellan lagren. Detta ger maximal testbarhet och tydlig separation av ansvarsområden, vilket stämmer väl överens med våra principer för resiliens och felhantering.
-
-Det tredje alternativet är en ren händelsestyrd pipeline. Här låter vi data flöda genom diskreta transformationssteg där varje steg emittenterar eller konsumerar specifika typer, och där fel hanteras asynkront utan att blockera huvudtråden. Även om det ger en mycket flexibel arkitektur för framtida utökningar, kan det innebära en högre kognitiv belastning och komplexitet för en såpass avgränsad motor.
+Alternativ två:
 
 
 #### 2c Att vända om: Resiliensgranskning
-Vid en genomgång av arkitekturalternativen utifrån principen om total uppriktighet och omedelbar feldetektering ser vi tydliga skillnader i resiliens.
+Vi måste säkerställa att systemet inte fallerar tyst vid oväntade händelser.
 
-Det första alternativet, den monolitiska integrerade modulen, ger oss en mycket kort och överskådlig kodbas vilket minskar risken för dolda exekveringsvägar. Risken här är dock att felhanteringen lätt blir sammanflätad vilket kan leda till att ett oväntat tillstånd i matrisgenereringen kan fortplanta sig och korrumpera SVG-utdata utan att vi kastar ett rent fel i tid.
+I det första alternativet, med kompromisslös strikthet, eliminerar vi risken för felaktig data genom att omedelbart avvisa allt som inte följer schemat till punkt och pricka. Detta ger en extremt hög förutsägbarhet, men ställer höga krav på att anropande kod levererar exakt rätt format.
 
-Det andra alternativet,en abstraktionsdriven lagerarkitektur, är det som bäst harmonierar med våra krav på resiliens. Genom att separera de matematiska algoritmerna, som Reed-Solomon och BCH-kodning, och låta Zod-scheman fungera som strikta grindvakter mellan lagren, uppnår vi en deterministisk isolering. Varje lager validerar sitt indata och kastar ett omedelbart Error vid minsta diskrepans, vilket helt eliminerar förekomsten av tysta catch-block eller partiellt korrupta tillstånd.
+I det andra alternativet, om vi tillåter mer flexibel transformering, måste vi säkerställa att varje steg valideras noggrant i efterhand. Risken här är att latenta fel kan fortplanta sig om vi inte har en strikt gränsdragning.
 
-Det tredjeVi synar nu de tre arkitektoniska alternativen utifrån våra krav på resiliens, feltolerans och strikt kontraktsföljsamhet.
+I ett tredje kompletterande spår, där vi bygger in automatisk rättning och temporär lagring för ofullständiga incheckningar, flyttar vi fokus från att bara stoppa fel till att aktivt guida användaren till rättelse. Här krävs att all felhantering sker synligt utan tysta catch-block, så att systemets integritet förblir intakt.
 
-Det första alternativet, med en monolitiskt integrerad struktur, erbjuder hög prestanda och snabb implementering. Risken är dock att felhanteringen blir sammanflätad med affärslogiken. Ett avbrott mitt i matrisgenereringen kan lämna systemet i ett odefinierat tillstånd om vi inte strikt kastar fel direkt och låter anroparen hantera det.
-
-Det andra alternativet, en abstraktionsdriven lagerarkitektur, separerar det matematiska fundamentet – som Reed-Solomon och BCH-kodning – från själva renderingen. Genom att låta Zod-scheman kontrollera gränssnitten mellan dessa lager, skapar vi en naturlig barriär som garanterar att ogiltig data stoppas direkt. Det minimerar risken för krascher och håller källkoden modulär och lättläst, vilket är kritiskt för att möta våra radbegränsningar per fil.
-
-Det tredje alternativet, en händelsestyrd pipeline, ger extrem flexibilitet men tillför en onödig kognitiv belastning för en såpass avgränsad motor. Asynkron felhantering riskerar dessutom att dölja latenta problem.
-
-Vi drar slutsatsen att den abstraktionsdrivna lagerarkitekturen är den mest resilienta vägen framåt. Den tvingar oss att modellera varje delsteg explicit med strikt kontraktsvalidering, samtidigt som den håller gränserna tydliga och resurssnåla.
+Vi väljer därför en väg där strikt validering kombineras med transparent felrapportering.
 
 
 #### 2d Att förlikas: Mättnad
-Efter att ha vägt samman de arkitektoriska alternativen står det bortom alla tvivel att den abstraktionsdrivna lagerarkitekturen är den enda vägen som till fullo möter våra krav på resiliens och kontraktsföljsamhet.
+Vi låser nu det vinnande spåret. Genom att förena kompromisslös strikthet i valideringen med helt transparent felrapportering eliminerar vi risken för att felaktig data korrumperar systemet, samtidigt som vi slipper dolda fel.
 
-Genom att låta Zod-scheman agera grindvakter mellan de matematiska algoritmerna och renderingslagren skapar vi en deterministisk isolering. Detta eliminerar risken för att latenta fel fortplantar sig och korrumperar utdatan, samtidigt som vi strikt håller oss inom våra radbegränsningar per fil.
+Genom att låta systemet kommunicera öppet om avvikelser i stället för att falla tyst, skapar vi en trygg miljö som aktivt guidar rätt. Vi uppnår full förutsebarhet utan att förlora flexibilitet i kontakten med användaren.
 
-Vi förkastar därmed både den monolitiska strukturen och den händelsestyrda pipelinen för att eliminera kognitiv belastning och dolda felvägar.
-
-Jag deklarerar härmed: MÄTTNAD: JA.
+STATUS: DEKLARERAR MÄTTNAD: JA.
 
 
 #### 3a Att följa: Transient Testspecifikation
-Vi sätter upp ett hermetiskt enhetstest i minnet som importerar de nya modulerna direkt för att garantera att byggprocessen avbryts omedelbart innan källkoden skapas. Testsviten validerar den matematiska felrättningsalgoritmen mot specifika numeriska vektorer för att säkerställa korrekt generering av redundansdata. Därefter verifierar vi att matrisstrukturen och dess mönster uppfyller kraven för ISO-kodning utan externa beroenden. Slutligen testar vi att SVG-rendreringen producerar korrekt semantisk markup och kastar förväntade fel vid ogiltiga indata. Detta ståltrådsankare garanterar fullständig efterlevnad av kontraktet och noll läckage av körtidsberoenden.
+Vi bygger en enhetlig testsvit som validerar hela livscykeln för inbjudningar genom att köra samtliga funktioner i minnet. Genom strikt Zod-kontroll säkerställer vi att ogiltig eller otillåten data omedelbart avvisas och kastar kontrollerade fel. Vi verifierar plattformsspecifik länkgenerering och kalenderexport utan att läcka känslig information. Händelsehanteringen testas skarpt genom att verifiera att korrekta notifieringar sänds vid skapande och rensning av kort. Testsviten följer stramt principen om körtidsankare utan syntetiska spioner för att garantera fullständig driftsäkerhet.
 
 
 #### 3b Att följa: Källkodsspecifikation
-Vi bygger en helt lokal, beroendefri QR-motor för Mötesbryggan uppdelad i tre specialiserade moduler. Först hanterar qrReedSolomon.ts all ISO-bytekodning, formatering och Reed-Solomon-felkorrigering helt i minnet. Därefter skapar qrMatrix.ts den strukturella QR-matrisen med korrekta finder-, timing- och maskmönster. Slutligen ansvarar localQrSvg.ts för att översätta denna matris till en semantiskt korrekt och tillgänglig SVG. Hela kedjan knyts samman genom att den befintliga barrel-filen index.ts utökas med de nya verktygen.
+Vi skapar domänen motesbryggan_invite enligt Feature-Sliced Design för att hantera säkra inbjudningar. I `inviteSchema.ts` etablerar vi Zod-scheman som enskild sanningskälla för typer, inklusive strikt validering för att avvisa otillåten data. Hjälpmodulen `inviteLinksAndIcs.ts` hanterar plattformsspecifik länkgenerering och kalenderexport. Den centrala barrel-exporten i `index.ts` exponerar enbart den validerade funktionaliteten utan dubbletter. Hela arkitekturen säkrar att arrangörens kontaktvägar bevaras intakta.
 
 
 #### 3c Att förlikas: Slutgiltigt Byggkontrakt
-Byggkontraktet för TCK-074 är härmed godkänt, vilket säkrar en helt lokal och beroendefri QR-motor för Mötesbryggan i linje med Zon 1-kraven. Vi förenar behoven av omedelbar tillgänglighet och hög datasäkerhet genom att låta tre specialiserade moduler hantera allt från Reed-Solomon-kodning till semantisk SVG-rendering helt i minnet. Genom att strikt validera indata och låta fel propagera utan tysta catch-block garanterar vi en robust och förutsägbardrift utan externa nätverksanrop. Samtliga befintliga kontrakt bevaras intakta när vi nu går in i Fas 2 för att implementera och verifiera denna livsviktiga länk för mänsklig mötesnärhet.
+Vi etablerar nu domänen motesbryggan invite enligt FSD för att hantera säkra inbjudningar. I `inviteSchema.ts` spikar vi strikta Zod-scheman som enda sanningskälla för typer och omedelbar datasanering. Hjälpmodulen hanterar plattformsspecifik SMS-länkning och kalenderexport utan externa beroenden. Den centrala exporten i indexfilen exponerar enbart den validerade funktionaliteten och låser arrangörens kontaktvägar intakta.
