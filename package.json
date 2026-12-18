@@ -22,7 +22,8 @@
     "compress-adrs": "node scripts/compress-adrs.js",
     "start": "pnpm samrad",
     "bygg:classic": "tsx --env-file=.env scripts/run-planera-live.ts",
-    "bygg:path": "tsx --env-file=.env scripts/run-path.ts"
+    "bygg:path": "tsx --env-file=.env scripts/run-path.ts",
+    "repomix": "node scripts/export-repomix.js"
   },
   "dependencies": {
     "@google/genai": "^3.9.0",
