@@ -83,6 +83,13 @@ För att säkra systemets integritet måste vi tillämpa en striktare epistemisk
 Jag vill dock trycka på vikten av att gränssnittet mellan den konsoliderade tabellstrukturen i `qrReedSolomon.ts` och den nya modulen `qrFormatAndVersion.ts` hålls strikt enkel. Eftersom den nya modulen hanterar matematisk logik och maskning får vi inte introducera latenta beroenden som kan komplicera felhanteringen.
 
 Säkerställ att
+* Arkitekturen lider av en kritisk diskrepans mellan principen om lös koppling och kravet på geometrisk invarians.
+
+Genom att separera mönstergenerering från spatiala restriktioner tillåts maskeringsalgoritmen att korrumpera reserverade områden, som separatorzoner. Detta är ett typexempel på när en arkitektonisk ambition leder till bristande resiliens i körtid.
+
+För att vända om denna utveckling måste vi mekaniskt tvinga in geometriska invarianser i muteringspipelinen. Innan något maskmönster appliceras måste en spatial mask läggas över matrisen som permanent skyddar sökmönster, separatorer och timinglinjer från förändring.
+
+Slutligen behöver vi slutföra den avbrutna fem-varför-analysen för att förstå varför filtreringen saknades från start, och därefter konfigurera den felande kontrollogiken så att bygget stannar omedelbart vid minsta risk för geometrisk korruption.
 ## 3. Avvisade & Vederlagda Förslag
 
 ---
