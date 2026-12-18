@@ -46,7 +46,7 @@ const rootFiles = fs.readdirSync(ROOT_DIR, { withFileTypes: true })
   .filter((e) => e.isFile() && /\.(md|json|ts|js|mjs|cjs|ya?ml|html)$/i.test(e.name) && !isSkipped(e.name))
   .map((e) => e.name).sort();
 const groups = [
-  { name: '01-docs-och-konfig', files: [...rootFiles, ...walk('doc')] },
+  { name: '01-docs-och-konfig', files: [...rootFiles, ...walk('doc')], single: true },
   { name: '02-scripts', files: walk('scripts') },
   { name: '03-src-skal-och-shared', files: walk('src', new Set(['features'])) },
 ];
@@ -81,7 +81,7 @@ const findXml = (file) => [CHANGED_DIR, UNCHANGED_DIR, OUT_DIR].map((d) => path.
 const keepC = new Set(), keepU = new Set();
 console.log(`\n📦 [REPOMIX] -> ${OUT_DIR}`);
 for (const g of groups) {
-  const chunks = chunkFiles(g.files);
+  const chunks = g.single ? [g.files] : chunkFiles(g.files);
   const xmls = chunks.map((_, i) => (chunks.length === 1 ? `${g.name}.xml` : `${g.name}-del${i + 1}.xml`));
   currPacks[g.name] = xmls;
   const dirty = !hadPrev || touched.has(g.name) || JSON.stringify(prevPacks[g.name] || []) !== JSON.stringify(xmls) || xmls.some((f) => !findXml(f));
