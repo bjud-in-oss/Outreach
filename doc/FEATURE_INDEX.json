@@ -354,6 +354,7 @@
         "index.ts",
         "utils/inviteLinksAndIcs.ts",
         "utils/qrFormatAndVersion.ts",
+        "utils/qrMatrix.ts",
         "utils/qrReedSolomon.ts"
       ],
       "exports": [
@@ -384,10 +385,12 @@
         "computeReedSolomonRemainder",
         "computeVersionBits",
         "createInviteCard",
+        "createQrMatrix",
         "detectSmsPlatform",
         "encodeQrCodewords",
         "encodeQrPayload",
         "evaluateMaskBit",
+        "extractCodewordsFromMatrix",
         "getAlignmentCenters",
         "getQrVersionSpec",
         "isInviteExpired",
@@ -405,7 +408,9 @@
         "InviteLanguage",
         "InvitePurpose",
         "MeetingMode",
+        "QrCreateOptions",
         "QrEccLevel",
+        "QrMatrix",
         "QrVersionSpec"
       ]
     },

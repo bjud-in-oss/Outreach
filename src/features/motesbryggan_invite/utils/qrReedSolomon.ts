@@ -153,14 +153,15 @@ export function encodeQrCodewords(text: string, eccLevel: QrEccLevel = 'M'): Uin
   const result = new Uint8Array(spec.totalCodewords);
   let rOff = 0;
   const maxD = Math.max(...dataBlocks.map(b => b.length));
+  const maxEC = Math.max(...ecBlocks.map(b => b.length));
   for (let i = 0; i < maxD; i++) {
     for (let b = 0; b < spec.numBlocks; b++) {
       if (i < dataBlocks[b].length) result[rOff++] = dataBlocks[b][i];
     }
   }
-  for (let i = 0; i < spec.ecCodewordsPerBlock; i++) {
+  for (let i = 0; i < maxEC; i++) {
     for (let b = 0; b < spec.numBlocks; b++) {
-      result[rOff++] = ecBlocks[b][i];
+      if (i < ecBlocks[b].length) result[rOff++] = ecBlocks[b][i];
     }
   }
   return result;

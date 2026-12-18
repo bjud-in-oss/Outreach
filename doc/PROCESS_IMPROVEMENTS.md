@@ -83,6 +83,11 @@ För att säkra systemets integritet måste vi tillämpa en striktare epistemisk
 Jag vill dock trycka på vikten av att gränssnittet mellan den konsoliderade tabellstrukturen i `qrReedSolomon.ts` och den nya modulen `qrFormatAndVersion.ts` hålls strikt enkel. Eftersom den nya modulen hanterar matematisk logik och maskning får vi inte introducera latenta beroenden som kan komplicera felhanteringen.
 
 Säkerställ att
+* Analysen blottlägger en kritisk systemisk brist: vi bygger in antaganden om korrekthet i stället för att kräva mekaniska bevis. Att frikoppla strukturmodellering från masklogik skapar blinda fläckar där korrupta mönster tillåts fortplanta sig.
+
+För att förhindra detta krävs att vi omedelbart implementerar deterministiska kontrollslingor. Vi måste införa obligatoriska valideringssteg för hela matrisens tillstånd direkt efter generering och före extraktion, som agerar som en obönhörlig dörrvakt.
+
+Jag föreslår att vi ställer om processen och omedelbart skapar en specifik TCK-MAINT-biljett för att bygga in en invariant kontrollör för QR-matrisens topologi – ett systemiskt försvar mot tysta fel. STATUS: GODKÄND MED SKULD (med omedelbar åtgärdsplan).
 ## 3. Avvisade & Vederlagda Förslag
 
 ---

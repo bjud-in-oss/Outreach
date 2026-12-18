@@ -92,7 +92,8 @@
 - [ ] **TCK-MAINT-003** (READY): Infrastrukturhärdning, Domänisolerad Typbesiktning och Kontraktsspeglare -> Se `doc/.TICKETS/TCK-MAINT-003.md`
 - [ ] **TCK-MAINT-002** (READY): Tillfredsställ Gate 2c i bidiLiveRunner.ts -> Se `doc/.TICKETS/TCK-MAINT-002.md`
 - [ ] **TCK-TEST-001** (READY): Verifiera v10.4 Livscykeln -> Se `doc/.TICKETS/TCK-TEST-001.md`
-- [x] **TCK-074B1** (VERIFIED) (READY): Gemensam ISO-tabell i qrReedSolomon och BCH-format/version i qrFormatAndVersion (Zon 1) -> Se `doc/.TICKETS/TCK-074B1.md`
+- [x] **TCK-074B2** (VERIFIED) (READY): Kameraskanningsbar ISO/IEC 18004 QR-matris (qrMatrix.ts) med exakta koordinat- och rundturstest (Zon 1) -> Se `doc/.TICKETS/TCK-074B2.md`
+- [x] **TCK-074B1** (VERIFIED): Gemensam ISO-tabell i qrReedSolomon och BCH-format/version i qrFormatAndVersion (Zon 1) -> Se `doc/.TICKETS/TCK-074B1.md`
 - [x] **TCK-074A** (VERIFIED): Äkta ISO/IEC 18004 GF(256) Reed-Solomon, Version 1–20 & Flerblocks-interfoliering (Zon 1) -> Se `doc/.TICKETS/TCK-074A.md`
 - [ ] **TCK-073** (READY): Fas-styrd thinkingLevel och cache-stabilt prefix i promptCompiler.ts -> Se `doc/.TICKETS/TCK-073.md`
 - [ ] **TCK-072** (READY): Uppgradera Vägmotorns BidiLiveAdapter till gemini-live-1 (v1beta & thinkingLevel) -> Se `doc/.TICKETS/TCK-072.md`
