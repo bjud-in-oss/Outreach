@@ -46,7 +46,7 @@ const rootFiles = fs.readdirSync(ROOT_DIR, { withFileTypes: true })
   .filter((e) => e.isFile() && /\.(md|json|ts|js|mjs|cjs|ya?ml|html)$/i.test(e.name) && !isSkipped(e.name))
   .map((e) => e.name).sort();
 const groups = [
-  { name: '01-docs-och-konfig', files: [...rootFiles, ...walk('doc')], single: true },
+  { name: '01-docs-och-konfig', files: [...rootFiles, ...walk('doc')], single: true, ext: '.md' },
   { name: '02-scripts', files: walk('scripts') },
   { name: '03-src-skal-och-shared', files: walk('src', new Set(['features'])) },
 ];
@@ -82,7 +82,7 @@ const keepC = new Set(), keepU = new Set();
 console.log(`\n📦 [REPOMIX] -> ${OUT_DIR}`);
 for (const g of groups) {
   const chunks = g.single ? [g.files] : chunkFiles(g.files);
-  const xmls = chunks.map((_, i) => (chunks.length === 1 ? `${g.name}.xml` : `${g.name}-del${i + 1}.xml`));
+  const xmls = chunks.map((_, i) => (chunks.length === 1 ? `${g.name}${g.ext || '.xml'}` : `${g.name}-del${i + 1}${g.ext || '.xml'}`));
   currPacks[g.name] = xmls;
   const dirty = !hadPrev || touched.has(g.name) || JSON.stringify(prevPacks[g.name] || []) !== JSON.stringify(xmls) || xmls.some((f) => !findXml(f));
   chunks.forEach((ch, i) => {
@@ -99,7 +99,7 @@ for (const g of groups) {
   });
 }
 for (const [dir, keep] of [[CHANGED_DIR, keepC], [UNCHANGED_DIR, keepU], [OUT_DIR, new Set()]]) {
-  for (const f of fs.readdirSync(dir).filter((n) => n.endsWith('.xml') && !keep.has(n))) fs.unlinkSync(path.join(dir, f));
+  for (const f of fs.readdirSync(dir).filter((n) => (n.endsWith('.xml') || (n.endsWith('.md') && n !== '00-ANDRINGAR.md' && n !== 'korning.md')) && !keep.has(n))) fs.unlinkSync(path.join(dir, f));
 }
 const fmt = (n) => (n >= 0 ? `+${n}` : `${n}`);
 const rows = !hadPrev ? [`Baslinje sparad (${Object.keys(currFiles).length} filer).`]
