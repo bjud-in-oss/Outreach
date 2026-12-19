@@ -12,7 +12,7 @@ const MAX_RAW_BYTES = 105 * 1024;
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', 'coverage', '.agents']);
 const isSkipped = (rel) =>
   /(^|\/)\.env($|\.)|serviceAccount.*\.json$|\.(key|pem|png|jpe?g|webp|ico|woff2?|pdf|zip|gz)$/i.test(rel) ||
-  /^(doc\/\.TICKETS\/|doc\/LAST_CYCLE\/|outreach-.*\.xml$|PROMPT\.md$|REPLY\.md$)/.test(rel) ||
+  /^(doc\/\.TICKETS\/|doc\/LAST_CYCLE\/|doc\/FARDPLAN\.md$|outreach-.*\.xml$|PROMPT\.md$|REPLY\.md$)/.test(rel) ||
   /\.legacy\.ts$|transient_|pnpm-lock\.yaml$|package-lock\.json$/.test(rel);
 function walk(relDir, skipSub = new Set()) {
   const abs = path.join(ROOT_DIR, relDir);
