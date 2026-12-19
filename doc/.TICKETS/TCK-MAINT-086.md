@@ -5,26 +5,27 @@
 **Målfiler:** `scripts/lib/liveModelPolicy.ts`, `scripts/bidiLiveRunner.ts`, `scripts/run-planera-live.ts`, `scripts/__tests__/bidiLiveResilience.test.ts`
 
 ## Intention (Scenariotriaden)
-- **Att följa:** Pratsessioner i Fas 0, 1, 1.5 och 3 använder `LIVE_MODEL_CHAT` (default `gemini-4-live`) medan Fas 2 använder `LIVE_MODEL` (default `gemini-live-1`). `idleTimer` nollställs enbart av ny text (`delta`) eller `generationComplete` (samt rensas vid verktygsanrop), ej av tomma ljudpaket (`inlineData`).
-- **Att vända om:** Vid `1011` eller kvotfel (både i `onclose` och under handskakning i `connect`) loggas `reason` och `BidiLiveSession` växlar direkt en gång till reservmodellen (`gemini-live-1` <-> `gemini-4-live`) för resten av körningen utan 6 blinda retries. Är även reservmodellen uttömd avbryts vändan direkt med tydligt fel.
-- **Att förlikas:** Den befintliga vakten `if (delta || msg.toolCall?.functionCalls?.length) this.reconnectAttempts = 0;` bevaras, och `scripts/bidiLiveRunner.ts` hålls under 345 rader genom att konsolidera upprepad reject-städning i `private failPending(err: any)`.
+- **Att följa:** Fas 0, 1, 1.5 och 3 använder `LIVE_MODEL_CHAT` (default `gemini-4-live`) medan Fas 2 använder `LIVE_MODEL` (default `gemini-live-1`). `idleTimer` nollställs enbart av faktisk text eller `generationComplete`, aldrig av `inlineData`-ljudpaket eller `setupComplete`.
+- **Att vända om:** Vid `1011`/kvotfel (i både `onclose` och `connect`-handskakning) loggas orsak och `BidiLiveSession` byter direkt en gång till reservmodellen (`gemini-live-1` <-> `gemini-4-live`) för resten av körningen utan 6 blinda retries. Är båda modellerna uttömda avbryts anropet omedelbart.
+- **Att förlikas:** `scripts/bidiLiveRunner.ts` hålls <= 335 rader genom att komprimera `send()` och samla reject-städning i `private failPending(err: any)`.
 
 ## Teknisk specifikation
-1. Skapa `scripts/lib/liveModelPolicy.ts` (<= 120 rader) med ett internt `exhaustedModels = new Set<string>()` och exportera:
-   - `resolvePhaseModel(phase: 'chat' | 'code', env = process.env): string` — `'chat'` -> `env.LIVE_MODEL_CHAT || 'gemini-4-live'`; `'code'` -> `env.LIVE_MODEL || 'gemini-live-1'`.
+1. Skapa `scripts/lib/liveModelPolicy.ts` (<= 120 rader) med internt `exhaustedModels = new Set<string>()` och exportera:
+   - `resolvePhaseModel(phase: 'chat' | 'code', env: Record<string, string | undefined> = process.env): string` — `'chat'` -> `env.LIVE_MODEL_CHAT || 'gemini-4-live'`; `'code'` -> `env.LIVE_MODEL || 'gemini-live-1'`.
    - `getFallbackLiveModel(model: string): string | null` — `'gemini-live-1'` <-> `'gemini-4-live'`, annars `null`.
-   - `isQuota1011Close(code: unknown, reasonOrMsg?: string): boolean` — `true` om `Number(code) === 1011` eller `/\b1011\b|quota|resource_exhausted/i.test(String(reasonOrMsg || ''))`.
-   - `getEffectiveLiveModel(requestedModel: string): string` — returnerar `requestedModel` om den ej finns i `exhaustedModels`, annars outtömd `getFallbackLiveModel(requestedModel)` om sådan finns, annars `requestedModel`.
-   - `activateStickyFallback(failedModel: string): string | null` — lägger `failedModel` i `exhaustedModels`; returnerar `fb` om `fb = getFallbackLiveModel(failedModel)` finns och ej är i `exhaustedModels`, annars `null`.
-   - `resetLiveModelFallback(): void` — tömmer `exhaustedModels`.
-   - `shouldResetIdleTimer(msg: any, delta: string): boolean` — returnerar `Boolean(delta || msg?.serverContent?.generationComplete)`.
-2. Uppdatera `scripts/bidiLiveRunner.ts` (håll filen <= 335 rader genom att ersätta de 5 upprepade `if (this.currentRejecter) { ... }` med en intern `private failPending(err: any)`):
-   - Sätt `const activeModel = getEffectiveLiveModel(this.config.model);` i början av försöks-loopen i `connect()` och skicka `model: activeModel` till `live.connect`.
-   - Byt `idleTimer`-villkoret i `onmessage` till `shouldResetIdleTimer(msg, delta)`. Bevara `if (delta || msg.toolCall?.functionCalls?.length) this.reconnectAttempts = 0;`.
-   - Inkludera `orsak: ${reason}` när `onclose` avvisar under `this.isConnecting`.
-   - Vid `isQuota1011Close` i både `onclose` och `connect()`-`catch`: logga `reason`/`err.message` och anropa `activateStickyFallback(activeModel)`. Om en reservmodell `fb` returneras: sätt `this.config.model = fb`, nollställ `reconnectAttempts` och återanslut direkt (kort ~300ms timer i `onclose` med omsändning av `pendingText`; direkt `continue` i `connect()`-`catch`). Om `null` returneras: avbryt direkt via `failPending` / `throw` med tydligt kvotfel utan fler retries. Behåll 6-stegs backoff för `1006` och `503`.
-3. Uppdatera `scripts/run-planera-live.ts`: använd `CHAT_MODEL = resolvePhaseModel('chat')` för `exekveraFas1Sweep` och Fas 3 `runMicroChannel`, samt `CODE_MODEL = resolvePhaseModel('code')` för `korFas2Loop`. Logga båda modellerna vid start.
-4. Skapa `scripts/__tests__/bidiLiveResilience.test.ts` (utan `vi.fn` och utan riktiga nätverksanrop) som testar: (a) `resolvePhaseModel`, (b) att `shouldResetIdleTimer` ger `false` för enbart `inlineData` och `true` för `delta`/`generationComplete`, (c) dubbelriktad sticky `1011`-fallback i både `onclose` och handskakning samt omedelbart stopp när båda modellerna får `1011`, och (d) att tomma `setupComplete`-paket inte nollställer `reconnectAttempts` vid upprepade `1006`-avbrott.
+   - `isQuota1011Close(code: unknown, reasonOrMsg = ''): boolean` — `Number(code) === 1011 || /\b1011\b|quota|resource[_ ]exhausted/i.test(String(reasonOrMsg))`.
+   - `getEffectiveLiveModel(requestedModel: string): string` och `activateStickyFallback(failedModel: string): string | null` samt `resetLiveModelFallback(): void`.
+   - `shouldResetIdleTimer(msg: any, delta = ''): boolean` — `true` enbart om `Boolean(delta)` eller `Boolean(msg?.serverContent?.outputTranscription?.text)` eller `Boolean(msg?.serverContent?.modelTurn?.parts?.some((p: any) => Boolean(p?.text)))` eller `msg?.serverContent?.generationComplete === true` (alltid `false` för enbart `inlineData` eller `setupComplete`).
+   - `shouldResetReconnectAttempts(msg: any, delta = ''): boolean` — `true` vid text enligt ovan eller `Boolean(msg?.toolCall?.functionCalls?.length)` (alltid `false` för `setupComplete` eller enbart `inlineData`).
+2. Uppdatera `scripts/bidiLiveRunner.ts` (håll <= 335 rader genom att införa `private failPending(err: any)` för alla 5 `currentRejecter`-ställen och göra `turns` i `send()` enradig):
+   - Sätt `const activeModel = getEffectiveLiveModel(this.config.model);` i `connect()`-loopen och skicka `model: activeModel`.
+   - Använd `shouldResetIdleTimer(msg, delta)` för `idleTimer` och `if (shouldResetReconnectAttempts(msg, delta)) this.reconnectAttempts = 0;`.
+   - Inkludera `orsak: ${reason}` när `onclose` avvisar under `this.isConnecting`. Vid `isQuota1011Close` i både `onclose` och `connect()`-`catch`: anropa `activateStickyFallback(activeModel)`; om en reservmodell `fb` fås, sätt `this.config.model = fb`, nollställ `reconnectAttempts` och återanslut direkt (`300ms` i `onclose` med `pendingText`-omsändning; `continue` i `connect()`-`catch`). Om `null` fås, avbryt omedelbart utan retries. Behåll 6-stegs backoff för `1006` och `503`.
+3. Uppdatera `scripts/run-planera-live.ts`: använd `CHAT_MODEL = resolvePhaseModel('chat')` i Fas 0/1/1.5 och Fas 3 `runMicroChannel`, samt `CODE_MODEL = resolvePhaseModel('code')` i `korFas2Loop`.
+4. Skapa `scripts/__tests__/bidiLiveResilience.test.ts` med standard Vitest (`import { describe, it, expect, beforeEach } from 'vitest'` — anropa ALDRIG `process.exit` och använd rena funktioner utan `vi.fn`):
+   - Anropa `resetLiveModelFallback()` i `beforeEach`.
+   - Verifiera `resolvePhaseModel`, `isQuota1011Close` (inkl. `'Resource exhausted'` och `1011`), `shouldResetIdleTimer` och `shouldResetReconnectAttempts` (`false` på `{ setupComplete: {} }` och enbart `inlineData`; `true` på `delta`, `outputTranscription.text` och `generationComplete`).
+   - Verifiera `BidiLiveSession.connect()` med ett enkelt `{ live: { connect: async ({ model }) => ... } }` utan timers: (1) `1011` på `gemini-live-1` växlar direkt till `gemini-4-live` och lyckas på anrop 2; (2) när båda kastar `1011` avvisar `connect()` direkt efter 2 anrop (ej 7).
 
 ## Destruktiva Handlingssteg
 - Inga befintliga filer raderas.
