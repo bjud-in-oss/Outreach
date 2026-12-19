@@ -141,7 +141,7 @@ export class BidiLiveSession {
                   if (this.currentResolver) {
                     console.log('\n   🏁 [VÄNDA SLUTFÖRD VIA STRÖMTYSTNAD]');
                     const r = this.currentResolver, o = this.accumulatedText.trim();
-                    this.currentResolver = null; this.failPending(null); this.pendingText = null; this.accumulatedText = ''; r(o);
+                    this.currentResolver = null; this.currentRejecter = null; this.pendingText = null; this.accumulatedText = ''; r(o);
                   }
                 }, msg.serverContent?.generationComplete ? 3000 : 12000);
               }
@@ -177,7 +177,7 @@ export class BidiLiveSession {
               if (turnIsDone && this.currentResolver) {
                 console.log('\n   🏁 [VÄNDA SLUTFÖRD]');
                 const res = this.currentResolver, text = this.accumulatedText.trim();
-                this.currentResolver = null; this.failPending(null); this.pendingText = null; this.accumulatedText = '';
+                this.currentResolver = null; this.currentRejecter = null; this.pendingText = null; this.accumulatedText = '';
                 res(text);
               }
             },

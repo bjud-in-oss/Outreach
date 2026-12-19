@@ -155,5 +155,19 @@ describe('BidiLiveResilience', () => {
       expect(connectedModels).toEqual(['gemini-live-1', 'gemini-4-live']);
       session.close();
     });
+
+    it('resolves send() on turnComplete (no null reject)', async () => {
+      let onMsg: any;
+      const mockAi = { live: { connect: async ({ callbacks }: any) => {
+        onMsg = callbacks.onmessage;
+        setTimeout(() => callbacks.onopen?.(), 5);
+        return { sendClientContent: () => setTimeout(() => onMsg({
+          serverContent: { outputTranscription: { text: 'Hej' }, turnComplete: true },
+        }), 5), close: () => {} };
+      } } };
+      const s = new BidiLiveSession({ ai: mockAi as any, model: 'gemini-live-1', systemInstruction: 't' });
+      expect(await s.send('ping')).toBe('Hej');
+      s.close();
+    });
   });
 });
