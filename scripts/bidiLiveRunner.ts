@@ -208,6 +208,7 @@ export class BidiLiveSession {
                 return;
               }
 
+              if (this.reconnectTimer) return;
               if (isQuota1011Close(code, reason)) {
                 const fb = activateStickyFallback(activeModel);
                 if (fb) {
@@ -265,6 +266,7 @@ export class BidiLiveSession {
         return;
       } catch (err: any) {
         clearTimeout(hsTimer);
+        if (this.reconnectTimer) { clearTimeout(this.reconnectTimer); this.reconnectTimer = null; }
         this.isConnecting = false; this.session = null; this.isClosed = true;
 
         if (isQuota1011Close(err, err?.message)) {

@@ -31,3 +31,9 @@
 - Inga befintliga filer raderas.
 
 **Mekanisk Acceptans:** Ett hermetiskt Vitest-test i minnet utan syntetiska spioner och utan WebSocket eller window (importera från `../features/motesbryggan_invite/contracts/relayAndAuthSchema` och `../features/motesbryggan_invite/services/firebaseInviteRelay`) anropar `isAllowedMissionaryPhone(`, `createInMemoryOtpAuthenticator(`, `isHostUnlockSessionValid(`, `createInMemoryInviteRelayStore(`, `createFirebaseRestInviteRelayStore(` och `createInviteRelayService(` och bevisar: (1) exakt 60-dagars TTL `5_184_000_000` ms, engångsförbrukning av 6-siffrig kod och avslag för `+46700000000` mot tillåtet `+46701234567`, (2) fysisk radering ur storen vid `listActiveInvites` 1 h (`3_600_000` ms) efter `startsAtMs = 1_766_150_400_000` (utgång `1_766_154_000_000`) samt vid `markCompanyFoundAndRemove` och avslag när annan missionär försöker ändra kortet, och (3) att `createFirebaseRestInviteRelayStore` avvisar `[http://insecure.example.com](http://insecure.example.com)` och skickar PUT/GET/DELETE mot `[https://example-relay.firebaseio.com](https://example-relay.firebaseio.com)` via injicerad minnes-fetch med händelser på en lokal `eventBus` med `emit`.
+
+## Förtydliganden mot kända fällor
+- `publishInvite`, `updateInviteSchedule` och `markCompanyFoundAndRemove` måste alltid anropa `isHostUnlockSessionValid` och `isAllowedMissionaryPhone` mot inskickat `nowMs` och `allowedPhones`, så att utgångna 60-dagarssessioner och obehöriga nummer avvisas.
+- I `InviteScheduleUpdateSchema` är `greeting` valfri.
+- `markCompanyFoundAndRemove` ska returnera objektet `{ removedId: inviteId }`.
+- I testet verifieras behörighetsavslag med generell felkontroll utan hårdkodade engelska feltexter.
