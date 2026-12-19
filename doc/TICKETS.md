@@ -94,7 +94,7 @@
 - [ ] **TCK-MAINT-003** (READY): Infrastrukturhärdning, Domänisolerad Typbesiktning och Kontraktsspeglare -> Se `doc/.TICKETS/TCK-MAINT-003.md`
 - [ ] **TCK-MAINT-002** (READY): Tillfredsställ Gate 2c i bidiLiveRunner.ts -> Se `doc/.TICKETS/TCK-MAINT-002.md`
 - [ ] **TCK-TEST-001** (READY): Verifiera v10.4 Livscykeln -> Se `doc/.TICKETS/TCK-TEST-001.md`
-- [ ] **TCK-075A** (READY): 60-dagars SMS-upplåsning och tunn självraderande Firebase-relä för Mötesbryggan (Zon 1) -> Se `doc/.TICKETS/TCK-075A.md`
+- [x] **TCK-075A** (VERIFIED) (READY): 60-dagars SMS-upplåsning och tunn självraderande Firebase-relä för Mötesbryggan (Zon 1) -> Se `doc/.TICKETS/TCK-075A.md`
 - [x] **TCK-074C2** (VERIFIED): Lokal Zod-validerad SVG-QR-renderare för Mötesbryggan (localQrSvg.ts) (Zon 1) -> Se `doc/.TICKETS/TCK-074C2.md`
 - [x] **TCK-074C1** (VERIFIED): Slutpolera ISO-timing, parvis sicksack och automatiskt maskval 0..7 i qrMatrix.ts (Zon 1) -> Se `doc/.TICKETS/TCK-074C1.md`
 - [x] **TCK-074B2** (VERIFIED): Kameraskanningsbar ISO/IEC 18004 QR-matris (qrMatrix.ts) (Zon 1) -> Se `doc/.TICKETS/TCK-074B2.md`

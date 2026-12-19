@@ -96,6 +96,9 @@ Min konstruktiva kritik är att vi måste säkerställa att felpropageringen i d
 * Analysen av haveriet och de fem varför-stegen ringar in kärnan i problemet: våra skyddsmekanismer fallerar för att tillståndshanteringen inte är strikt reaktiv och isolerad. Att tillsluta ögonen för att tester exekveras i samma processminne skapar en illusion av framsteg som straffar sig direkt i AST-granskaren.
 
 Min konstruktiva kritik är att vi måste sluta betrakta testisolering som en valfri bekvämlighet. Om inte arkitekturen tvingar fram en nollställning av systemet och modellstatusen mellan varje cykel kommer vi att fortsätta lappa på symptom i stället för att rota ut grundorsaken. Varje gränsdragning i FSD måste åtföljas av en omutlig verifiering av felpropagering.
+* Efter att ha granskat byggcykelns diagnostik och de upprepade kontraktsbrotten framträder ett tydligt mönster av systemisk skuld. Att förlita sig på efterhandskontroller för auktorisation och lämna validering frikopplad från datamodellerna skapar en falsk trygghet.
+
+Den konstruktiva kritiken är att vi måste upphöra med att behandla säkerhet som ett separat lager. Varje ingående session måste omedelbart genomgå strikt typomvandling och invariantkontroll vid gränsnittet. Omvandla systemets principer till oförhandlingsbara krav i AST-skannern, så att varje tillåten avvikelse omedelbart bryter bygget och tvingar fram rening. Inga undantag får tillåtas dölja fundamentala brister i kontraktet.
 ## 3. Avvisade & Vederlagda Förslag
 
 ---

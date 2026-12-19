@@ -33,13 +33,17 @@ export function detectSmsPlatform(
 
 export function normalizePhoneUriNumber(phone: string): string {
   const trimmed = phone.trim();
-  const hasLeadingPlus = trimmed.startsWith('+');
-  const digits = trimmed.replace(/\D/g, '');
+  let digits = trimmed.replace(/\D/g, '');
+
+  if (trimmed.startsWith('0') && !trimmed.startsWith('00') && digits.length === 10) {
+    return digits;
+  }
 
   if (digits.length < 7 || digits.length > 15) {
     throw new Error('Invalid phone number length');
   }
 
+  const hasLeadingPlus = trimmed.startsWith('+');
   return (hasLeadingPlus ? '+' : '') + digits;
 }
 
