@@ -11,3 +11,4 @@ coverage/
 !.github/
 !.github/**
 .env
+doc/LAST_CYCLE/

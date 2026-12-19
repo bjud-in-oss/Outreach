@@ -501,3 +501,11 @@ Tidigare biljetter i `doc/.TICKETS/` pendlade mellan två ytterligheter: antinge
   2. **Fas-styrd `thinkingLevel`:** `MINIMAL` i Fas 0 (Avsiktsport/Samråd), Mötesbryggan och Fas 3 (Besiktning/Teater); `HIGH`/`MEDIUM` i Fas 1 (Prövning) och Fas 2 (Konstruktion/5-Varför) med obligatoriskt `behavior: 'NON_BLOCKING'` på alla verktyg och avslutningsbevakning via `serverContent.interactionStatus === 'IDLE'`.
   3. **Minnesisolering & Caching:** Statiskt prefix hålls stabilt först i systeminstruktionen för cache-träffar, men *Att följa* och *Att vända om* förblir efemära sessioner med nollställt minne.
   4. **Avgränsning mot Duplex 1:** `gemini-live-duplex-1` avvaktas tills Steg 1 (webb/WebRTC) och fullt svenskt stöd är på plats.
+  5. **Fas-baserad modellprofil & sticky 1011-växling (uppdaterar ADR-032):** Pratsessioner (Fas 0/1/1.5/3) använder `LIVE_MODEL_CHAT` (`gemini-4-live`) och kod-/testgenerering (Fas 2) `LIVE_MODEL` (`gemini-live-1`). Vid `1011`/kvotfel byts modell omedelbart en gång för resten av körningen (avbrott om båda är uttömda); 6-stegs backoff behålls enbart för `1006`/`503`.
+
+## ADR-037: Noll-SDK Relä- och Web Push-portar för Zon 1 (Mötesbryggan)
+- **Status:** Beslutad (2026-12-19)
+- **Beslut:**
+  1. **0 nya klient-SDK-paket:** Firebase-relä och VAPID Web Push i `src/features/motesbryggan_invite/` byggs med rena Zod-kontrakt, inbyggd `fetch`/`PushManager` och injicerbara portar (`InviteRelayStore`, `PushSubscriptionStore`) för snabba RAM-tester utan nätverk eller `window`.
+  2. **60-dagars upplåsning & självradering:** Förhandsgodkända missionärsnummer verifieras med 6-siffrig SMS-kod (60 dagars session). Utgångna kort (1 h efter `startsAtMs`) och *Sällskap hittat*-kort raderas fysiskt inkl. arrangörens telefonnummer och bevakare.
+  3. **Anonyma push-prenumerationer (Zon 1):** Lagrar enbart anonymt ID, VAPID-nycklar, områdesfilter/telefonflagga, `watchedInviteIds`, `expiresAtMs` och valfri `reminderOptIn`-intervallflagga (0 % persondata enligt ADR-035).
