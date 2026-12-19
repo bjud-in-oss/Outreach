@@ -112,8 +112,8 @@ export async function hanteraTrepunktsbesiktning(
   console.log('\n🛡️ [SANDBOX]: Systemförändring (MAINT) detekterad. Genererar besiktningsrapport...');
     
   execSync('git add -N src/ scripts/ 2>/dev/null || true', { cwd: ROOT_DIR });
-  const diff = execSync('git diff --stat', { encoding: 'utf-8', cwd: ROOT_DIR });
-  const diffContent = execSync('git diff', { encoding: 'utf-8', cwd: ROOT_DIR });
+  const diff = execSync('git diff --stat -- src/ scripts/ package.json vite.config.ts', { encoding: 'utf-8', cwd: ROOT_DIR });
+  const diffContent = execSync('git diff -- src/ scripts/ package.json vite.config.ts', { encoding: 'utf-8', cwd: ROOT_DIR }).slice(0, 12000);
   
   const inspectionRunner = new BidiLiveSession({
     ai, model: 'gemini-4-live', systemInstruction,
@@ -150,7 +150,7 @@ export async function hanteraTrepunktsbesiktning(
       process.exit(0);
     } else if (input === 'n') {
       console.log('🔄 Avbryter och rullar tillbaka alla ändringar...');
-      execSync('git reset --hard && git clean -fd', { stdio: 'inherit', cwd: ROOT_DIR });
+      execSync('git checkout -- src/ scripts/ package.json vite.config.ts && git clean -fd src/ scripts/', { stdio: 'inherit', cwd: ROOT_DIR });
       console.log('✅ Systemet är intakt (allt kasserat).');
       rl.close();
       inspectionRunner.close();

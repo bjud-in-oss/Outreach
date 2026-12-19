@@ -119,7 +119,7 @@ export class BidiLiveSession {
                 this.idleTimer = setTimeout(() => { if (this.currentResolver) { console.log('\n   🏁 [VÄNDA SLUTFÖRD VIA STRÖMTYSTNAD]'); const r = this.currentResolver, o = this.accumulatedText.trim(); this.currentResolver = null; this.currentRejecter = null; this.pendingText = null; this.accumulatedText = ''; r(o); } }, msg.serverContent?.generationComplete ? 3000 : 12000);
               }
 
-              this.reconnectAttempts = 0;
+              if (delta || msg.toolCall?.functionCalls?.length) this.reconnectAttempts = 0;
 
               if (msg.toolCall?.functionCalls && msg.toolCall.functionCalls.length > 0 && this.config.executeTool) {
                 clearTimeout(this.idleTimer); const activeSession = await this.waitForSession();
