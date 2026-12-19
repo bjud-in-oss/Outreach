@@ -88,6 +88,11 @@ Säkerställ att
 Dock ser jag en risk i att utföra mutationer direkt i destinationsmatrisen. Om ett gränsfel eller undantag inträffar halvvägs genom processen riskerar vi att lämna efter oss ett korrupt, halvfärdigt tillstånd i minnet.
 
 För att till fullo efterleva devisen om resiliens bör ni säkra atomäritet: allokera en arbetsyta internt
+* Jag har granskat planeringssvepet för TCK-MAINT-085. Det är ett välavgränsat ingrepp för att lösa dödlägen, men min granskning manar till ödmjukhet inför den valda vägen.
+
+Att förlita sig på en closure-baserad tillståndsspårare håller oss visserligen inom radbudgeten för `fas2Loop.ts`, men det skapar en dold inre stat som kan försvåra framtida inspektion och göra systemet mindre transparent vid oväntade fel.
+
+Min konstruktiva kritik är att vi måste säkerställa att felpropageringen i denna closure är total – minsta tysta catch-block kommer att kosta oss den spårbarhet vi behöver. Vi får inte låta strävan efter kort kod överskugga kravet på fullständig transparens i körtid.
 ## 3. Avvisade & Vederlagda Förslag
 
 ---

@@ -7,6 +7,39 @@ import { getRequiredFiles } from './ticketAndAnchor.js';
 import { planContextBatches } from './contextBatcher.js';
 import { hanteraFas2TestFel, RecoveryState, korMaintValidering } from './fas2Recovery.js';
 
+export function createAdr019DeadlockTracker(executeTool: (name: string, args: any) => string) {
+  let adr019Rejected = false;
+  let codeMutated = false;
+
+  const wrappedExecuteTool = (name: string, args: any): string => {
+    try {
+      const res = executeTool(name, args);
+      if (name === 'apply_patch' || name === 'save_code') {
+        codeMutated = true;
+      }
+      return res;
+    } catch (err: any) {
+      if (err?.message && String(err.message).includes('ADR-019')) {
+        adr019Rejected = true;
+      }
+      throw err;
+    }
+  };
+
+  const resetRound = () => {
+    adr019Rejected = false;
+    codeMutated = false;
+  };
+
+  const assertNoDeadlock = () => {
+    if (adr019Rejected && !codeMutated) {
+      throw new Error('ADR-019_DEADLOCK');
+    }
+  };
+
+  return { wrappedExecuteTool, resetRound, assertNoDeadlock };
+}
+
 export function shouldRunDomainRegression(rootDir: string, targetDomain: string): boolean {
   return fs.existsSync(path.join(rootDir, 'src', 'features', targetDomain, '__tests__'));
 }
@@ -132,6 +165,7 @@ export async function korFas2Loop(
     await korMaintValidering(ai, modelName, tckPath, systemInstruction, codegenTools, executeFas2Tools, isFas2Complete);
   } else {
     const state: RecoveryState = { innerAttempts: 0, reversals: 0 };
+    const tracker = createAdr019DeadlockTracker(executeFas2Tools);
     let green = false;
     while (!green) {
       try {
@@ -146,7 +180,9 @@ export async function korFas2Loop(
         state.reversals = 0;
         green = true;
       } catch (err: any) {
-        await hanteraFas2TestFel(ai, modelName, targetDomain, startAnchor, systemInstruction, codegenTools, executeFas2Tools, transientTestFile, modifiedFiles, state, err?.message || String(err));
+        tracker.resetRound();
+        await hanteraFas2TestFel(ai, modelName, targetDomain, startAnchor, systemInstruction, codegenTools, tracker.wrappedExecuteTool, transientTestFile, modifiedFiles, state, err?.message || String(err));
+        tracker.assertNoDeadlock();
       }
     }
   }
