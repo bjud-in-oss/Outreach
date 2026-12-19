@@ -2,7 +2,7 @@
 
 ## AKTIVA TICKETS
 
-- [ ] **TCK-MAINT-086** (READY): Skarp idleTimer, fas-baserad modellstyrning, sticky 1011-fallback och reconnect-fix (Factory TDD) -> Se `doc/.TICKETS/TCK-MAINT-086.md`
+- [ ] **TCK-MAINT-086** (READY): Skarp idleTimer, fas-baserad modellstyrning och sticky dubbelriktad 1011-fallback (Factory TDD) -> Se `doc/.TICKETS/TCK-MAINT-086.md`
 - [x] **TCK-MAINT-085** (VERIFIED): Omedelbar kortslutning av ADR-019-dödläge i fas2Loop.ts (Factory TDD) -> Se `doc/.TICKETS/TCK-MAINT-085.md`
 - [x] **TCK-MAINT-084** (VERIFIED): Dubbel syntaxspärr för TS/JS före skrivning (fas2Tooling.ts) och i Gate 3a (ts.js) med Factory TDD-test (ADR-035) -> Se `doc/.TICKETS/TCK-MAINT-084.md`
 - [x] **TCK-MAINT-083** (VERIFIED): Kortare muntlig Fas 1.5 i fas1Sweep.ts och 300s-marginal i bidiLiveRunner.ts -> Se `doc/.TICKETS/TCK-MAINT-083.md`
