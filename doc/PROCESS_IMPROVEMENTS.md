@@ -93,6 +93,9 @@ För att till fullo efterleva devisen om resiliens bör ni säkra atomäritet: a
 Att förlita sig på en closure-baserad tillståndsspårare håller oss visserligen inom radbudgeten för `fas2Loop.ts`, men det skapar en dold inre stat som kan försvåra framtida inspektion och göra systemet mindre transparent vid oväntade fel.
 
 Min konstruktiva kritik är att vi måste säkerställa att felpropageringen i denna closure är total – minsta tysta catch-block kommer att kosta oss den spårbarhet vi behöver. Vi får inte låta strävan efter kort kod överskugga kravet på fullständig transparens i körtid.
+* Analysen av haveriet och de fem varför-stegen ringar in kärnan i problemet: våra skyddsmekanismer fallerar för att tillståndshanteringen inte är strikt reaktiv och isolerad. Att tillsluta ögonen för att tester exekveras i samma processminne skapar en illusion av framsteg som straffar sig direkt i AST-granskaren.
+
+Min konstruktiva kritik är att vi måste sluta betrakta testisolering som en valfri bekvämlighet. Om inte arkitekturen tvingar fram en nollställning av systemet och modellstatusen mellan varje cykel kommer vi att fortsätta lappa på symptom i stället för att rota ut grundorsaken. Varje gränsdragning i FSD måste åtföljas av en omutlig verifiering av felpropagering.
 ## 3. Avvisade & Vederlagda Förslag
 
 ---

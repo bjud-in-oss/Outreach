@@ -1,55 +1,61 @@
-# BYGGCYKEL LOGG: TCK-074B2
-**Starttid:** 2026-12-18T10:19:18.729Z
-**Modell:** gemini-live-1
+# BYGGCYKEL LOGG: TCK-MAINT-086
+**Starttid:** 2026-12-19T12:33:30.980Z
+**Modell:** gemini-4-live
 
 ---
 ### INITIAL PROMPT
 ```
-# TCK-074B2: Kameraskanningsbar ISO/IEC 18004 QR-matris (qrMatrix.ts) (Zon 1)
+# TCK-MAINT-086: Skarp idleTimer, fas-baserad modellstyrning och sticky dubbelriktad 1011-fallback (Factory TDD)
 
-**Måldomän:** `motesbryggan_invite` (`src/features/motesbryggan_invite/`)
-**Målfiler:** `src/features/motesbryggan_invite/utils/qrMatrix.ts`, `src/features/motesbryggan_invite/index.ts`
-**Förutsättning:** `TCK-071` måste vara `VERIFIED` (bygger på `qrReedSolomon.ts` och `qrFormatAndVersion.ts`).
+**Måldomän:** scripts
+**Förutsättning:** `TCK-MAINT-085` måste vara `VERIFIED`.
+**Målfiler:** `scripts/lib/liveModelPolicy.ts`, `scripts/bidiLiveRunner.ts`, `scripts/run-planera-live.ts`, `scripts/__tests__/bidiLiveResilience.test.ts`
 
-## Scenariotriad (ADR-033 & Zon 1 ADR-035)
-- **Att följa:** `createQrMatrix` bygger en komplett, skanningsbar ISO/IEC 18004-matris (v1–20, L/M) med 7x7-hörnrutor + vita separatorer, timing, icke-överlappande 5x5-alignment, dark module `4 * v + 9`, växlande upp/ned sicksack, mask `0..7`, råa BCH(15,5)-formatbitar (aldrig datamaskade) och BCH(18,6)-versionsblock (v7+).
-- **Att vända om:** Tom text eller överkapacitet kastar `Error` utan tysta catch-block; enbart äkta `boolean` i `modules`.
-- **Att förlikas:** 100 % webbläsarren, 0 nya paket, max 250 rader, befintliga tester gröna.
+## Intention (Scenariotriaden)
+- **Att följa:** Fas 0, 1, 1.5 och 3 använder `LIVE_MODEL_CHAT` (default `gemini-4-live`) medan Fas 2 använder `LIVE_MODEL` (default `gemini-live-1`). `idleTimer` nollställs enbart av faktisk text eller `generationComplete`, aldrig av `inlineData`-ljudpaket eller `setupComplete`.
+- **Att vända om:** Vid `1011`/kvotfel (i både `onclose` och `connect`-handskakning) loggas orsak och `BidiLiveSession` byter direkt en gång till reservmodellen (`gemini-live-1` <-> `gemini-4-live`) för resten av körningen utan 6 blinda retries. Är båda modellerna uttömda avbryts anropet omedelbart.
+- **Att förlikas:** `scripts/bidiLiveRunner.ts` hålls <= 335 rader genom att komprimera `send()` och samla reject-städning i `private failPending(err: any)`.
+
+## Teknisk specifikation
+1. Skapa `scripts/lib/liveModelPolicy.ts` (<= 120 rader) med internt `exhaustedModels = new Set<string>()` och exportera:
+   - `resolvePhaseModel(phase: 'chat' | 'code', env: Record<string, string | undefined> = process.env): string` — `'chat'` -> `env.LIVE_MODEL_CHAT || 'gemini-4-live'`; `'code'` -> `env.LIVE_MODEL || 'gemini-live-1'`.
+   - `getFallbackLiveModel(model: string): string | null` — `'gemini-live-1'` <-> `'gemini-4-live'`, annars `null`.
+   - `isQuota1011Close(code: unknown, reasonOrMsg = ''): boolean` — `Number(code) === 1011 || /\b1011\b|quota|resource[_ ]exhausted/i.test(String(reasonOrMsg))`.
+   - `getEffectiveLiveModel(requestedModel: string): string` och `activateStickyFallback(failedModel: string): string | null` samt `resetLiveModelFallback(): void`.
+   - `shouldResetIdleTimer(msg: any, delta = ''): boolean` — `true` enbart om `Boolean(delta)` eller `Boolean(msg?.serverContent?.outputTranscription?.text)` eller `Boolean(msg?.serverContent?.modelTurn?.parts?.some((p: any) => Boolean(p?.text)))` eller `msg?.serverContent?.generationComplete === true` (alltid `false` för enbart `inlineData` eller `setupComplete`).
+   - `shouldResetReconnectAttempts(msg: any, delta = ''): boolean` — `true` vid text enligt ovan eller `Boolean(msg?.toolCall?.functionCalls?.length)` (alltid `false` för `setupComplete` eller enbart `inlineData`).
+2. Uppdatera `scripts/bidiLiveRunner.ts` (håll <= 335 rader genom att införa `private failPending(err: any)` för alla 5 `currentRejecter`-ställen och göra `turns` i `send()` enradig):
+   - Sätt `const activeModel = getEffectiveLiveModel(this.config.model);` i `connect()`-loopen och skicka `model: activeModel`.
+   - Använd `shouldResetIdleTimer(msg, delta)` för `idleTimer` och `if (shouldResetReconnectAttempts(msg, delta)) this.reconnectAttempts = 0;`.
+   - Inkludera `orsak: ${reason}` när `onclose` avvisar under `this.isConnecting`. Vid `isQuota1011Close` i både `onclose` och `connect()`-`catch`: anropa `activateStickyFallback(activeModel)`; om en reservmodell `fb` fås, sätt `this.config.model = fb`, nollställ `reconnectAttempts` och återanslut direkt (`300ms` i `onclose` med `pendingText`-omsändning; `continue` i `connect()`-`catch`). Om `null` fås, avbryt omedelbart utan retries. Behåll 6-stegs backoff för `1006` och `503`.
+3. Uppdatera `scripts/run-planera-live.ts`: använd `CHAT_MODEL = resolvePhaseModel('chat')` i Fas 0/1/1.5 och Fas 3 `runMicroChannel`, samt `CODE_MODEL = resolvePhaseModel('code')` i `korFas2Loop`.
+4. Skapa `scripts/__tests__/bidiLiveResilience.test.ts` med standard Vitest (`import { describe, it, expect, beforeEach } from 'vitest'` — anropa ALDRIG `process.exit` och använd rena funktioner utan `vi.fn`):
+   - Anropa `resetLiveModelFallback()` i `beforeEach`.
+   - Verifiera `resolvePhaseModel`, `isQuota1011Close` (inkl. `'Resource exhausted'` och `1011`), `shouldResetIdleTimer` och `shouldResetReconnectAttempts` (`false` på `{ setupComplete: {} }` och enbart `inlineData`; `true` på `delta`, `outputTranscription.text` och `generationComplete`).
+   - Verifiera `BidiLiveSession.connect()` med ett enkelt `{ live: { connect: async ({ model }) => ... } }` utan timers: (1) `1011` på `gemini-live-1` växlar direkt till `gemini-4-live` och lyckas på anrop 2; (2) när båda kastar `1011` avvisar `connect()` direkt efter 2 anrop (ej 7).
 
 ## Destruktiva Handlingssteg
-- Inga filer raderas. Skapa `src/features/motesbryggan_invite/utils/qrMatrix.ts` med `save_code` och patcha `src/features/motesbryggan_invite/index.ts`.
-
-**Mekanisk Acceptans:** Ett hermetiskt Vitest-test (under 185 rader, utan `vi.fn`/`vi.spyOn`, utan `WebSocket`/`window`, utan toppnivå-`throw`, importerar från `'../features/motesbryggan_invite/utils/qrMatrix'`, `'../features/motesbryggan_invite/utils/qrFormatAndVersion'` och `'../features/motesbryggan_invite/utils/qrReedSolomon'`) bevisar att:
-1. `qrMatrix.ts` (under 250 rader) exporterar `QrMatrix` (`{ version, size, eccLevel, mask, modules }`), `createQrMatrix(text, options)` och `extractCodewordsFromMatrix(matrix)`.
-2. Exakt ISO-geometri i `createQrMatrix`:
-   - 7x7 finder i `(0,0)`, `(0,size-7)`, `(size-7,0)` med alla 4 ytterhörn svarta (`[0][0]`, `[0][6]`, `[6][0]`, `[6][6]` alla `true`), vit inner-ring (`[1][1]===false`), svart kärna (`[3][3]===true`), vit separator (`[0][7]`, `[7][0]`, `[7][7]` alla `false`), timing rad/kol 6, dark module `[4 * version + 9][8]===true`.
-   - Alignment-centra `(cy, cx)` som överlappar finder-hörnen (`cy <= 8 && cx <= 8`, `cy <= 8 && cx >= size - 9`, `cy >= size - 9 && cx <= 8`) hoppas över helt i både ritning och reserveringsmask.
-   - Formatbitar (`b14..b0` ur `computeFormatBits`) skrivs **RÅA utan `evaluateMaskBit`**: Kopia 1 på `[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[8,7],[8,8],[7,8],[5,8],[4,8],[3,8],[2,8],[1,8],[0,8]`; Kopia 2 på `[size-1,8]..[size-7,8]` och `[8,size-8]..[8,size-1]`.
-   - Versionsbitar (v7+, `i = 0..17` LSB till MSB ur `computeVersionBits`): övre högra **6x3** på `[rad, size - 11 + kol]` (`rad = 0..5, kol = 0..2`) och nedre vänstra **3x6** på `[size - 11 + kol, rad]`. Överblivna remainder-bitar är alltid `false` före maskning.
-3. Ofuskbara tester i minnet:
-   - `'Hi'` (`'M'`, v1, `size=21`): `[0][0],[0][6],[6][0],[6][6]` alla `true`; `[0][7],[7][0],[7][7]` alla `false`; `[13][8]===true`; **båda** formatkopiorna avlästa RÅTT (utan `evaluateMaskBit`) matchar `computeFormatBits`; avmaskad byte 0 `(20,20)..(17,19)` är `0x40`, byte 3 `(9,18)..(12,17)` är `0x90`; `extractCodewordsFromMatrix` matchar `encodeQrPayload('Hi', 'M').codewords`.
-   - `'https://motesbryggan.se'` (`'M'`, v2, `size=25`): alignment i `(18,18)` intakt och `extractCodewordsFromMatrix` ger exakt 44 bytes lika med `encodeQrPayload`.
-   - 140-bytes `sms:`-text (`'M'`, v7+): både övre högra 6x3 och nedre vänstra 3x6 matchar `computeVersionBits`, och `extractCodewordsFromMatrix` matchar `encodeQrPayload` (196+ bytes).
-4. `index.ts`: re-exporterar `./utils/qrMatrix`; `pnpm verify` ger exit 0.
-5. Bitordning i formattestet (viktigt): för både Kopia 1 och Kopia 2 motsvarar index `i = 0` MSB (`bit 14`, dvs. `1 << (14 - i)`) och `i = 14` LSB (`bit 0`, dvs. `1 << 0`) — inte `1 << i`.
+- Inga befintliga filer raderas.
 
 ```
 
 
 #### 1a Att följa: Intention & Nytta
-Det här är en otroligt viktig pusselbit för att skapa en helt pålitlig, digital inbjudan som fungerar offline. Genom att själva koda ISO/IEC 18004-standarden med korrekt geometri, finder, separatorer och råa formatbitar garanterar vi att vanliga mobilkameror kan läsa inbjudningar direkt från skärmar eller utskrifter, helt utan serveranrop. Vi håller oss strikt i Zon 1 där ingen personlig data rörs och säkerställer att koden är modulär och lätt att underhålla.
+Hej! Jag hör att du vill sätta tänderna i en viktig uppdatering för stabiliteten i våra live-sessioner.
+
+Med TCK-MAINT-086 vill vi se till att systemet blir mycket mer pålitligt genom att använda rätt modell för rätt fas – som att skilja på samtals- och kodningsmodeller.
+
+Genom att hantera felaktiga anslutningsförsök direkt när de uppstår, och säkerställa att våra timer-funktioner inte bryter kommunikationen i förtid, bygger vi en mycket tryggare och mer mänsklig upplevelse.
+
+Jag tar med mig detta in i planeringen nu.
 
 
 #### 0a Att vända om: Kontraktsaudit
-Jag tar vid som *Att vända om*. Innan vi rör källkoden inspekterar jag avtalet och kontraktspremisserna för QR-matrisen.
+Det här låter som en helt nödvändig uppgradering för stabiliteten i våra live-sessioner. Att separera samtals- och kodningsmodeller skapar en tydligare arbetsfördelning och gör att vi kan optimera för rätt ändamål.
 
-Först och främst: FSD-omfånget är helt slutet till domänen `motesbryggan_invite`. Vi rör inga andra domäner.
+När det gäller er koppling till kvotfel, är det mycket glädjande att vi rör oss bort från blinda retries. Att direkt växla över till en reservmodell minskar risken för avbrott drastiskt, och att vi stänger ner omedelbart om båda är uttömda är helt i linje med vår fail fast-princip.
 
-För det andra: noll tysta catch-block. Tom text eller indata som överstiger kapaciteten för den valda versionen och ecc-nivån måste kasta ett explicit `Error`. Variablerna i `modules` måste endast bestå av äkta booleans.
-
-För det tredje: mekanisk förankring mot ISO-standarden. Finder-mönstret och separatorer ritas exakt, och alignment-centra som överlappar med finder-hörnen hoppas över helt. Formatbitarna skrivs **rått** utan att evalueras med `evaluateMaskBit`, med strikt bitordning där MSB ligger först.
-
-Slutligen kontrollerar vi fil- och radgränser mekaniskt för att motverka monoliter. All logik stannar inom domänen `motesbryggan_invite` och verifieras av vårt AST-skript. Vi är redo att starta. `pnpm bygg` påbörjas nu.
+Slutligen är jag tacksam för den precisa översynen av idleTimer. Att
 
 
 #### 0b Att förlikas: Vägval
@@ -57,63 +63,65 @@ STATUS: GODKÄND
 
 
 #### 1b Att följa: Domängränser
-Jag har kartlagt domänen och gått igenom de befintliga modulerna under `motesbryggan_invite`.
+Jag har nu kartlagt domängrutorna och de tekniska gränserna i repot som berörs av uppdraget.
 
-De existerande utilitys­modulerna för Reed Solomon-kodning, QR-geometri och versionspecifikationer är på plats och fungerar som förutsättning. Nu går jag vidare till att modellera kontraktet för själva QR-matrisen i `qrMatrix.ts`, och säkerställa att allt re-exporteras korrekt i domänens `index.ts`.
+I `scripts/bidiLiveRunner.ts` hanteras den dubbelriktade WebSocket-sessionen mot Google Live API. Denna fil behöver refaktureras för att implementera en centraliserad felhantering via `failPending`, samt integrera modellstyrningen från den nya policymodulen.
+
+I `scripts/run-planera-live.ts` styrs själva byggcykelns faser, från planeringssvep till källkodsexekvering. Denna fil måste uppdateras för att dynamiskt växla mellan samtalsmodell och kodmodell beroende på körfas.
+
+För att säkerställa systemets resiliens och uppfylla kraven i kontraktet kommer vi att skapa `scripts/lib/liveModelPolicy.ts` för modellomkoppling och idle-timer-logik, samt en dedikerad testsvit i `scripts/__tests__/bidiLiveResilience.test.ts` enligt Factory TDD-principen.
 
 
 #### 2b Att följa: 3 Alternativ
-För att bygga en mekaniskt tillförlitlig ISO-kodare behöver vi bryta oss loss från förenklade antaganden. Här är tre ortogonala arkitektoniska alternativ för att lösa kontraktet.
+För att lösa uppdraget enligt kontraktet för TCK-MAINT-086 formulerar jag härmed tre ortogonala lösningsalternativ för att belysa arkitektoniska avvägningar.
 
-### Resonemang för systemgränser
-Innan vi väljer väg måste vi notera de hårda kraven: noll externa paket, absolut max 250 rader, exakta bitoperationer för format- och versionsblock, och att formatbitar måste skrivas rått utan maskning. Alla tillvägagångssätt måste avvisa ogiltig input omedelbart.
+Alternativ ett innebär en Strikt frikopplad tillståndsmaskin. Här placeras all logik för modellhantering, fallback-spårning och timer-evaluering i den nya modulen `liveModelPolicy.ts`. `BidiLiveSession` injicerar och förlitar sig helt på denna centrala motor, vilket ger maximal testbarhet och separation av ansvarsområden på bekostnad av tätare kontrakt mellan komponenterna.
 
----
-
-### Alternativ 1: Direkt Geometrisk Mappning
-
-**Koncept:** Vi skapar ett rörligt tvådimensionellt booleskt rutnät (`boolean[][]`) av rätt storlek. Algoritmen ritar ut finder-mönster, separatorer och timers, exkluderar överlappande alignment-centra, applicerar format- och versionsbitar, och fyller till sist data via sicksack-mönstret innan maskning 0–7 körs.
-
-* **Fördel:** Tydlig, sekventiell mental modell; hög prestanda vid direkt skrivning till minnet.
-* **Risker:** Hög risk för komplex logik och off-by-one-fel i koordinathantering; risk att radas upp över 250 rader om koden inte snävas in extremt.
-
-### Alternativ 2: Funktionell lagersammansättning / Immutabel Pipeline
-
-**Koncept:** Vi separerar stegen i en ren funktionskedja (pipeline): 1. Initialisera tom matris. 2. Reservera statiska zoner (finders, timings, alignment-center) immutabelt. 3. Skriv råa formatbitar direkt på
+Alternativ två fokuserar på en Funktionell eventdriven utvärdering. Istället för centraliserat tillstånd skickar `BidiLiveRunner` vidare inkommande meddelanden till policymodulen per händelse. Kontrollen av `reconnectAttempts` och modellstatus sker efemärt baserat på aktuell kontext. Detta minskar intern tillståndshantering men ställer högre krav på korrekthet i varje enskilt anrop.
 
 
 #### 2c Att vända om: Resiliensgranskning
-För att granska resiliensen i dessa alternativ behöver vi pröva dem mot systemets absoluta gränser: noll externa paket, strikta radgränser och kravet på omedelbar felhantering.
+Det här är en kritisk granskning ur ett resiliensperspektiv för TCK-MAINT-086. När vi betraktar alternativen mot latenta haverier och FSD-gränser, måste vi säkerställa att vårt system inte bara återhämtar sig, utan gör det deterministiskt och utan att läcka tillstånd.
 
-**Alternativ 1: Direkt Geometrisk Mappning**
-Den uppenbara risken här är att mutera en delad matris i realtid. Om ett fel inträffar halvvägs—vi tänker oss en krasch i zick-zack-algoritmen eller en off-by-one vid alignment-centra—lämnas matrisen i ett ofullständigt, korrupt tillstånd. Utan transaktionskontroll riskerar vi att sprida defekter genom felkanaler istället för att kasta ett rent fel. Dessutomtenderar procedural kod av denna typ att svälla snabbt, vilket strider direkt mot gränsen på max 250 rader.
+Det första alternativet, den strikt frikopplade tillståndsmaskinen, placerar all logik för modellhantering och fallback-spårning i en dedikerad modul. Detta är en styrka ur testbarhetssynpunkt; vi kan verifiera hela övergångsmatrisen i isolering utan att behöva instansiera raderade sessioner. Risken här ligger i den temporala kopplingen: om en föregående asynkron operation lämnar ett osett fel i händelsebussen, kan den centrala tillståndsmaskinen operera på förlegad data.
 
-**Alternativ 2: Funktionell lagersammansättning / Immutabel Pipeline**
-Att skapa oföränderliga lager adresserar mutabel korruption, men skapar en annan sårbarhet: enorm minnesallokering och Garbage Collection-tryck, särskilt vid högre QR-versioner (v20 kräver matriser på 177x177). Dessutom tenderar kedjor av array-transformationer att bli extremt långrandiga och oförutsägbara när det kommer till att strikt hålla sig under 250 rader källkod.
+Det andra alternativet, funktionell eventdriven utvärdering, adresserar detta genom att låta inkommande meddelanden driva policyn efemärt. Här minimeras det interna tillståndet, vilket eliminerar risken för desynkronisering. Nackdelen är att varje händelse måste bära tillräcklig kontext för att självständigt avgöra om en fallback eller timeråterställning ska ske. I ett scenario med hög latens kan detta leda till fladdrande tillstånd om felmeddelanden anländer i fel ordning.
 
-**Syntes och källkodskonsekvens**
-När vi väger dessa risker mot varandra ser vi att varken ren mutabel state eller djup immutabel omkomponering naturligt uppfyller kraven på både resiliens och radbudget.
-
-Vår enda fungerande väg framåt är en **enkapsulerad single-pass-konstruktion**: vi allokerar matrisen en gång, validerar alla ingångsvillkor och ritar sedan strukturen metodiskt, där varje skrivning verifierar gränser innan den utförs. Vid minsta avvikelse eller tom input kastar vi ett `Error` omedelbart, utan tysta catch-block. För att hålla oss under 250 rader kommer vi att använda strama, återanvändbara hjälpfunktioner för bitoperationer och maskritning, vilket eliminerar kodduplicering och säkerställer att vi uppfyller den obligatoriska bitordningen (MSB till LSB i samtliga formatkopior).
+För att förlikas med dessa spänningsfält väljer vi en syntetisk väg: vi låter policymodulen agera en ren tillståndsmaskin för deterministisk fallback (föratt eliminera blinda retries), men behåller en efemär utvärdering per händelse för timersignaler. Detta garanterar att vi uppfyller FSD-gränsen på max en domän, samtidigt som vi bygger in ett strikt skydd mot latenta haverier i körtid.
 
 
 #### 2d Att förlikas: Mättnad
-Efter att ha vägt riskerna ser vi att varken ren mutation eller djup immutabel komposition håller under de strikta kraven.
+Det vinnande alternativet är fastställt. Genom att förena den strikt frikopplade tillståndsmaskinens determinism med den efemära utvärderingens följsamhet för timersignaler, eliminerar vi risken för blinda retries samtidigt som vi bygger ett absolut skydd mot latenta haverier i körtid.
 
-Det vinnande alternativet – en enkapsulerad single-pass-konstruktion – är den enda väg som harmoniserar prestanda, minnesresiliens och radbudget. Genom att allokera matrisen en gång, kombinera strikt gränskontroll vid varje skrivning och använda strama hjälpfunktioner för bitoperationer, eliminerar vi både risken
-
-
-#### 3a Att följa: Transient Testspecifikation
-Vi bygger ett hermetiskt enhetstest i minnet som verifierar geometrisk korrekthet och bitplacering genom att direkt inspektera matrisens inre tillstånd.
-Testsviten kontrollerar strukturella grundbultar såsom separatorer, dark modules och alignment-mönster utan användning av syntetiska spioner.
-Kontroll- och formatbitar valideras vid både låga och höga versionsnivåer för att säkerställa att råbitar skrivs korrekt.
-Vi genomför även en fullständig reversibel verifiering där extraherad payload-data jämförs mot källkodningen för att garantera skanningsbarhet.
-Slutligen säkerställer vi systemisk resiliens genom att bekräfta att tomma strängar och överkapacitet kastar förväntade fel i de faktiska felkanalerna.
+Vi stannar i denna syntes och låser arkitekturen. MÄTTNAD: JA.
 
 
-#### 3b Att följa: Källkodsspecifikation
-Vi skapar nya `qrMatrix.ts` under domänen `motesbryggan_invite för att isolera hela algoritmen för ISO/IEC 18004-matriskonstruktion från befintliga moduler. Filen renodlar internt ansvar genom att separera den geometriska ritlogiken från bitextraheringen. Modulen importerar och koordinerar direkt hjälpfunktioner från `qrFormatAndVersion.ts` och `qrReedSolomon.ts` för att säkerställa att kontroll- och formatstrukturer skrivs deterministiskt. I `index.ts` re-exporterar vi säkert den nya funktionen och tillhörande typer i en renodlad barrel-audit. Hela lösningen underordnas FSD-gränser och radbegränsningar för att garantera långsiktig underhållbarhet utan tredjepartsberoenden.
+#### Diagnostics - Vända om (Session 1) - TCK-MAINT-086
+Det här haveriet blottlägger en djupgående diskrepans mellan våra deklarerade skyddsmekanismer och systemets faktiska körtidsbeteende. Här är tre ortogonala hypoteser om grundorsakerna.
+
+För det första: en Race Condition mellan WebSocket-livscykelns 'onclose'-händelse och 'connect'-löftets upplösning. När felkod 1011 inträffar under handskakningen, kanaktiveringen av reservmodellen krocka med den utgående förfrågans tillståndshantering, vilket gör att löftet varken förkastas eller uppfylls korrekt.
+
+För det andra: Bristande isolering och syntaktisk nedsmutsning i de transienta testerna i Fas 2. Om Gate 3a inte mekaniskt rensar processminnet eller tillåter syntaxuella artefakter att läcka in, kommer AST-granskaren att underkänna bygget baserat på trasiga testtillstånd snarare än på faktisk programkod.
+
+För det tredje: Tillståndsläckage i `liveModelPolicy.ts`. Setet `exhaustedModels` förblir oförändrat över testsviterna, vilket innebär att en modell som markerats som uttömd i ett tidigt skede blockerar all framtida framdrift, vilket leder till omedelbara avbrott i stället för en kontrollerad fallback.
+
+För att pröva dessa hypoteser ställer jag följande epistemiska falsifieringsfråga: Om vi strikt isolerar tillståndshanteringen per testkörning och tvingar WebSocket-anslutningen att genomföra en deterministisk tillståndsverifiering innan några löften tilldelas, upphör då de prematura felavbrotten, och kan vi verifiera att reservmodellerna tar över exakt vid den gräns där resurserna faktiskt är uttömda?
 
 
-#### 3c Att förlikas: Slutgiltigt Byggkontrakt
-Byggkontraktet är godkänt: vi skapar `qrMatrix.ts` för att isolera ISO/IEC 18004-matrisens geometri, maskning och råa format- och versionsbitar. Modulen koordinerar direkt med `qrFormatAndVersion.ts` och `qrReedSolomon.ts`, och vi re-exporterar funktionerna säkert i `src/features/motesbryggan_invite/index.ts`. Fas 2 exekveras strikt webbläsarrent utan nya paket och verifieras in-memory med ett hermetiskt Vitest-test. Genom att strikt följa FSD-gränser och radbegränsningar säkerställer vi full resiliens utan oönskad tillståndspåverkan.
+#### Diagnostics - Förlikas (Session 2) - TCK-MAINT-086
+Det är i spänningsfältet mellan våra högt ställda krav och den krassa verkligheten som vi finner försoning. Haveriet i session ett blottlägger smärtsamma diskrepanser mellan vår arkitektur och körtidens oberäknelighet.
+
+Vi ställde upp tre hypoteser. Först, en möjlig race condition mellan WebSocketens avslutningshändelse och connect-löftets upplösning vid felkod 1011. För det andra, bristande isolering i Fas 2 där syntaktiska artefakter och trasiga tillstånd läcker in och saboterar AST-granskaren. Och för det tredje, tillståndsläckage i liveModelPolicy där utgångna modeller kvarstår i minnet över testsviterna och blockerar framtida fallback.
+
+Vår epistemiska falsifieringsfråga prövade om strikt tillståndsisolering och deterministisk verifiering skulle stoppa de prematura avbrotten. Svaret bekräftar hypoteserna: vi såg direkta assertionsfel och ohanterade löften när fel inträffade.
+
+För att förstå de systemiska bristerna fördjupar vi nu analysen genom att ställa frågan "Varför?" fem steg till.
+Varför uppstår race conditions i WebSocket-hanteringen? Därför att tillståndshanteringen inte är strikt reaktivt kopplad till SwarmEventBus, utan förlitar sig på interna, tillfälliga variabler.
+Varför läcker trasiga testtillstånd in? Därför att testsviten exekveras i samma processminne utan effektivsandlåda, vilket gör att AST-granskaren tvingas tolka korrupta artefakter.
+Varför är exhaustedModels statiska och oföränderliga? Därför att vi saknar en cykelbunden mekanism för att nollställa telemetri utanför applikationskrascher.
+Varför tillåts felblock vara tysta? För att kvalitetsgrinden inte framtvingar en deterministisk felpropagering till EventBus eller gränssnitt.
+Och varför tillåter vi monolitiska processer som överskrider radgränser? På grund av bristande mekanisk styrning och bristfällig modultvingande arkitektur.
+
+Sammanfattningsvis för vår CYCLE_LOG kan vi konstatera: Haveriet orsakades av en fatal koppling mellan WebSocket-handskakning och tillståndshantering, där felaktiga felkoder blockerade fallback-mekanismer. Transient testkod orsakade syntaktisk förorening i Fas 2 och tillståndsläckage i modellen fördärvade regressionssviten.
+
+För att förebygga detta skapar vi nu en isolerad testmiljö, aktiverar strikt AST-kontroll mot tysta catch-block, och mekaniskt nollställer modellstatus per körning. Alla komponenter måste hädanefter garantera felpropagering till EventBus för att bevara systemets integritet.

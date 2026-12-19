@@ -1,0 +1,59 @@
+const exhaustedModels = new Set<string>();
+
+export function resolvePhaseModel(
+  phase: 'chat' | 'code',
+  env: Record<string, string | undefined> = process.env
+): string {
+  if (phase === 'chat') {
+    return env.LIVE_MODEL_CHAT || 'gemini-4-live';
+  } else {
+    return env.LIVE_MODEL || 'gemini-live-1';
+  }
+}
+
+export function getFallbackLiveModel(model: string): string | null {
+  if (model === 'gemini-live-1') return 'gemini-4-live';
+  if (model === 'gemini-4-live') return 'gemini-live-1';
+  return null;
+}
+
+export function isQuota1011Close(code: unknown, reasonOrMsg = ''): boolean {
+  return Number(code) === 1011 || /\b1011\b|quota|resource[_ ]exhausted/i.test(String(reasonOrMsg));
+}
+
+export function activateStickyFallback(failedModel: string): string | null {
+  exhaustedModels.add(failedModel);
+  const fallback = getFallbackLiveModel(failedModel);
+  if (fallback && !exhaustedModels.has(fallback)) {
+    return fallback;
+  }
+  return null;
+}
+
+export function getEffectiveLiveModel(requestedModel: string): string {
+  if (exhaustedModels.has(requestedModel)) {
+    const fallback = getFallbackLiveModel(requestedModel);
+    if (fallback && !exhaustedModels.has(fallback)) {
+      return fallback;
+    }
+  }
+  return requestedModel;
+}
+
+export function resetLiveModelFallback(): void {
+  exhaustedModels.clear();
+}
+
+export function shouldResetIdleTimer(msg: any, delta = ''): boolean {
+  if (Boolean(delta)) return true;
+  if (Boolean(msg?.serverContent?.outputTranscription?.text)) return true;
+  if (Boolean(msg?.serverContent?.modelTurn?.parts?.some((p: any) => Boolean(p?.text)))) return true;
+  if (msg?.serverContent?.generationComplete === true) return true;
+  return false;
+}
+
+export function shouldResetReconnectAttempts(msg: any, delta = ''): boolean {
+  if (shouldResetIdleTimer(msg, delta)) return true;
+  if (Boolean(msg?.toolCall?.functionCalls?.length)) return true;
+  return false;
+}

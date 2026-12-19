@@ -10,6 +10,7 @@ import fs from 'fs';
 import path from 'path';
 import ts from 'typescript';
 import { runGate2cCheck } from '../lib/gate2cGuard.js';
+import { validateTestFileSyntax } from '../lib/gate3aSyntaxGuard.js';
 
 const ROOT_DIR = process.cwd();
 const args = process.argv.slice(2);
@@ -29,12 +30,17 @@ if (args.includes('--check-alibi')) {
     process.exit(1);
   }
 
-  console.log(`🔒 [Gate 3a AST] Granskar testfil mot alibi-mönster: ${targetFile}`);
-  const reqIdx = args.indexOf('--require-calls');
-  const requiredCalls = reqIdx !== -1 && args[reqIdx + 1] ? args[reqIdx + 1].split(',').filter(Boolean) : [];
-  const calledFns = new Set();
   const fullPath = path.resolve(ROOT_DIR, targetFile);
   const content = fs.readFileSync(fullPath, 'utf-8');
+
+  console.log(`🔒 [Gate 3a AST] Granskar testfil mot alibi-mönster: ${targetFile}`);
+  const syntaxResult = validateTestFileSyntax(content, targetFile);
+  if (!syntaxResult.valid) {
+    console.error(`❌ GATE 3a BROTT (SYNTAXFEL) i ${targetFile}:`);
+    console.error(syntaxResult.errors.join('\n'));
+    process.exit(1);
+  }
+
   const sf = ts.createSourceFile(fullPath, content, ts.ScriptTarget.Latest, true);
 
   let hasSpies = false;
@@ -44,6 +50,13 @@ if (args.includes('--check-alibi')) {
   let hasIllegalFsRead = false;
   let hasForbiddenPortFactoryMock = false;
   let forbiddenPortFactoryName = '';
+  let calledFns = new Set();
+  const requiredCalls = [];
+  const requiredCallsIndex = args.indexOf('--require-calls');
+  if (requiredCallsIndex !== -1 && requiredCallsIndex + 1 < args.length) {
+    const rawCalls = args[requiredCallsIndex + 1];
+    rawCalls.split(',').forEach(c => requiredCalls.push(c.trim()));
+  }
   const PORT_FACTORIES = ['skapaAvsiktsport', 'skapaProvningsport', 'skapaKonstruktionsport', 'skapaBesiktningsport'];
   const isDirectFactoryTest = PORT_FACTORIES.some(pf => targetFile.toLowerCase().includes(pf.toLowerCase().replace('skapa', '')));
 

@@ -7,6 +7,7 @@ import { getFeatureIndexText, appendCycleLog, runMicroChannel } from './lib/chan
 import { hanteraKonstruktivKritik } from './lib/critiqueTriage.js';
 import { exekveraFas1Sweep } from './lib/fas1Sweep.js';
 import { korFas2Loop } from './lib/fas2Loop.js';
+import { resolvePhaseModel } from './lib/liveModelPolicy.js';
 import { codegenTools, createFas2ToolExecutor, isFas2Complete, getFas2FollowupPrompt } from './lib/fas2Tooling.js';
 import { konsolideraTest, synkaDomanBarrel, uppdateraFeatureIndex, uppdateraBiljettstatus, hanteraTrepunktsbesiktning, genomforGitCommitPush, saneraSkordadLegacy } from './lib/fas3Consolidation.js';
 import { getCompactTicketWindow, validateTicketScope } from './lib/ticketAndAnchor.js';
@@ -18,7 +19,8 @@ const SI_PATH = path.join(ROOT_DIR, 'doc', 'SI_v10.5.md');
 const TICKETS_PATH = path.join(ROOT_DIR, 'doc', 'TICKETS.md');
 const IMPROVEMENTS_PATH = path.join(ROOT_DIR, 'doc', 'PROCESS_IMPROVEMENTS.md');
 
-const MODEL_NAME = process.env.LIVE_MODEL || process.env.GEMINI_MODEL || 'gemini-4-live';
+const CHAT_MODEL = resolvePhaseModel('chat');
+const CODE_MODEL = resolvePhaseModel('code');
 const API_KEY = process.env.GEMINI_API_KEY;
 
 if (!API_KEY) {
@@ -60,7 +62,7 @@ async function main() {
   }
 
   console.log(`\n🚀 OUTREACH COORDINATION ENGINE v10.5 – STARTAR BYGG: ${ticketId}`);
-  console.log(`📌 Aktiv Live-modell: ${MODEL_NAME}`);
+  console.log(`📌 Aktiva modeller: Chat=${CHAT_MODEL}, Code=${CODE_MODEL}`);
 
   const ticketPath = ticketId === 'PROMPT'
     ? path.join(ROOT_DIR, 'PROMPT.md')
@@ -85,7 +87,7 @@ async function main() {
   console.log(`🎯 Måldomän: ${isMaint ? 'scripts/ & doc/ (Underhåll)' : `src/features/${targetDomain}/`}\n`);
   try { execSync('node scripts/update-tickets.js', { cwd: ROOT_DIR }); } catch {}
 
-  fs.writeFileSync(CYCLE_LOG_PATH, `# BYGGCYKEL LOGG: ${ticketId}\n**Starttid:** ${new Date().toISOString()}\n**Modell:** ${MODEL_NAME}\n\n---\n### INITIAL PROMPT\n\`\`\`\n${ticketPrompt}\n\`\`\`\n`, 'utf-8');
+  fs.writeFileSync(CYCLE_LOG_PATH, `# BYGGCYKEL LOGG: ${ticketId}\n**Starttid:** ${new Date().toISOString()}\n**Chat-modell:** ${CHAT_MODEL}\n**Code-modell:** ${CODE_MODEL}\n\n---\n### INITIAL PROMPT\n\`\`\`\n${ticketPrompt}\n\`\`\`\n`, 'utf-8');
 
   const domainDir = path.join(ROOT_DIR, 'src', 'features', targetDomain);
   const testExt = (targetDomain === 'a2ui' || ticketPrompt.includes('.tsx') || ticketPrompt.includes('React')) ? 'tsx' : 'ts';
@@ -119,7 +121,7 @@ async function main() {
   const recentTickets = fs.existsSync(TICKETS_PATH) ? getCompactTicketWindow(fs.readFileSync(TICKETS_PATH, 'utf-8'), 5) : '';
   const startAnchor = `BILJETT: ${ticketId}\nDOMÄN: ${targetDomain}\n${recentTickets}\nKONTRAKT:\n${ticketPrompt}`;
 
-  const planContract = await exekveraFas1Sweep(ai, MODEL_NAME, ticketPrompt, systemInstruction, startAnchor, isMaint, appendCycleLog);
+  const planContract = await exekveraFas1Sweep(ai, CHAT_MODEL, ticketPrompt, systemInstruction, startAnchor, isMaint, appendCycleLog);
 
   console.log('\n### FAS 2: KÄLLKODSEXEKVERING\n');
   const codeSaved = { value: false };
@@ -130,7 +132,7 @@ async function main() {
 
   await korFas2Loop(
     ai,
-    MODEL_NAME,
+    CODE_MODEL,
     isMaint,
     targetDomain,
     `BILJETTKONTRAKT:\n${ticketPrompt}\n\nBYGGKONTRAKT:\n${planContract}`,
@@ -159,7 +161,7 @@ async function main() {
 
   if (!process.argv.includes('--kritik-iter')) {
     const cycleSummary = fs.existsSync(CYCLE_LOG_PATH) ? fs.readFileSync(CYCLE_LOG_PATH, 'utf-8').slice(-4000) : ticketId;
-    const kritikText = await runMicroChannel(ai, MODEL_NAME, 'Att vända om', 'Granska byggcykeln och formulera eventuell konstruktiv kritik (eller svara INGEN).', cycleSummary, systemInstruction);
+    const kritikText = await runMicroChannel(ai, CHAT_MODEL, 'Att vända om', 'Granska byggcykeln och formulera eventuell konstruktiv kritik (eller svara INGEN).', cycleSummary, systemInstruction);
     if (kritikText && !kritikText.includes('INGEN')) {
       hanteraKonstruktivKritik(kritikText, IMPROVEMENTS_PATH);
     }

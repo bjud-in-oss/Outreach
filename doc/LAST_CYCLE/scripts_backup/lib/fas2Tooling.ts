@@ -5,6 +5,7 @@ import { applySourcePatch } from '../drivers/patchMutator.js';
 import { executeInspection } from './channelRunner.js';
 import { getLineLimitForFile } from './sizeGate.js';
 import { assertFas2WriteScope } from './fas2ScopeGuard.js';
+import { validateTestFileSyntax } from './gate3aSyntaxGuard.js';
 
 export { assertFas2WriteScope };
 const ROOT_DIR = process.cwd();
@@ -105,14 +106,12 @@ export function createFas2ToolExecutor(
 
       checkForDuplicateExports(args.code, rel);
 
-      const transpileResult = ts.transpileModule(args.code, {
-        fileName: rel,
-        compilerOptions: { target: ts.ScriptTarget.ES2022, reportDiagnostics: true, allowJs: true }
-      });
-
-      if (transpileResult.diagnostics && transpileResult.diagnostics.length > 0) {
-         const diag = transpileResult.diagnostics[0];
-         throw new Error(`Syntaxfel i ny kod: ${typeof diag.messageText === 'string' ? diag.messageText : diag.messageText.messageText}`);
+      const relExt = path.extname(rel).toLowerCase();
+      if (['.ts', '.tsx', '.js', '.jsx'].includes(relExt)) {
+        const syntaxCheck = validateTestFileSyntax(args.code, rel);
+        if (!syntaxCheck.valid) {
+          throw new Error(syntaxCheck.errors.join('; '));
+        }
       }
 
       const newLines = args.code.split('\n').length;
@@ -147,14 +146,12 @@ export function createFas2ToolExecutor(
 
       checkForDuplicateExports(patchedContent, rel);
 
-      const transpileResult = ts.transpileModule(patchedContent, {
-        fileName: rel,
-        compilerOptions: { target: ts.ScriptTarget.ES2022, reportDiagnostics: true, allowJs: true }
-      });
-
-      if (transpileResult.diagnostics && transpileResult.diagnostics.length > 0) {
-         const diag = transpileResult.diagnostics[0];
-         throw new Error(`Syntaxfel i patchad kod: ${typeof diag.messageText === 'string' ? diag.messageText : diag.messageText.messageText}`);
+      const relExt = path.extname(rel).toLowerCase();
+      if (['.ts', '.tsx', '.js', '.jsx'].includes(relExt)) {
+        const syntaxCheck = validateTestFileSyntax(patchedContent, rel);
+        if (!syntaxCheck.valid) {
+          throw new Error(syntaxCheck.errors.join('; '));
+        }
       }
 
       const newLines = patchedContent.split('\n').length;

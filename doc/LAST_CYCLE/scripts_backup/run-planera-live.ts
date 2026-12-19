@@ -170,6 +170,7 @@ async function main() {
   }
 
   genomforGitCommitPush(isMaint, ticketId, targetDomain);
+  try { execSync('node scripts/export-repomix.js', { stdio: 'inherit', cwd: ROOT_DIR }); } catch (e: any) { console.warn('⚠️ [REPOMIX]:', e?.message || e); }
 }
 
 main().catch((err) => {
