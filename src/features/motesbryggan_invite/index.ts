@@ -6,5 +6,3 @@ export * from './utils/qrMatrix';
 export * from './utils/localQrSvg';
 export * from './contracts/relayAndAuthSchema';
 export * from './services/firebaseInviteRelay';
-export * from './contracts/vapidPushSchema';
-export * from './services/vapidPushRelay';

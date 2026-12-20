@@ -99,11 +99,6 @@ Min konstruktiva kritik är att vi måste sluta betrakta testisolering som en va
 * Efter att ha granskat byggcykelns diagnostik och de upprepade kontraktsbrotten framträder ett tydligt mönster av systemisk skuld. Att förlita sig på efterhandskontroller för auktorisation och lämna validering frikopplad från datamodellerna skapar en falsk trygghet.
 
 Den konstruktiva kritiken är att vi måste upphöra med att behandla säkerhet som ett separat lager. Varje ingående session måste omedelbart genomgå strikt typomvandling och invariantkontroll vid gränsnittet. Omvandla systemets principer till oförhandlingsbara krav i AST-skannern, så att varje tillåten avvikelse omedelbart bryter bygget och tvingar fram rening. Inga undantag får tillåtas dölja fundamentala brister i kontraktet.
-* Granskning av byggcykeln visar på en arkitektonisk spänning mellan efemär minneshantering och persistens via Firebase REST.
-
-Min konstruktiva kritik är att vi måste säkerställa att gränsdragningen för Zon 1 är absolut. När relätjänsten i `vapidPushRelay.ts` hanterar matchning och läskvitton får ingen temporär data läcka till extern lagring som bryter mot anonymitetskraven.
-
-Vidare måste vi strikt övervaka modulens radlängd för att inte överskrida gränsen på 250 rader och därmed tvingas till oplanerad modulär expansion i ett för sent skede.
 ## 3. Avvisade & Vederlagda Förslag
 
 ---
