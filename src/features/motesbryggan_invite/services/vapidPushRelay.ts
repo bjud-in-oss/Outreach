@@ -28,10 +28,11 @@ export function createVapidPushRelayService(options: {
       const createdAtMs = validated.createdAtMs ?? ts;
       const expiresAtMs = validated.expiresAtMs ?? (createdAtMs + DEFAULT_PUSH_SUBSCRIPTION_TTL_MS);
       const id = validated.id || Math.random().toString(36).substring(2, 11);
+      const audienceFilter = validated.audienceFilter ?? 'alla';
       const sub = AnonymousPushSubscriptionSchema.parse({
         id, endpoint: validated.endpoint, keys: validated.keys, selectedAreas: validated.selectedAreas,
         includeCitywidePhoneMeetings: validated.includeCitywidePhoneMeetings, watchedInviteIds: validated.watchedInviteIds,
-        reminderOptIn: validated.reminderOptIn, createdAtMs, expiresAtMs,
+        reminderOptIn: validated.reminderOptIn, audienceFilter, createdAtMs, expiresAtMs,
       });
       await store.putSubscription(sub);
       eventBus?.emit('motesbryggan.push.subscribed', { id: sub.id, endpoint: sub.endpoint, createdAtMs: sub.createdAtMs, expiresAtMs: sub.expiresAtMs });
@@ -70,11 +71,21 @@ export function createVapidPushRelayService(options: {
           matches.push(sub);
           continue;
         }
-        if (reason === 'ny_inbjudan') {
-          if (sub.selectedAreas.includes(invite.area) || (invite.meetingMode === 'telefon_5_min' && sub.includeCitywidePhoneMeetings)) {
-            matches.push(sub);
+        if (reason !== 'ny_inbjudan') {
+          continue;
+        }
+        if (!sub.selectedAreas.includes(invite.area) && !(invite.meetingMode === 'telefon_5_min' && sub.includeCitywidePhoneMeetings)) {
+          continue;
+        }
+        if (invite.audience !== 'alla' && sub.audienceFilter !== 'alla') {
+          if (sub.audienceFilter === 'kvinnor' && invite.audience !== 'kvinnor_eller_par') {
+            continue;
+          }
+          if (sub.audienceFilter === 'man' && invite.audience !== 'man_eller_par') {
+            continue;
           }
         }
+        matches.push(sub);
       }
       return matches;
     },

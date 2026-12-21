@@ -113,6 +113,9 @@ Ni har valt att placera valideringsgrinden
 * Byggcykeln uppvisar en sund analytisk mognad genom att metodiskt falsifiera hypoteser kring tillståndsläkage. Det är lovvärt att analysen inte stannar vid symptom, utan blottlägger den systemiska bristen i att behandla diskreta filterdimensioner som additiva listor istället för exklusiva kontrakt.
 
 Min konstruktiva kritik inför fas2 är att den kommande omstruktureringen av matchningsfunktionen inte får förlita sig enbart på procedurell kontroll, såsom tidiga *returns* eller *continues*. För att uppnå sann resiliens och eliminera arkitektonisk skuld kräver jag att ni inför mekaniska invarianser i datamodellen – exempelvis genom strikt typseparation eller diskriminerande unioner – som omöjliggör överlappande tillstånd. Säkerställ att det transienta testet inte bara verifierar den enskilda korrigeringen, utan även demonstrerar att systemet kraschar deterministiskt vid brott mot dessa nya exklusiva kontrakt.
+* En granskning av byggkontraktet blottlägger en potentiell risk för kodmonolitisering. Att införa en explicit tillståndsmaskin och prioriteringsdekorerare direkt i vapidPushRelay.ts, samtidigt som man strikt håller sig till en enskild fil, skapar stor risk att överskrida radbudgeten på 250 rader. Detta motverkar principen om modulär expansion (Väg 2) och gör underhållet svårare.
+
+För att bevara resiliensen utan att belasta tjänsten, bör filtreringslogik och tillstånds hantering brytas ut till dedikerade hjälpmoduler inom domänen. Låt relay-tjänsten förbli tunn och låt strategierna leva i egna, testbara filer.
 ## 3. Avvisade & Vederlagda Förslag
 
 ---
