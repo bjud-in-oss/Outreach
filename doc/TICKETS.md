@@ -95,6 +95,7 @@
 - [ ] **TCK-MAINT-002** (READY): Tillfredsställ Gate 2c i bidiLiveRunner.ts -> Se `doc/.TICKETS/TCK-MAINT-002.md`
 - [ ] **TCK-TEST-001** (READY): Verifiera v10.4 Livscykeln -> Se `doc/.TICKETS/TCK-TEST-001.md`
 - [x] **TCK-075C1** (VERIFIED) (READY): Handboksanpassat sällskapskrav (audience) & anonymt filter i inviteSchema & vapidPushSchema -> Se `doc/.TICKETS/TCK-075C1.md`
+- [ ] **TCK-075C2** (READY): Koppla anonymt audienceFilter i vapidPushRelay.ts (Handbok 2.3.3 & 2.4.5) -> Se `doc/.TICKETS/TCK-075C2.md`
 - [x] **TCK-075B3** (VERIFIED): Typkorrekt InviteCard/isInviteExpired-import & strikt Zod-validering i vapidPushRelay.ts -> Se `doc/.TICKETS/TCK-075B3.md`
 - [x] **TCK-075B2** (VERIFIED): Asynkron VAPID Web Push-relätjänst, läskvitton & snooze (Del 2/2) -> Se `doc/.TICKETS/TCK-075B2.md`
 - [x] **TCK-075B1** (VERIFIED): Anonyma VAPID Web Push-kontrakt & asynkron Firebase/RAM-store (Del 1/2) -> Se `doc/.TICKETS/TCK-075B1.md`
