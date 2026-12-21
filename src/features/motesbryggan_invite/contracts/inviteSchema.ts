@@ -34,6 +34,36 @@ export const INVITE_PURPOSE_LABELS: Record<InvitePurpose, string> = {
   hjalpa_andra: 'Hjälpa andra',
 };
 
+export const INVITE_AUDIENCES = [
+  'alla',
+  'kvinnor_eller_par',
+  'man_eller_par',
+] as const;
+
+export const InviteAudienceSchema = z.enum(INVITE_AUDIENCES);
+export type InviteAudience = z.infer<typeof InviteAudienceSchema>;
+
+export const INVITE_AUDIENCE_LABELS: Record<InviteAudience, string> = {
+  alla: 'Alla välkomna (även familj / par)',
+  kvinnor_eller_par: 'Syster (18+) eller gift par',
+  man_eller_par: 'Bror (18+) eller gift par',
+};
+
+export const AUDIENCE_FILTERS = [
+  'alla',
+  'kvinnor',
+  'man',
+] as const;
+
+export const AudienceFilterSchema = z.enum(AUDIENCE_FILTERS);
+export type AudienceFilter = z.infer<typeof AudienceFilterSchema>;
+
+export const AUDIENCE_FILTER_LABELS: Record<AudienceFilter, string> = {
+  alla: 'Visa alla',
+  kvinnor: 'Systrar / kvinnor & alla',
+  man: 'Bröder / män & alla',
+};
+
 export const MEETING_MODES = [
   'telefon_5_min',
   'video',
@@ -62,6 +92,7 @@ export interface InviteEventEmitter {
 const inviteCardBaseFields = {
   purpose: InvitePurposeSchema,
   meetingMode: MeetingModeSchema.default('telefon_5_min'),
+  audience: InviteAudienceSchema.default('alla'),
   area: GoteborgAreaSchema,
   generalSpot: z.string().max(80).optional(),
   greeting: z.string().min(1).max(240),
@@ -75,6 +106,7 @@ const inviteCardBaseFields = {
 const inviteCardCreateInputBase = z.object({
   purpose: InvitePurposeSchema,
   meetingMode: MeetingModeSchema.default('telefon_5_min').optional(),
+  audience: InviteAudienceSchema.default('alla').optional(),
   area: GoteborgAreaSchema,
   generalSpot: z.string().max(80).optional(),
   greeting: z.string().min(1).max(240),
@@ -100,6 +132,7 @@ export type InviteCard = z.infer<typeof InviteCardSchema>;
 
 export const AreaFilterPreferenceSchema = z.object({
   selectedAreas: z.array(GoteborgAreaSchema),
+  audienceFilter: AudienceFilterSchema.default('alla'),
   includeCitywidePhoneMeetings: z.boolean().default(true),
   language: InviteLanguageSchema.default('sv'),
   highContrast: z.boolean().default(false),
@@ -127,6 +160,7 @@ export function createInviteCard(
     expiresAtMs: validatedInput.expiresAtMs ?? computeInviteExpiresAt(validatedInput.startsAtMs),
     id,
     meetingMode: validatedInput.meetingMode ?? 'telefon_5_min',
+    audience: validatedInput.audience ?? 'alla',
     status: 'aktiv',
   };
 
@@ -137,6 +171,7 @@ export function createInviteCard(
     area: finalCard.area,
     purpose: finalCard.purpose,
     meetingMode: finalCard.meetingMode,
+    audience: finalCard.audience,
     expiresAtMs: finalCard.expiresAtMs,
   });
 

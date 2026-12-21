@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { GoteborgAreaSchema } from './inviteSchema';
+import { AudienceFilterSchema, GoteborgAreaSchema } from './inviteSchema';
 
 export const DEFAULT_PUSH_SUBSCRIPTION_TTL_MS = 5_184_000_000;
 export const MIN_REMINDER_INTERVAL_MINUTES = 5;
@@ -29,6 +29,7 @@ export const AnonymousPushSubscriptionInputSchema = z.object({
   }),
   keys: VapidKeysSchema,
   selectedAreas: z.array(GoteborgAreaSchema).default([]),
+  audienceFilter: AudienceFilterSchema.default('alla'),
   includeCitywidePhoneMeetings: z.boolean().default(true),
   watchedInviteIds: z.array(z.string()).default([]),
   reminderOptIn: ReminderOptInSchema.default({ enabled: false, intervalMinutes: 15 }),
@@ -45,6 +46,7 @@ export const AnonymousPushSubscriptionSchema = z.object({
   }),
   keys: VapidKeysSchema,
   selectedAreas: z.array(GoteborgAreaSchema).default([]),
+  audienceFilter: AudienceFilterSchema.default('alla'),
   includeCitywidePhoneMeetings: z.boolean().default(true),
   watchedInviteIds: z.array(z.string()).default([]),
   reminderOptIn: ReminderOptInSchema,
@@ -58,6 +60,7 @@ export type AnonymousPushSubscription = z.infer<typeof AnonymousPushSubscription
 
 export const PushPreferencePatchSchema = z.object({
   selectedAreas: z.array(GoteborgAreaSchema).optional(),
+  audienceFilter: AudienceFilterSchema.optional(),
   includeCitywidePhoneMeetings: z.boolean().optional(),
   watchedInviteIds: z.array(z.string()).optional(),
   reminderOptIn: ReminderOptInSchema.optional(),
