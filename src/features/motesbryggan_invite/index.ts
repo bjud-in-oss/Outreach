@@ -9,6 +9,3 @@ export * from './services/firebaseInviteRelay';
 export * from './contracts/vapidPushSchema';
 export * from './services/firebasePushStore';
 export * from './services/vapidPushRelay';
-export * from './utils/i18nDomainLabels';
-export * from './utils/i18nDictionary';
-export * from './utils/calendarAndSchedule';
