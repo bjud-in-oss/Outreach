@@ -8,3 +8,4 @@ export * from './contracts/relayAndAuthSchema';
 export * from './services/firebaseInviteRelay';
 export * from './contracts/vapidPushSchema';
 export * from './services/firebasePushStore';
+export * from './services/vapidPushRelay';

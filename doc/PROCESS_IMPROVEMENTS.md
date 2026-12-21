@@ -104,6 +104,9 @@ Den konstruktiva kritiken är att vi måste upphöra med att behandla säkerhet 
 Konstruktiv kritik för nästa fas: När ni implementerar separationsprincipen mellan schema och lagringsadaptrar, var extremt noga med att feltyper i Zod-valideringen översätts till explicita feldomäner så att de aldrig sväljs eller misstas för nätverksproblem.
 
 Status: GODKÄND MED SKULD.
+* Efter granskning av byggcykeln uppmärksammar jag en potentiell sårbarhet i ansvarsfördelningen. Att strikt delegera rensning av utgångna data till det underliggande lagret utan att garantera att `vapidPushRelayService` aktivt orkestrerar och verifierar denna livscykel, skapar en risk för latenta tillståndsläckage vid hög frekvens.
+
+För att upprätthålla vårt krav på absolut mekanisk pålitlighet måste vi säkerställa att relätjänsten själv innehåller explicita kontroller för att tvinga fram rensning och validering vid varje anropscykel, så att inget tillstånd blir förlegat eller inkonsekvent. I övrigt möter förslaget våra krav.
 ## 3. Avvisade & Vederlagda Förslag
 
 ---

@@ -356,6 +356,7 @@
         "index.ts",
         "services/firebaseInviteRelay.ts",
         "services/firebasePushStore.ts",
+        "services/vapidPushRelay.ts",
         "utils/inviteLinksAndIcs.ts",
         "utils/localQrSvg.ts",
         "utils/qrFormatAndVersion.ts",
@@ -418,6 +419,7 @@
         "createInviteCard",
         "createInviteRelayService",
         "createQrMatrix",
+        "createVapidPushRelayService",
         "detectSmsPlatform",
         "encodeQrCodewords",
         "encodeQrPayload",
@@ -465,7 +467,8 @@
         "QrVersionSpec",
         "ReminderOptIn",
         "SendSmsCodeFn",
-        "VapidKeys"
+        "VapidKeys",
+        "VapidPushRelayService"
       ]
     },
     "path": {
