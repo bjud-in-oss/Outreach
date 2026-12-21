@@ -3,7 +3,6 @@ import { z } from 'zod';
 export const GOTEBORG_AREAS = [
   'Tjörn & Stenungsund',
   'Kungälv',
-  'Göteborg / Centrum',
   'Gråbo & Olofstorp',
   'Angered & Hjällbo',
   'Kortedala Norra',
@@ -14,6 +13,7 @@ export const GOTEBORG_AREAS = [
   'Sävedalen / Partille Norra',
   'Furulund / Partille Södra',
   'Kålltorp / Olskroken & Bagaregården',
+  'Landvetter & Härryda',
 ] as const;
 
 export const GoteborgAreaSchema = z.enum(GOTEBORG_AREAS);
@@ -32,34 +32,6 @@ export const INVITE_PURPOSE_LABELS: Record<InvitePurpose, string> = {
   vara_en_van: 'Vara en vän',
   fa_naring_av_guds_ord: 'Få näring av Guds ord',
   hjalpa_andra: 'Hjälpa andra',
-};
-
-export const INVITE_AUDIENCES = [
-  'alla',
-  'kvinnor_eller_par',
-  'man_eller_par',
-] as const;
-export const InviteAudienceSchema = z.enum(INVITE_AUDIENCES);
-export type InviteAudience = z.infer<typeof InviteAudienceSchema>;
-
-export const INVITE_AUDIENCE_LABELS: Record<InviteAudience, string> = {
-  alla: 'Alla välkomna (även familj / par)',
-  kvinnor_eller_par: 'Syster (18+) eller gift par',
-  man_eller_par: 'Bror (18+) eller gift par',
-};
-
-export const AUDIENCE_FILTERS = [
-  'alla',
-  'kvinnor',
-  'man',
-] as const;
-export const AudienceFilterSchema = z.enum(AUDIENCE_FILTERS);
-export type AudienceFilter = z.infer<typeof AudienceFilterSchema>;
-
-export const AUDIENCE_FILTER_LABELS: Record<AudienceFilter, string> = {
-  alla: 'Visa alla',
-  kvinnor: 'Systrar / kvinnor & alla',
-  man: 'Bröder / män & alla',
 };
 
 export const MEETING_MODES = [
@@ -91,7 +63,6 @@ const inviteCardBaseFields = {
   purpose: InvitePurposeSchema,
   meetingMode: MeetingModeSchema.default('telefon_5_min'),
   area: GoteborgAreaSchema,
-  audience: InviteAudienceSchema.default('alla'),
   generalSpot: z.string().max(80).optional(),
   greeting: z.string().min(1).max(240),
   startsAtMs: z.number().int().positive(),
@@ -105,7 +76,6 @@ const inviteCardCreateInputBase = z.object({
   purpose: InvitePurposeSchema,
   meetingMode: MeetingModeSchema.default('telefon_5_min').optional(),
   area: GoteborgAreaSchema,
-  audience: InviteAudienceSchema.default('alla').optional(),
   generalSpot: z.string().max(80).optional(),
   greeting: z.string().min(1).max(240),
   startsAtMs: z.number().int().positive(),
@@ -134,7 +104,6 @@ export const AreaFilterPreferenceSchema = z.object({
   language: InviteLanguageSchema.default('sv'),
   highContrast: z.boolean().default(false),
   watchedInviteIds: z.array(z.string()).default([]),
-  audienceFilter: AudienceFilterSchema.default('alla'),
 }).strict();
 export type AreaFilterPreference = z.infer<typeof AreaFilterPreferenceSchema>;
 
@@ -158,7 +127,6 @@ export function createInviteCard(
     expiresAtMs: validatedInput.expiresAtMs ?? computeInviteExpiresAt(validatedInput.startsAtMs),
     id,
     meetingMode: validatedInput.meetingMode ?? 'telefon_5_min',
-    audience: validatedInput.audience ?? 'alla',
     status: 'aktiv',
   };
 
@@ -169,7 +137,6 @@ export function createInviteCard(
     area: finalCard.area,
     purpose: finalCard.purpose,
     meetingMode: finalCard.meetingMode,
-    audience: finalCard.audience,
     expiresAtMs: finalCard.expiresAtMs,
   });
 
