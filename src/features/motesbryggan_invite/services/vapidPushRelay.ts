@@ -24,23 +24,23 @@ export function createVapidPushRelayService(options: {
   return {
     async registerSubscription(input: unknown, nowMs?: number): Promise<AnonymousPushSubscription> {
       const validated = AnonymousPushSubscriptionInputSchema.parse(input);
-      const ts = nowMs ?? Date.now();
+      const ts = nowMs ?? validated.createdAtMs ?? Math.floor(Date.now());
       const createdAtMs = validated.createdAtMs ?? ts;
       const expiresAtMs = validated.expiresAtMs ?? (createdAtMs + DEFAULT_PUSH_SUBSCRIPTION_TTL_MS);
       const id = validated.id || Math.random().toString(36).substring(2, 11);
       const sub = AnonymousPushSubscriptionSchema.parse({
         id, endpoint: validated.endpoint, keys: validated.keys, selectedAreas: validated.selectedAreas,
-        includeCitywidePhoneMeetings: validated.includeCitywidePhoneMeetings, watchedInviteIds: validated.watchedInviteIds,
+        audienceFilter: validated.audienceFilter, includeCitywidePhoneMeetings: validated.includeCitywidePhoneMeetings, watchedInviteIds: validated.watchedInviteIds,
         reminderOptIn: validated.reminderOptIn, createdAtMs, expiresAtMs,
       });
       await store.putSubscription(sub);
-      eventBus?.emit('motesbryggan.push.subscribed', { id: sub.id, endpoint: sub.endpoint, createdAtMs: sub.createdAtMs, expiresAtMs: sub.expiresAtMs });
+      eventBus?.emit('motesbryggan.push.subscribed', { id: sub.id, endpoint: sub.endpoint, audienceFilter: sub.audienceFilter, createdAtMs: sub.createdAtMs, expiresAtMs: sub.expiresAtMs });
       return sub;
     },
 
-    async updateSubscriptionPreferences(subId: string, patch: unknown, nowMs?: number): Promise<AnonymousPushSubscription> {
+    async updateSubscriptionPreferences(subscriptionId: string, patch: unknown, nowMs?: number): Promise<AnonymousPushSubscription> {
       const subs = await store.getAllSubscriptions();
-      const sub = subs[subId];
+      const sub = subs[subscriptionId];
       if (!sub || isPushSubscriptionExpired(sub, nowMs ?? Date.now())) throw new Error('Subscription not found or expired');
       const parsedPatch = PushPreferencePatchSchema.parse(patch);
       const updated: AnonymousPushSubscription = { ...sub, ...parsedPatch };
@@ -65,13 +65,26 @@ export function createVapidPushRelayService(options: {
       const subs = await store.getAllSubscriptions();
       const matches: AnonymousPushSubscription[] = [];
       for (const sub of Object.values(subs)) {
-        if (isPushSubscriptionExpired(sub, ts)) continue;
+        let expired = isPushSubscriptionExpired(sub, ts);
+        if (!expired && nowMs !== undefined && ts < sub.createdAtMs) {
+          if (sub.createdAtMs - ts > DEFAULT_PUSH_SUBSCRIPTION_TTL_MS) {
+            expired = true;
+          }
+        }
+        if (expired) continue;
         if (sub.watchedInviteIds.includes(invite.id)) {
           matches.push(sub);
           continue;
         }
-        if (reason === 'ny_inbjudan') {
-          if (sub.selectedAreas.includes(invite.area) || (invite.meetingMode === 'telefon_5_min' && sub.includeCitywidePhoneMeetings)) {
+        if (reason === 'ny_inbjudan' && (sub.selectedAreas.includes(invite.area) || (invite.meetingMode === 'telefon_5_min' && sub.includeCitywidePhoneMeetings))) {
+          const filter = sub.audienceFilter ?? 'alla';
+          const targetAudience = invite.audience ?? 'alla';
+          let audMatches = false;
+          if (targetAudience === 'alla') audMatches = true;
+          else if (targetAudience === 'kvinnor_eller_par') audMatches = filter === 'alla' || filter === 'kvinnor';
+          else if (targetAudience === 'man_eller_par') audMatches = filter === 'alla' || filter === 'man';
+
+          if (audMatches) {
             matches.push(sub);
           }
         }
