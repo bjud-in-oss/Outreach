@@ -1,9 +1,9 @@
 import {
-  AnonymousPushSubscription, AnonymousPushSubscriptionInputSchema, DEFAULT_PUSH_SUBSCRIPTION_TTL_MS,
-  InviteCard, PushNotificationPayload, PushPreferencePatchSchema, PushReadReceipt,
-  buildPushNotificationPayload, isPushSubscriptionExpired,
+  AnonymousPushSubscription, AnonymousPushSubscriptionInputSchema, AnonymousPushSubscriptionSchema,
+  DEFAULT_PUSH_SUBSCRIPTION_TTL_MS, PushNotificationPayload, PushPreferencePatchSchema, PushReadReceipt,
+  PushReadReceiptSchema, buildPushNotificationPayload, isPushSubscriptionExpired,
 } from '../contracts/vapidPushSchema';
-import { InviteEventEmitter } from '../contracts/inviteSchema';
+import { InviteCard, InviteEventEmitter, isInviteExpired } from '../contracts/inviteSchema';
 import { PushSubscriptionStore } from './firebasePushStore';
 
 export interface VapidPushRelayService {
@@ -28,11 +28,11 @@ export function createVapidPushRelayService(options: {
       const createdAtMs = validated.createdAtMs ?? ts;
       const expiresAtMs = validated.expiresAtMs ?? (createdAtMs + DEFAULT_PUSH_SUBSCRIPTION_TTL_MS);
       const id = validated.id || Math.random().toString(36).substring(2, 11);
-      const sub: AnonymousPushSubscription = {
+      const sub = AnonymousPushSubscriptionSchema.parse({
         id, endpoint: validated.endpoint, keys: validated.keys, selectedAreas: validated.selectedAreas,
         includeCitywidePhoneMeetings: validated.includeCitywidePhoneMeetings, watchedInviteIds: validated.watchedInviteIds,
         reminderOptIn: validated.reminderOptIn, createdAtMs, expiresAtMs,
-      };
+      });
       await store.putSubscription(sub);
       eventBus?.emit('motesbryggan.push.subscribed', { id: sub.id, endpoint: sub.endpoint, createdAtMs: sub.createdAtMs, expiresAtMs: sub.expiresAtMs });
       return sub;
@@ -82,11 +82,11 @@ export function createVapidPushRelayService(options: {
     async recordReadReceipt(params: {
       notificationId: string; inviteId: string; subscriptionId: string; acknowledgedAtMs: number; expiresAtMs: number;
     }): Promise<PushReadReceipt> {
-      const receipt: PushReadReceipt = {
+      const receipt = PushReadReceiptSchema.parse({
         receiptKey: `${params.notificationId}__${params.subscriptionId}`,
         notificationId: params.notificationId, inviteId: params.inviteId, subscriptionId: params.subscriptionId,
         acknowledgedAtMs: params.acknowledgedAtMs, expiresAtMs: params.expiresAtMs,
-      };
+      });
       await store.putReceipt(receipt);
       eventBus?.emit('motesbryggan.push.receipt_recorded', receipt);
       return receipt;
@@ -95,15 +95,16 @@ export function createVapidPushRelayService(options: {
     async findDueReminders(
       invite: InviteCard, notificationId: string, initialSentAtMs: number, nowMs: number
     ): Promise<Array<{ subscriptionId: string; payload: PushNotificationPayload; attempt: number }>> {
-      if (nowMs >= invite.expiresAtMs) return [];
+      if (isInviteExpired(invite, nowMs)) return [];
       const subs = await store.getAllSubscriptions();
       const receipts = await store.getAllReceipts();
+      const matched = await this.matchSubscribersForInvite(invite, 'ny_inbjudan', nowMs);
+      const matchedIds = new Set(matched.map((m) => m.id));
       const results: Array<{ subscriptionId: string; payload: PushNotificationPayload; attempt: number }> = [];
       for (const sub of Object.values(subs)) {
         if (!sub.reminderOptIn.enabled || sub.reminderOptIn.intervalMinutes <= 0) continue;
-        if (isPushSubscriptionExpired(sub, nowMs) || isPushSubscriptionExpired(invite, nowMs)) continue;
-        const matchesSub = await this.matchSubscribersForInvite(invite, 'ny_inbjudan', nowMs);
-        if (!matchesSub.some(m => m.id === sub.id)) continue;
+        if (isPushSubscriptionExpired(sub, nowMs)) continue;
+        if (!matchedIds.has(sub.id)) continue;
         const receiptKey = `${notificationId}__${sub.id}`;
         if (receipts[receiptKey]) continue;
         const elapsedMs = nowMs - initialSentAtMs;
