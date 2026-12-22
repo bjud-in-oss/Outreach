@@ -1,6 +1,8 @@
 # TICKETS & LEVERANSPLAN
 
 ## AKTIVA TICKETS
+- [ ] **TCK-077A2** (READY): Fullständigt detaljkort, utgångslås & integritetsnotis -> Se doc/.TICKETS/TCK-077A2.md
+- [ ] **TCK-077A1** (READY): Femspråkig detaljordbok & svarspanel (sms:/tel:, .ics, SVG-QR) -> Se doc/.TICKETS/TCK-077A1.md
 
 - [x] **TCK-MAINT-087** (VERIFIED): Bevara .tsx-ändelser i getRequiredFiles (stoppa falska .ts-skuggfiler i ACTION LOOP) -> Se `doc/.TICKETS/TCK-MAINT-087.md`
 - [x] **TCK-MAINT-086** (VERIFIED): Skarp idleTimer, fas-baserad modellstyrning och sticky dubbelriktad 1011-fallback (Factory TDD) -> Se `doc/.TICKETS/TCK-MAINT-086.md`
