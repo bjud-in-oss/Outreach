@@ -15,4 +15,6 @@ export * from './services/vapidPushRelay';
 export * from './utils/platformPushSupport';
 export * from './ui/IosPushGuide';
 export * from './ui/BoardPushAndFilterPanel';
+export * from './ui/InviteBoardCard';
+export * from './ui/OpenInviteBoard';
 

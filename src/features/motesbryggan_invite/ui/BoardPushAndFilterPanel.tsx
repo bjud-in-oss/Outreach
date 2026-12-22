@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import {
-  BoardFilterPreference, GOTEBORG_AREAS, AUDIENCE_FILTERS,
+  GOTEBORG_AREAS, AUDIENCE_FILTERS,
   GoteborgArea, InviteLanguage
 } from '../contracts/inviteSchema';
+import { BoardFilterPreference } from '../utils/calendarAndSchedule';
 import { PlatformPushSupportResult } from '../utils/platformPushSupport';
 import { getInviteUiDictionary } from '../utils/i18nDictionary';
 import { getLocalizedDomainLabels } from '../utils/i18nDomainLabels';
