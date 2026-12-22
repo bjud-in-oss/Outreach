@@ -2,6 +2,7 @@
 
 ## AKTIVA TICKETS
 
+- [x] **TCK-MAINT-087** (VERIFIED) (READY): Bevara .tsx-ändelser i getRequiredFiles (stoppa falska .ts-skuggfiler i ACTION LOOP) -> Se `doc/.TICKETS/TCK-MAINT-087.md`
 - [x] **TCK-MAINT-086** (VERIFIED): Skarp idleTimer, fas-baserad modellstyrning och sticky dubbelriktad 1011-fallback (Factory TDD) -> Se `doc/.TICKETS/TCK-MAINT-086.md`
 - [x] **TCK-MAINT-085** (VERIFIED): Omedelbar kortslutning av ADR-019-dödläge i fas2Loop.ts (Factory TDD) -> Se `doc/.TICKETS/TCK-MAINT-085.md`
 - [x] **TCK-MAINT-084** (VERIFIED): Dubbel syntaxspärr för TS/JS före skrivning (fas2Tooling.ts) och i Gate 3a (ts.js) med Factory TDD-test (ADR-035) -> Se `doc/.TICKETS/TCK-MAINT-084.md`
@@ -162,4 +163,3 @@
 - [ ] **TCK-026** (READY): Frikoppla McpServer och Verktyg via Delade Kontrakt (FSD-sanering) -> Se `doc/.TICKETS/TCK-026.md`
 - [ ] **TCK-025** (READY): Flytta SwarmEventBus till Shared-lagret (FSD-sanering) -> Se `doc/.TICKETS/TCK-025.md`
 - [ ] **TCK-024** (READY): One-Shot Automation (pnpm bygg) & Autonomous MCP Tool Integration -> Se `doc/.TICKETS/TCK-024.md`
-* [ ] **TCK-MAINT-087** (READY): Bevara .tsx-ändelser i getRequiredFiles (stoppa falska .ts-skuggfiler) -> Se `doc/.TICKETS/TCK-MAINT-087.md`
