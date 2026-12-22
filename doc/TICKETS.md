@@ -94,7 +94,8 @@
 - [ ] **TCK-MAINT-003** (READY): Infrastrukturhärdning, Domänisolerad Typbesiktning och Kontraktsspeglare -> Se `doc/.TICKETS/TCK-MAINT-003.md`
 - [ ] **TCK-MAINT-002** (READY): Tillfredsställ Gate 2c i bidiLiveRunner.ts -> Se `doc/.TICKETS/TCK-MAINT-002.md`
 - [ ] **TCK-TEST-001** (READY): Verifiera v10.4 Livscykeln -> Se `doc/.TICKETS/TCK-TEST-001.md`
-- [x] **TCK-076A** (VERIFIED) (READY): 5-språkig ordbok, kalendergruppering i Europe/Stockholm och missionärernas schemaregler -> Se `doc/.TICKETS/TCK-076A.md`
+- [x] **TCK-076B** (VERIFIED) (READY): Plattformskoll för Web Push och lokal iOS-installationsguide -> Se `doc/.TICKETS/TCK-076B.md`
+- [x] **TCK-076A** (VERIFIED): 5-språkig ordbok, kalendergruppering i Europe/Stockholm och missionärernas schemaregler -> Se `doc/.TICKETS/TCK-076A.md`
 - [x] **TCK-075C2** (VERIFIED): Koppla anonymt audienceFilter i vapidPushRelay.ts (Handbok 2.3.3 & 2.4.5) -> Se `doc/.TICKETS/TCK-075C2.md`
 - [x] **TCK-075C1** (VERIFIED): Handboksanpassat sällskapskrav (audience) & anonymt filter i inviteSchema & vapidPushSchema -> Se `doc/.TICKETS/TCK-075C1.md`
 - [x] **TCK-075B3** (VERIFIED): Typkorrekt InviteCard/isInviteExpired-import & strikt Zod-validering i vapidPushRelay.ts -> Se `doc/.TICKETS/TCK-075B3.md`
