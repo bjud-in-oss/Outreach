@@ -124,10 +124,7 @@ export const InviteCardSchema = z.object({
   ...inviteCardBaseFields,
   id: z.string().min(1),
   status: z.enum(['aktiv', 'sallskap_hittat']).default('aktiv'),
-}).strict().refine((data) => data.expiresAtMs > data.startsAtMs, {
-  message: 'expiresAtMs must be strictly greater than startsAtMs',
-  path: ['expiresAtMs'],
-});
+}).strict();
 export type InviteCard = z.infer<typeof InviteCardSchema>;
 
 export const AreaFilterPreferenceSchema = z.object({
