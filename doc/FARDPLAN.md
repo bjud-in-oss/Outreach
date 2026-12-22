@@ -210,3 +210,13 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 * **Nivå 3 — Reparerar INTE i `scripts/` (dubbelarbete; byggs enbart i `src/features/path/` under Etapp 2):**
   * Karantän + återöppnad Prövningsport (`ADR-019`), 4-ports `path-lean`, domänscopad `tsc`, AST-spärr mot Node-importer/`require()`, `isFas2Complete()`-omskrivning, `.js`→`.ts` i `read_file`, ren besiktningsdiff och `getNearLimitWarnings`.
 
+<!-- SYNC_2026_12_22_TCK076C -->
+### Lägesuppdatering 2026-12-22 (efter TCK-076C1, TCK-MAINT-087 & TCK-076C2)
+- **Ny grön baslinje (`765119f`):** 75/75 testfiler (255/255 tester), 102 FSD-filer godkända, 0 TS-fel i all ny TCK-076C-kod.
+- **Produktbiljett 3 (100 % KLAR, VERIFIED & PUSHAD):** `TCK-076A`, `TCK-076B`, `TCK-076A2`, `TCK-076C1` (`BoardPushAndFilterPanel.tsx`) och `TCK-076C2` (`InviteBoardCard.tsx` + `OpenInviteBoard.tsx`). Nästa i Etapp 1: **Produktbiljett 4 (`TCK-077A`, `TCK-077B` + lättvikts-PWA)**.
+- **Akut säkerhetsbälte (`TCK-MAINT-087`, KLAR & VERIFIED):** Bevarar `.tsx` med `(?:tsx|ts)\b` och `[ \t]*` i `ticketAndAnchor.ts`, `fas2Tooling.ts` och `fas2Recovery.ts` (+ 3 Factory TDD-tester i `scripts/__tests__/ticketAndAnchorTsx.test.ts`).
+- **Liten valfri UI-puts (icke-blockerande):** Byt ut 2 hårdkodade svenska strängar i `OpenInviteBoard.tsx` mot `dict.highContrastLabel` och `dict.privacyPromise` vid lämplig städpassning.
+- **3 parkerade Korg 1 / Etapp 2-skydd (byggs med negativa tester i `src/features/path/`, inte i `scripts/`):**
+  1. Spärra `from 'vitest'` / `from '@testing-library/'` i produktionsfiler utanför `__tests__/` (`konstruktionsport.ts`).
+  2. Spärra oinstallerade `jest-dom`-matchers (`toHaveAttribute`, `toBeInTheDocument`) i Steg 3a (`alibiInspector.ts`).
+  3. Uppdatera `(VERIFIED)` i `doc/TICKETS.md` först *efter* godkänt `j`-val vid MAINT-besiktning (`TCK-067` / `pathOrchestrator.ts`) så `n`/`s` lämnar biljetten `READY`.
