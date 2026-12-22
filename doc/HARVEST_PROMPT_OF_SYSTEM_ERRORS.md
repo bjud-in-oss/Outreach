@@ -12,9 +12,9 @@ STRIKTA FILTER (FÖLJ DESSA HÅRT):
    - vite.config.ts Vitest 5 test.projects (node för .test.ts/.js, happy-dom för .test.tsx)
    - TCK-MAINT-085 (createAdr019DeadlockTracker i fas2Loop.ts, scopad Fas 3-diff & n-val för src/ scripts/)
    - TCK-MAINT-086 (LIVE_MODEL_CHAT/LIVE_MODEL, sticky dubbelriktad 1011-fallback, skarp idleTimer, onopen-vakt, .gitignore för doc/LAST_CYCLE/)
-   - Biljettrutiner: explicita async/Promise-signaturer, fast baseNowMs, separat adapter/relä-filbudget, aldrig befintliga __tests__/*.test.ts som målfil i !isMaint
+   - Biljettrutiner: explicita async/Promise-signaturer, fast baseNowMs, separat adapter/relä-filbudget, aldrig befintliga __tests__/*.test.ts som målfil i !isMaint, package.json-koll före UI-tester & env-isolering
 5. Ignorera allt som REDAN är parkerat i Etapp 2 i Levande färdplan:
-   - Fail-First mot falskt rött (Transform failed/SyntaxError), återöppnad Prövningsport (KRÄV_RÖTT_TEST), karantän vid ADR-019-feltest, ingen förtida stängning i konstruktionsloopen
+   - Fail-First mot falskt rött (Transform failed/SyntaxError & externa bare-specifier-paket), återöppnad Prövningsport (KRÄV_RÖTT_TEST), karantän vid ADR-019-feltest, ingen förtida stängning i konstruktionsloopen
    - Domänscopad in-memory TypeScript-typkontroll (getPreEmitDiagnostics) i konstruktionsport.ts
    - Grannfilsspärr även för !isMaint (blockera apply_patch utanför Målfiler utom index.ts; tillåt save_code för nya hjälpfiler)
    - save_code-spärr om filen redan finns i samma cykel, ovillkorlig throw-stubb i ALIBI_STUBB, 350-raderstak för testfiler (*.test.ts/.tsx)
