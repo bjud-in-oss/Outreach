@@ -14,4 +14,5 @@ export * from './services/firebasePushStore';
 export * from './services/vapidPushRelay';
 export * from './utils/platformPushSupport';
 export * from './ui/IosPushGuide';
+export * from './ui/BoardPushAndFilterPanel';
 
