@@ -223,3 +223,12 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 <!-- SYNC_2026_12_22_HARVEST2 -->
   4. Gör biljettsynken listtecken-tolerant (`/^[-*]\s+\[([ x])\]/`) i `src/features/path/` så både `- [x]` och `* [x]` bevarar `(VERIFIED)` (negativt Factory TDD-test).
   5. Håll en enda SSOT-parser för `getRequiredFiles` i `src/features/path/` med `(?:tsx|ts)\b` och horisontellt `[ \t]*` på enradig `**Målfiler:**` (motsvarande `TCK-MAINT-087`).
+
+<!-- SYNC_2026_12_23_TCK077A -->
+### Lägesuppdatering 2026-12-23 (efter TCK-077A1 & TCK-077A2)
+- **Ny grön baslinje:** 77/77 testfiler (263/263 tester), 106 FSD-filer godkända, 0 nya TS-fel i `TCK-077A1`/`TCK-077A2` (enbart 2 kända äldre TS 5.8-typrader kvar i `qrFormatAndVersion.ts`/`qrReedSolomon.ts`).
+- **Produktbiljett 4 pågående (`TCK-077A` 100 % KLAR, VERIFIED & PUSHAD):** `TCK-077A1` (`inviteDetailDictionary.ts`, `InviteReplyPanel.tsx`) och `TCK-077A2` (`ExpiredInviteLockView.tsx`, `InviteDetailView.tsx`, rättad `InviteReplyPanel.tsx`; tidigare `488d9da` reverterad rent). Nästa: **`TCK-077B`** + avslutande lättvikts-PWA (`motesbryggan.html`).
+- **3 nya parkerade Etapp 2-skydd (låg ROI i `scripts/` med bara `TCK-077B` + PWA kvar; byggs med negativa Factory TDD-tester i `src/features/path/`):**
+  6. Extrahera felrubrik per fallerande test (`FAIL`, `AssertionError`, `TestingLibraryElementError`, `Unable to find...`, `Expected`/`Received`) + kort DOM-rad *före* längdkapning i `besiktningsport.ts`/`pathOrchestrator.ts` så självrättning och 5-Varför aldrig blir blinda av första-15/sista-15-trunkering.
+  7. Använd `extractErrorSignature` i stället för `.slice(0, 1000)` vid Fail-First-avslag i `provningsport.ts`, och lägg in bladfilsregel i `promptCompiler.ts` Steg 3a (importera nya målmoduler direkt, aldrig via befintlig `index.ts`-barrel före Fail-First).
+  8. Stöd både `**Mekanisk Acceptans:**` och Markdown-rubriker (`#{2,4} Mekanisk Acceptans`) i biljettparserns SSOT i `src/features/path/` (med varning vid 0 träffar) så Gate 3a `--require-calls` aldrig förbikopplas tyst.
