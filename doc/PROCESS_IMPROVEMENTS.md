@@ -116,9 +116,6 @@ Min konstruktiva kritik inför fas2 är att den kommande omstruktureringen av ma
 * En granskning av byggkontraktet blottlägger en potentiell risk för kodmonolitisering. Att införa en explicit tillståndsmaskin och prioriteringsdekorerare direkt i vapidPushRelay.ts, samtidigt som man strikt håller sig till en enskild fil, skapar stor risk att överskrida radbudgeten på 250 rader. Detta motverkar principen om modulär expansion (Väg 2) och gör underhållet svårare.
 
 För att bevara resiliensen utan att belasta tjänsten, bör filtreringslogik och tillstånds hantering brytas ut till dedikerade hjälpmoduler inom domänen. Låt relay-tjänsten förbli tunn och låt strategierna leva i egna, testbara filer.
-* Analysen av filtreringskedjan blottlägger en kritisk systembrist: att låta tidslogik, områdesfilter och bevakade kort verka som konkurrerande regler utan inbördes ordning.
-
-Att bygga vidare på detta utan en samlad prioriteringspipeline riskerar att skapa en spröd arkitektur där framtida ändringar ständigt krockar. Min konstruktiva kritik är att vi omedelbart måste definiera en strikt evalueringskedja där villkoren prövas hierarkiskt: först giltighet, sedan relevans, och slutligen prioriterad bevakning. Testsviten måste därefter ubåtssäkra denna hierarki för att garantera deterministiskt utfall. Fas 2 bör inte påbörjas förrän denna pipeline är förankrad och verifierad.
 ## 3. Avvisade & Vederlagda Förslag
 
 ---
