@@ -24,7 +24,7 @@
    - Saknad `hasServiceWorker`, `hasPushManager`, `hasNotificationApi` eller `notificationPermission: 'unsupported'` ger `status: 'unsupported'`.
    - `notificationPermission: 'denied'` ger `status: 'permission_denied'` och `canSubscribeNow: false`.
    - Övriga giltiga miljöer ger `status: 'ready'` och `canSubscribeNow: true`.
-   - Exportera även `readBrowserPushEnvironment` som säkert läser aktuell webbläsarmiljö och returnerar en giltig `PushEnvironmentSnapshot` utan att krascha när `window` eller `navigator` saknas.
+   - Exportera även `readBrowserPushEnvironment` med valfri miljöparameter `env` (standard `globalThis`) som säkert läser webbläsarmiljön och returnerar en giltig `PushEnvironmentSnapshot` utan att krascha när `window` eller `navigator` saknas (t.ex. vid anrop med tomt objekt `{}`).
 
 4. **Kompakt UI-komponent i `IosPushGuide` (strikt max 125 rader):** Exportera `IosPushGuideProps` och React-komponenten `IosPushGuide` med props `support`, valfri `language` (standard `'sv'`), valfri `highContrast` (standard `false`) och valfri `onDismiss`.
    - Hämtar alla texter dynamiskt via `getInviteUiDictionary` för valt språk (inga hårdkodade texter).
@@ -36,7 +36,7 @@
    - Vid `'unsupported'`: visar `receiveInvitations` och `pushNotSupported`.
    - När `onDismiss` skickas in renderas en `<button type="button">` med texten `iosGuideDismiss` som anropar `onDismiss` vid klick.
 
-5. **Publik export och testverifiering:** Re-exportera `platformPushSupport` och `IosPushGuide` i `index.ts`. Testsviten verifierar samtliga ovanstående statusgrenar, strikt Zod-avslag vid okända fält som `email` skickat som `unknown`, språkbyte till `'vi'` (`Cài đặt trên iPhone / iPad`), högkontrastattribut samt klick på avfärdaknappen via `userEvent` från `@testing-library/user-event` mot en lokal räknarvariabel utan `vi.fn` eller `vi.spyOn`.
+5. **Publik export och testverifiering:** Re-exportera `platformPushSupport` och `IosPushGuide` i `index.ts`. Testsviten använder uteslutande `@testing-library/react` (`render`, `screen`, `fireEvent`) och inbyggda Vitest-assertions (`getAttribute` med `toBe` samt `toBeTruthy`) — aldrig `@testing-library/user-event` eller `@testing-library/jest-dom`-matchers — och verifierar samtliga statusgrenar, strikt Zod-avslag vid okända fält som `email` skickat som `unknown`, språkbyte till `'vi'` (`Cài đặt trên iPhone / iPad`), högkontrastattribut samt klick på avfärdaknappen via `fireEvent.click` mot en lokal räknarvariabel utan `vi.fn` eller `vi.spyOn`.
 
 ## Defensiva antaganden (vad bevaras)
 - All befintlig domänlogik, ordböcker, QR-generering, kalendergruppering och relätjänster i `motesbryggan_invite` lämnas helt orörda.
