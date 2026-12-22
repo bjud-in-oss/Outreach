@@ -357,7 +357,6 @@
         "services/firebaseInviteRelay.ts",
         "services/firebasePushStore.ts",
         "services/vapidPushRelay.ts",
-        "ui/BoardPushAndFilterPanel.ts",
         "ui/BoardPushAndFilterPanel.tsx",
         "ui/IosPushGuide.tsx",
         "utils/calendarAndSchedule.ts",

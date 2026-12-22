@@ -1,0 +1,34 @@
+import { describe, it, expect } from 'vitest';
+import { getRequiredFiles } from '../lib/ticketAndAnchor.js';
+
+describe('TCK-MAINT-087: getRequiredFiles bevarar .tsx utan backtick-läckage', () => {
+  it('bevarar .tsx i flerradig domänbiljett utan att läcka kodsymboler i backticks', () => {
+    const prompt = [
+      '**Måldomän:** motesbryggan_invite',
+      '**Målfiler:**',
+      '- src/features/motesbryggan_invite/ui/InviteBoardCard.tsx',
+      '- src/features/motesbryggan_invite/ui/OpenInviteBoard.tsx',
+      '- src/features/motesbryggan_invite/utils/helper.ts',
+      '## Mekanisk Acceptans:',
+      'Använd `render` och `screen` med `InviteCard`.',
+    ].join('\n');
+    const files = getRequiredFiles(prompt, false, 'motesbryggan_invite');
+    expect(files).toEqual([
+      'src/features/motesbryggan_invite/ui/InviteBoardCard.tsx',
+      'src/features/motesbryggan_invite/ui/OpenInviteBoard.tsx',
+      'src/features/motesbryggan_invite/utils/helper.ts',
+    ]);
+  });
+
+  it('läser bara enradig Målfiler-rad och bevarar .tsx i src/shared för isMaint', () => {
+    const inlinePrompt = '**Målfiler:** `src/features/demo/A.tsx`, `src/features/demo/b.ts`\n## Mekanisk Acceptans:\nTesta `foo`.';
+    expect(getRequiredFiles(inlinePrompt, false, 'demo')).toEqual([
+      'src/features/demo/A.tsx',
+      'src/features/demo/b.ts',
+    ]);
+    const maintPrompt = '**Måldomän:** scripts\nUppdatera src/shared/ui/Card.tsx utan skuggfil.';
+    const maintFiles = getRequiredFiles(maintPrompt, true, 'scripts');
+    expect(maintFiles).toContain('src/shared/ui/Card.tsx');
+    expect(maintFiles).not.toContain('src/shared/ui/Card.ts');
+  });
+});
