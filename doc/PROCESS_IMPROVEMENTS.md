@@ -139,6 +139,7 @@ Den mekaniska förankringen brister när skrivfasen saknar filter; vi måste ome
 När vi bryter ut delar till `InviteBoardCard` måste vi säkerställa att lokal bevakningsstatus uppdateras strikt atomärt för att undvika glapp i DOM:en, vilket annars bryter mot invarianten om omedelbar respons. Säkerställ även att barrel-auditen av domänens `index.ts` genomförs mekaniskt för att garantera ren struktur.
 
 I övrigt föreslår jag status GODKÄND_MED_SKULD under förutsättning att nämnda tillståndshantering verifieras i testfasen.
+* Det saknas bevis för att motorns AST-granskare (Gate 3a) har säkerställt att testernas körtidsankare är korrekt förankrade i koden innan vi går vidare. Dessutom är avsnitt 2c och 3b ofullständiga i loggarna. Vi måste genomföra en fullständig resiliensanalys och säkerställa att alla delar av källkodsspecifikationen finns på plats för att garantera systemets stabilitet.
 ## 3. Avvisade & Vederlagda Förslag
 
 ---
