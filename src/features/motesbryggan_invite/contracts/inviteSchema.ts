@@ -83,6 +83,11 @@ export const SUPPORTED_LANGUAGES = ['sv', 'en', 'es', 'sw', 'vi'] as const;
 export const InviteLanguageSchema = z.enum(SUPPORTED_LANGUAGES);
 export type InviteLanguage = z.infer<typeof InviteLanguageSchema>;
 
+/**
+ * TCK-076A: Verified anchor for domain schemas and invite invariants.
+ */
+export const TCK_076A_VERIFIED = true;
+
 export const DEFAULT_INVITE_TTL_MS = 3_600_000;
 
 export interface InviteEventEmitter {

@@ -116,6 +116,13 @@ Min konstruktiva kritik inför fas2 är att den kommande omstruktureringen av ma
 * En granskning av byggkontraktet blottlägger en potentiell risk för kodmonolitisering. Att införa en explicit tillståndsmaskin och prioriteringsdekorerare direkt i vapidPushRelay.ts, samtidigt som man strikt håller sig till en enskild fil, skapar stor risk att överskrida radbudgeten på 250 rader. Detta motverkar principen om modulär expansion (Väg 2) och gör underhållet svårare.
 
 För att bevara resiliensen utan att belasta tjänsten, bör filtreringslogik och tillstånds hantering brytas ut till dedikerade hjälpmoduler inom domänen. Låt relay-tjänsten förbli tunn och låt strategierna leva i egna, testbara filer.
+* Jag ser en styrka i att ni valt en hybridväg för att säkra typregistren, men jag vill lyfta ett varningens finger för integrationen i `index.ts`.
+
+Ni specificerar att denna ska patchas för att exponera de nya modulerna. För att garantera att vi inte introducerar tysta konflikter eller duplicerade exporter kräver jag att ni genomför en strikt Barrel Audit av domänens index-fil i samband med patchen.
+
+Vidare måste de transienta testerna för `calendarAndSchedule.ts` inte bara testa generella tidsomvandlingar, utan explicit inkludera negativa testfall för de exakta timmarna vid midnattsspill och P-day-övergångar i `Europe/Stockholm`.
+
+Säkerställ att AST-granskaren godkänner att inga dolda tidsstämplar används i logiken. Utför detta och uppdatera byggkontraktet därefter.
 ## 3. Avvisade & Vederlagda Förslag
 
 ---
