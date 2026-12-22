@@ -32,3 +32,29 @@ describe('TCK-MAINT-087: getRequiredFiles bevarar .tsx utan backtick-läckage', 
     expect(maintFiles).not.toContain('src/shared/ui/Card.ts');
   });
 });
+
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { getRequiredFiles as getToolingRequiredFiles } from '../lib/fas2Tooling.js';
+
+describe('TCK-MAINT-087 (tillägg): fas2Tooling.getRequiredFiles bevarar .tsx', () => {
+  it('returnerar exakta .tsx-sökvägar från biljettfil utan .ts-skuggfiler', () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tck-tsx-'));
+    try {
+      const tckFile = path.join(tmpDir, 'TCK-TEST.md');
+      fs.writeFileSync(tckFile, [
+        '**Målfiler:**',
+        '- src/features/motesbryggan_invite/ui/InviteBoardCard.tsx',
+        '- src/features/motesbryggan_invite/ui/OpenInviteBoard.tsx',
+      ].join('\n'), 'utf8');
+      const files = getToolingRequiredFiles(tckFile, false, 'motesbryggan_invite');
+      expect(files).toEqual([
+        'src/features/motesbryggan_invite/ui/InviteBoardCard.tsx',
+        'src/features/motesbryggan_invite/ui/OpenInviteBoard.tsx',
+      ]);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+});

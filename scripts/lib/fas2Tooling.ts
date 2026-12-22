@@ -174,7 +174,7 @@ export function createFas2ToolExecutor(
 
 export function getRequiredFiles(ticketPath: string, isMaint: boolean, targetDomain: string): string[] {
   const ticketPrompt = fs.readFileSync(ticketPath, 'utf-8');
-  const targetMatch = ticketPrompt.match(/\*\*Målfiler:\*\*\s*(.+)/);
+  const targetMatch = ticketPrompt.match(/\*\*Målfiler:\*\*[ \t]*(.+)/);
   if (targetMatch) {
     const filesPart = targetMatch[1];
     const fileMatches = filesPart.match(/`([^`]+)`/g);
@@ -185,11 +185,11 @@ export function getRequiredFiles(ticketPath: string, isMaint: boolean, targetDom
 
   if (isMaint) {
     const scriptFiles = ticketPrompt.match(/scripts\/[a-zA-Z0-9_\-./]+\.(?:ts|js)/g) || [];
-    const sharedFiles = ticketPrompt.match(/src\/shared\/[a-zA-Z0-9_\-./]+\.(?:ts|tsx)/g) || [];
+    const sharedFiles = ticketPrompt.match(/src\/shared\/[a-zA-Z0-9_\-./]+\.(?:tsx|ts)\b/g) || [];
     const rootFiles = ticketPrompt.match(/(?:vite\.config\.ts|package\.json|src\/App\.tsx)/g) || [];
     return Array.from(new Set([...scriptFiles, ...sharedFiles, ...rootFiles]));
   }
-  const promptFiles = ticketPrompt.match(new RegExp(`src/features/${targetDomain}/[a-zA-Z0-9_/\\-]+\\.(ts|tsx)`, 'g')) || [];
+  const promptFiles = ticketPrompt.match(new RegExp(`src/features/${targetDomain}/[a-zA-Z0-9_/\\-]+\\.(?:tsx|ts)\\b`, 'g')) || [];
   return Array.from(new Set(promptFiles)).filter(f => !f.includes('__tests__') && !f.endsWith('index.ts'));
 }
 

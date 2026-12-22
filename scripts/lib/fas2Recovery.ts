@@ -52,7 +52,7 @@ export async function korMaintValidering(
 
       const ticketPrompt = fs.existsSync(ticketPath) ? fs.readFileSync(ticketPath, 'utf-8') : ticketId;
       const reqFiles = getRequiredFiles(ticketPrompt, true, 'scripts');
-      const mentioned = (errLog.match(/(?:scripts|src)\/[^\s:()'"]+\.(?:ts|tsx|js)/g) || []);
+      const mentioned = (errLog.match(/(?:scripts|src)\/[^\s:()'"]+\.(?:tsx|ts|js)\b/g) || []);
       const allSourceFiles = Array.from(new Set([...reqFiles, ...mentioned]));
       const sourceContext = allSourceFiles
         .filter((f) => fs.existsSync(path.resolve(process.cwd(), f)))
