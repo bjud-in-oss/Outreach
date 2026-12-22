@@ -13,6 +13,8 @@ STRIKTA FILTER (FÖLJ DESSA HÅRT):
    - TCK-MAINT-085 (createAdr019DeadlockTracker i fas2Loop.ts, scopad Fas 3-diff & n-val för src/ scripts/)
    - TCK-MAINT-086 (LIVE_MODEL_CHAT/LIVE_MODEL, sticky dubbelriktad 1011-fallback, skarp idleTimer, onopen-vakt, .gitignore för doc/LAST_CYCLE/)
    - Biljettrutiner: explicita async/Promise-signaturer, fast baseNowMs, separat adapter/relä-filbudget, aldrig befintliga __tests__/*.test.ts som målfil i !isMaint, package.json-koll före UI-tester & env-isolering
+  - TCK-MAINT-087 (`(?:tsx|ts)\b` och `[ \t]*` i `ticketAndAnchor.ts`, `fas2Tooling.ts`, `fas2Recovery.ts` + Factory TDD-test)
+
 5. Ignorera allt som REDAN är parkerat i Etapp 2 i Levande färdplan:
    - Fail-First mot falskt rött (Transform failed/SyntaxError & externa bare-specifier-paket), återöppnad Prövningsport (KRÄV_RÖTT_TEST), karantän vid ADR-019-feltest, ingen förtida stängning i konstruktionsloopen
    - Domänscopad in-memory TypeScript-typkontroll (getPreEmitDiagnostics) i konstruktionsport.ts
@@ -21,6 +23,8 @@ STRIKTA FILTER (FÖLJ DESSA HÅRT):
    - AST-spärrar: Node-importer (fs/path/module/node:*) i src/features/**, oanvända importer, export { x }-dubbletter, ADR-017-amputation (>60 %), utfasade mönster/modellsträngar
    - AST-uppgraderad alibiInspector.ts (portfabriksundantag, vi.spyOn, oanropade importer, require i ESM, process.exit, 0-test-filer), facitregel mot speglade rundtur-buggar, minneslogik utan WebSocket/window
    - path/-kärnan & Live 1-paritet: TCK-072/073/063 (bidiLiveAdapter 1011-fallback & skarp idleTimer, bestamFasForSteg, maxYttreOmvandelseForsok, radbudgetvarning >72 %, lokal DECISIONS.md, strikt målfils-/förutsättningsparsning, filtrering i --require-calls), Korg 1-skydd (BYOK-spärr, villkorlig astMutator, cykelbunden VFS-rollback), tvåkanals-loggning och pensionering av scripts/run-planera-live.ts
+
+  - Skörd 2026-12-22 efter TCK-076C/MAINT-087: spärra `from 'vitest'`/`@testing-library/` i prod (`konstruktionsport.ts`), spärra oinstallerade `jest-dom`-matchers i Steg 3a (`alibiInspector.ts`), `(VERIFIED)` först efter `j` vid MAINT (`TCK-067`), listtecken-tolerant `[-*]` biljettsynk samt SSOT-parser för `(?:tsx|ts)\b`.
 
 SVARSFORMAT (ren Markdown utan tabeller, kort och faktaspäckat):
 ## Chattens tema & ungefärligt datum

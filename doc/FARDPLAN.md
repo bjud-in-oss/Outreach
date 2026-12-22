@@ -220,3 +220,6 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
   1. Spärra `from 'vitest'` / `from '@testing-library/'` i produktionsfiler utanför `__tests__/` (`konstruktionsport.ts`).
   2. Spärra oinstallerade `jest-dom`-matchers (`toHaveAttribute`, `toBeInTheDocument`) i Steg 3a (`alibiInspector.ts`).
   3. Uppdatera `(VERIFIED)` i `doc/TICKETS.md` först *efter* godkänt `j`-val vid MAINT-besiktning (`TCK-067` / `pathOrchestrator.ts`) så `n`/`s` lämnar biljetten `READY`.
+<!-- SYNC_2026_12_22_HARVEST2 -->
+  4. Gör biljettsynken listtecken-tolerant (`/^[-*]\s+\[([ x])\]/`) i `src/features/path/` så både `- [x]` och `* [x]` bevarar `(VERIFIED)` (negativt Factory TDD-test).
+  5. Håll en enda SSOT-parser för `getRequiredFiles` i `src/features/path/` med `(?:tsx|ts)\b` och horisontellt `[ \t]*` på enradig `**Målfiler:**` (motsvarande `TCK-MAINT-087`).
