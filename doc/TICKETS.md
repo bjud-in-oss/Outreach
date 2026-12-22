@@ -94,8 +94,8 @@
 - [ ] **TCK-MAINT-003** (READY): Infrastrukturhärdning, Domänisolerad Typbesiktning och Kontraktsspeglare -> Se `doc/.TICKETS/TCK-MAINT-003.md`
 - [ ] **TCK-MAINT-002** (READY): Tillfredsställ Gate 2c i bidiLiveRunner.ts -> Se `doc/.TICKETS/TCK-MAINT-002.md`
 - [ ] **TCK-TEST-001** (READY): Verifiera v10.4 Livscykeln -> Se `doc/.TICKETS/TCK-TEST-001.md`
-- [ ] **TCK-076C2** (READY): Kalenderdriven öppen anslagstavla (Idag/Imorgon/Kommande dagar, Mosiah 2:17, 5 språk, högkontrast & bevakade aktiviteter) -> Se `doc/.TICKETS/TCK-076C2.md`
-- [x] **TCK-076C1** (VERIFIED) (READY): 1-klicks notisprenumeration, iOS-guide-koppling & frivilligt publik-/områdesfilter -> Se `doc/.TICKETS/TCK-076C1.md`
+- [x] **TCK-076C2** (VERIFIED) (READY): Kalenderdriven öppen anslagstavla (Idag/Imorgon/Kommande dagar, Mosiah 2:17, 5 språk, högkontrast & bevakade aktiviteter) -> Se `doc/.TICKETS/TCK-076C2.md`
+- [x] **TCK-076C1** (VERIFIED): 1-klicks notisprenumeration, iOS-guide-koppling & frivilligt publik-/områdesfilter -> Se `doc/.TICKETS/TCK-076C1.md`
 - [x] **TCK-076B** (VERIFIED): Plattformskoll för Web Push och lokal iOS-installationsguide -> Se `doc/.TICKETS/TCK-076B.md`
 - [x] **TCK-076A2** (VERIFIED): Härdning av iPadOS-detektion, isolerad miljöläsare och kalender-/schemalogik -> Se `doc/.TICKETS/TCK-076A2.md`
 - [x] **TCK-076A** (VERIFIED): 5-språkig ordbok, kalendergruppering i Europe/Stockholm och missionärernas schemaregler -> Se `doc/.TICKETS/TCK-076A.md`

@@ -5,6 +5,7 @@ import {
   AudienceFilter,
   InviteLanguage,
   InviteLanguageSchema,
+  GoteborgArea,
 } from '../contracts/inviteSchema';
 
 export const LANGUAGE_NATIVE_NAMES: Record<InviteLanguage, string> = {
@@ -15,11 +16,90 @@ export const LANGUAGE_NATIVE_NAMES: Record<InviteLanguage, string> = {
   vi: 'Tiếng Việt',
 };
 
+const AREA_MAP: Record<InviteLanguage, Record<GoteborgArea, string>> = {
+  sv: {
+    'Tjörn & Stenungsund': 'Tjörn & Stenungsund',
+    Kungälv: 'Kungälv',
+    'Gråbo & Olofstorp': 'Gråbo & Olofstorp',
+    'Angered & Hjällbo': 'Angered & Hjällbo',
+    'Kortedala Norra': 'Kortedala Norra',
+    'Bergsjön & Gärdsås': 'Bergsjön & Gärdsås',
+    'Kortedala & Bellevue': 'Kortedala & Bellevue',
+    'Utby & Utbynäs': 'Utby & Utbynäs',
+    Hisingen: 'Hisingen',
+    'Sävedalen / Partille Norra': 'Sävedalen / Partille Norra',
+    'Furulund / Partille Södra': 'Furulund / Partille Södra',
+    'Kålltorp / Olskroken & Bagaregården': 'Kålltorp / Olskroken & Bagaregården',
+    'Landvetter & Härryda': 'Landvetter & Härryda',
+  },
+  en: {
+    'Tjörn & Stenungsund': 'Tjörn & Stenungsund',
+    Kungälv: 'Kungälv',
+    'Gråbo & Olofstorp': 'Gråbo & Olofstorp',
+    'Angered & Hjällbo': 'Angered & Hjällbo',
+    'Kortedala Norra': 'Kortedala Norra',
+    'Bergsjön & Gärdsås': 'Bergsjön & Gärdsås',
+    'Kortedala & Bellevue': 'Kortedala & Bellevue',
+    'Utby & Utbynäs': 'Utby & Utbynäs',
+    Hisingen: 'Hisingen',
+    'Sävedalen / Partille Norra': 'Sävedalen / Partille Norra',
+    'Furulund / Partille Södra': 'Furulund / Partille Södra',
+    'Kålltorp / Olskroken & Bagaregården': 'Kålltorp / Olskroken & Bagaregården',
+    'Landvetter & Härryda': 'Landvetter & Härryda',
+  },
+  es: {
+    'Tjörn & Stenungsund': 'Tjörn & Stenungsund',
+    Kungälv: 'Kungälv',
+    'Gråbo & Olofstorp': 'Gråbo & Olofstorp',
+    'Angered & Hjällbo': 'Angered & Hjällbo',
+    'Kortedala Norra': 'Kortedala Norra',
+    'Bergsjön & Gärdsås': 'Bergsjön & Gärdsås',
+    'Kortedala & Bellevue': 'Kortedala & Bellevue',
+    'Utby & Utbynäs': 'Utby & Utbynäs',
+    Hisingen: 'Hisingen',
+    'Sävedalen / Partille Norra': 'Sävedalen / Partille Norra',
+    'Furulund / Partille Södra': 'Furulund / Partille Södra',
+    'Kålltorp / Olskroken & Bagaregården': 'Kålltorp / Olskroken & Bagaregården',
+    'Landvetter & Härryda': 'Landvetter & Härryda',
+  },
+  sw: {
+    'Tjörn & Stenungsund': 'Tjörn & Stenungsund',
+    Kungälv: 'Kungälv',
+    'Gråbo & Olofstorp': 'Gråbo & Olofstorp',
+    'Angered & Hjällbo': 'Angered & Hjällbo',
+    'Kortedala Norra': 'Kortedala Norra',
+    'Bergsjön & Gärdsås': 'Bergsjön & Gärdsås',
+    'Kortedala & Bellevue': 'Kortedala & Bellevue',
+    'Utby & Utbynäs': 'Utby & Utbynäs',
+    Hisingen: 'Hisingen',
+    'Sävedalen / Partille Norra': 'Sävedalen / Partille Norra',
+    'Furulund / Partille Södra': 'Furulund / Partille Södra',
+    'Kålltorp / Olskroken & Bagaregården': 'Kålltorp / Olskroken & Bagaregården',
+    'Landvetter & Härryda': 'Landvetter & Härryda',
+  },
+  vi: {
+    'Tjörn & Stenungsund': 'Tjörn & Stenungsund',
+    Kungälv: 'Kungälv',
+    'Gråbo & Olofstorp': 'Gråbo & Olofstorp',
+    'Angered & Hjällbo': 'Angered & Hjällbo',
+    'Kortedala Norra': 'Kortedala Norra',
+    'Bergsjön & Gärdsås': 'Bergsjön & Gärdsås',
+    'Kortedala & Bellevue': 'Kortedala & Bellevue',
+    'Utby & Utbynäs': 'Utby & Utbynäs',
+    Hisingen: 'Hisingen',
+    'Sävedalen / Partille Norra': 'Sävedalen / Partille Norra',
+    'Furulund / Partille Södra': 'Furulund / Partille Södra',
+    'Kålltorp / Olskroken & Bagaregården': 'Kålltorp / Olskroken & Bagaregården',
+    'Landvetter & Härryda': 'Landvetter & Härryda',
+  },
+};
+
 const DOMAIN_LABELS: Record<InviteLanguage, {
   purposes: Record<InvitePurpose, string>;
   meetingModes: Record<MeetingMode, string>;
   audiences: Record<InviteAudience, string>;
   audienceFilters: Record<AudienceFilter, string>;
+  areas: Record<GoteborgArea, string>;
 }> = {
   sv: {
     purposes: {
@@ -42,6 +122,7 @@ const DOMAIN_LABELS: Record<InviteLanguage, {
       kvinnor: 'Systrar / kvinnor & alla',
       man: 'Bröder / män & alla',
     },
+    areas: AREA_MAP.sv,
   },
   en: {
     purposes: {
@@ -64,6 +145,7 @@ const DOMAIN_LABELS: Record<InviteLanguage, {
       kvinnor: 'Sisters / women & all',
       man: 'Brothers / men & all',
     },
+    areas: AREA_MAP.en,
   },
   es: {
     purposes: {
@@ -86,6 +168,7 @@ const DOMAIN_LABELS: Record<InviteLanguage, {
       kvinnor: 'Hermanas / mujeres y todos',
       man: 'Hermanos / hombres y todos',
     },
+    areas: AREA_MAP.es,
   },
   sw: {
     purposes: {
@@ -108,6 +191,7 @@ const DOMAIN_LABELS: Record<InviteLanguage, {
       kvinnor: 'Dada / wanawake na wote',
       man: 'Kaka / wanaume na wote',
     },
+    areas: AREA_MAP.sw,
   },
   vi: {
     purposes: {
@@ -130,6 +214,7 @@ const DOMAIN_LABELS: Record<InviteLanguage, {
       kvinnor: 'Chị em / phụ nữ & tất cả',
       man: 'Anh em / nam giới & tất cả',
     },
+    areas: AREA_MAP.vi,
   },
 };
 
@@ -138,6 +223,7 @@ export interface LocalizedDomainLabels {
   meetingModes: Record<MeetingMode, string>;
   audiences: Record<InviteAudience, string>;
   audienceFilters: Record<AudienceFilter, string>;
+  areas: Record<GoteborgArea, string>;
 }
 
 export function getLocalizedDomainLabels(langCode: string): LocalizedDomainLabels {

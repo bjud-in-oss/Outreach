@@ -4,6 +4,8 @@ import {
   AreaFilterPreference,
 } from '../contracts/inviteSchema';
 
+export { isInviteExpired };
+
 export type BoardFilterPreference = Pick<
   AreaFilterPreference,
   'selectedAreas' | 'includeCitywidePhoneMeetings' | 'audienceFilter' | 'watchedInviteIds'
