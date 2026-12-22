@@ -4,7 +4,6 @@ import { buildSmsHref, buildSmsReplyBody, buildTelHref } from '../utils/inviteLi
 import { PlatformPushSupportResult } from '../utils/platformPushSupport';
 import { buildSmsReplyQrSvg } from '../utils/localQrSvg';
 import { buildInviteIcsDownloadPayload, getInviteDetailDictionary, IcsDownloadPayload } from '../utils/inviteDetailDictionary';
-import { getInviteUiDictionary } from '../utils/i18nDictionary';
 
 export interface InviteReplyPanelProps {
   invite: InviteCard;
@@ -18,20 +17,7 @@ export interface InviteReplyPanelProps {
 }
 
 export function InviteReplyPanel({ invite, language = 'sv', highContrast = false, pushSupport, isPushWatchActive, onTogglePushWatch, baseNowMs, onDownloadIcs }: InviteReplyPanelProps) {
-  let dict = getInviteDetailDictionary('sv');
-  try {
-    dict = getInviteDetailDictionary(language);
-  } catch (err) {
-    console.error('Failed to get detail dict in InviteReplyPanel:', err);
-  }
-
-  let uiDict = getInviteUiDictionary('sv');
-  try {
-    uiDict = getInviteUiDictionary(language);
-  } catch (err) {
-    console.error('Failed to get UI dict in InviteReplyPanel:', err);
-  }
-
+  const dict = getInviteDetailDictionary(language);
   const [replyText, setReplyText] = useState(() => dict.quickReplies[0]);
   const [showQr, setShowQr] = useState(false);
 
@@ -50,19 +36,7 @@ export function InviteReplyPanel({ invite, language = 'sv', highContrast = false
     }
   };
 
-  let pushHelpText = uiDict.pushNotSupported;
-  if (!canPush) {
-    if (pushSupport.status === 'needs_ios_home_screen') {
-      pushHelpText = uiDict.iosGuideIntro;
-    } else if (pushSupport.status === 'open_in_system_browser') {
-      pushHelpText = uiDict.iosGuideInAppBrowserHint;
-    } else if (pushSupport.status === 'permission_denied') {
-      pushHelpText = uiDict.iosGuideDeniedHint;
-    } else if (pushSupport.status === 'unsupported') {
-      pushHelpText = uiDict.pushNotSupported;
-    }
-  }
-
+  const qrSvgHtml = buildSmsReplyQrSvg(smsHref, { highContrast, sizePx: 200 });
   const themeClasses = highContrast ? 'bg-black text-white border-2 border-white' : 'bg-stone-50 text-stone-900 border border-stone-200';
 
   return (
@@ -85,7 +59,7 @@ export function InviteReplyPanel({ invite, language = 'sv', highContrast = false
           <input type="checkbox" disabled={!canPush} checked={effectivePushActive} onChange={(e) => onTogglePushWatch?.(e.target.checked)} aria-label={dict.pushWatchCheckboxLabel} />
           <span className="font-medium">{dict.pushWatchCheckboxLabel}</span>
         </label>
-        {!canPush && <p className="text-[11px] text-stone-500 italic px-1">{pushHelpText}</p>}
+        {!canPush && <p className="text-[11px] text-stone-500 italic px-1">{dict.homeVisitPrivacyNotice}</p>}
       </div>
 
       <div className="flex flex-wrap gap-2 pt-2 border-t">
@@ -101,7 +75,7 @@ export function InviteReplyPanel({ invite, language = 'sv', highContrast = false
       {showQr && (
         <div className="p-3 rounded-lg bg-white text-stone-900 border border-stone-300 flex flex-col items-center space-y-2">
           <p className="text-[11px] font-semibold text-center text-stone-700">Skanna med mobilkameran för att öppna SMS-utkastet direkt:</p>
-          <div dangerouslySetInnerHTML={{ __html: buildSmsReplyQrSvg(smsHref, { highContrast, sizePx: 200 }) }} className="p-1 bg-white rounded shadow-sm" />
+          <div dangerouslySetInnerHTML={{ __html: qrSvgHtml }} className="p-1 bg-white rounded shadow-sm" />
         </div>
       )}
     </div>

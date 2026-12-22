@@ -4,8 +4,6 @@ import {
   isInviteExpired,
 } from '../contracts/inviteSchema';
 
-export { createInviteCard } from '../contracts/inviteSchema';
-
 export const PUSH_WATCH_SMS_LINE = '(Jag får notis i appen om tiden ändras.)';
 
 export const QUICK_REPLY_TEMPLATES_SV = [

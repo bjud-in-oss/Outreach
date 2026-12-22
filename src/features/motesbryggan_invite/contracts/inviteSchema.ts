@@ -105,7 +105,7 @@ const inviteCardBaseFields = {
   expiresAtMs: z.number().int().positive(),
   hostLabel: z.string().min(1).max(60),
   hostPhone: z.string(),
-  consentNoThirdPartyOrStreetAddress: z.boolean().default(true),
+  consentNoThirdPartyOrStreetAddress: z.literal(true),
 };
 
 const inviteCardCreateInputBase = z.object({
@@ -119,7 +119,7 @@ const inviteCardCreateInputBase = z.object({
   expiresAtMs: z.number().int().positive().optional(),
   hostLabel: z.string().min(1).max(60),
   hostPhone: z.string(),
-  consentNoThirdPartyOrStreetAddress: z.boolean().default(true).optional(),
+  consentNoThirdPartyOrStreetAddress: z.literal(true),
   id: z.string().min(1).optional(),
 });
 export const InviteCardCreateInputSchema = inviteCardCreateInputBase.strict();
@@ -132,9 +132,6 @@ export const InviteCardSchema = z.object({
 }).strict().refine((data) => data.expiresAtMs > data.startsAtMs, {
   message: 'expiresAtMs must be strictly greater than startsAtMs',
   path: ['expiresAtMs'],
-}).refine((data) => data.consentNoThirdPartyOrStreetAddress === true, {
-  message: 'Consent protecting privacy of third parties is required',
-  path: ['consentNoThirdPartyOrStreetAddress'],
 });
 export type InviteCard = z.infer<typeof InviteCardSchema>;
 
