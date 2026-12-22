@@ -98,7 +98,7 @@ export function evaluatePlatformPushSupport(input: unknown): PlatformPushSupport
   }
 
   if (detectedPlatform === 'ios') {
-    if (iosVer === null || iosVer.major < 16 || (iosVer.major === 16 && iosVer.minor < 4)) {
+    if (iosVer !== null && (iosVer.major < 16 || (iosVer.major === 16 && iosVer.minor < 4))) {
       return PlatformPushSupportResultSchema.parse({
         status: 'unsupported',
         canSubscribeNow: false,
@@ -149,25 +149,24 @@ export function evaluatePlatformPushSupport(input: unknown): PlatformPushSupport
 }
 
 export function readBrowserPushEnvironment(env: unknown = globalThis): PushEnvironmentSnapshot {
-  const safeEnv = (typeof env === 'object' && env !== null ? env : {}) as Record<string, any>;
-  const nav = safeEnv.navigator || (typeof window !== 'undefined' ? window.navigator : {});
+  const safeEnv = (typeof env === 'object' && env !== null ? env : {} as Record<string, any>) as Record<string, any>;
+  const nav = (safeEnv && typeof safeEnv.navigator === 'object' && safeEnv.navigator !== null) ? safeEnv.navigator : {};
   const ua = typeof nav.userAgent === 'string' ? nav.userAgent : '';
   const maxTouch = typeof nav.maxTouchPoints === 'number' ? nav.maxTouchPoints : 0;
 
   const isStandalone = Boolean(
     safeEnv.matchMedia?.('(display-mode: standalone)').matches ||
-    (typeof window !== 'undefined' && window.matchMedia?.('(display-mode: standalone)').matches) ||
-    safeEnv?.standalone ||
-    (typeof window !== 'undefined' && (window as any).navigator?.standalone)
+    nav?.standalone ||
+    safeEnv?.standalone
   );
 
   const hasSW = Boolean(nav.serviceWorker);
-  const hasPush = Boolean(safeEnv.PushManager || (typeof window !== 'undefined' && (window as any).PushManager));
-  const hasNotif = Boolean(safeEnv.Notification || (typeof window !== 'undefined' && (window as any).Notification));
+  const hasPush = Boolean(safeEnv.PushManager || nav?.PushManager);
+  const hasNotif = Boolean(safeEnv.Notification || nav?.Notification);
 
   let perm: NotificationPermissionState = 'unsupported';
   if (hasNotif) {
-    const rawPerm = safeEnv.Notification?.permission || (typeof window !== 'undefined' && (window as any).Notification?.permission);
+    const rawPerm = (safeEnv.Notification || nav?.Notification)?.permission;
     if (rawPerm === 'granted') perm = 'granted';
     else if (rawPerm === 'denied') perm = 'denied';
     else perm = 'default';

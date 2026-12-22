@@ -123,6 +123,9 @@ Ni specificerar att denna ska patchas för att exponera de nya modulerna. För a
 Vidare måste de transienta testerna för `calendarAndSchedule.ts` inte bara testa generella tidsomvandlingar, utan explicit inkludera negativa testfall för de exakta timmarna vid midnattsspill och P-day-övergångar i `Europe/Stockholm`.
 
 Säkerställ att AST-granskaren godkänner att inga dolda tidsstämplar används i logiken. Utför detta och uppdatera byggkontraktet därefter.
+* Mekanisk granskning av byggcykeln visar en kritisk risk. Planen omfattar ändringar i två separata filer inom samma domän: både `platformPushSupport.ts` och `calendarAndSchedule.ts`.
+
+För att upprätthålla strikt resiliens och följa principen om enskilt ansvar under TDD-fasen, måste AST-valideringen i grind 2c rigoröst säkerställa att inga fallback-mekanismer resulterar i tysta catch-block eller dolda fel. Vidare måste inspektionen bekräfta att den smalnade filtertypen inte leder till att giltiga möten av misstag sorteras bort, vilket skulle bryta mot vårt syfte att främja närhet. Fokus måste ligga på att bevara full bakåtkompatibilitet.
 ## 3. Avvisade & Vederlagda Förslag
 
 ---

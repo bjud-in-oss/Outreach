@@ -476,6 +476,7 @@
         "AnonymousPushSubscriptionInput",
         "AreaFilterPreference",
         "AudienceFilter",
+        "BoardFilterPreference",
         "BuildSmsHrefParams",
         "BuildSmsReplyBodyParams",
         "CalendarGroups",

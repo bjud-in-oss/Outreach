@@ -4,6 +4,11 @@ import {
   AreaFilterPreference,
 } from '../contracts/inviteSchema';
 
+export type BoardFilterPreference = Pick<
+  AreaFilterPreference,
+  'selectedAreas' | 'includeCitywidePhoneMeetings' | 'audienceFilter' | 'watchedInviteIds'
+>;
+
 export const STOCKHOLM_TIME_ZONE = 'Europe/Stockholm';
 
 export function formatStockholmDateKey(timestampMs: number): string {
@@ -131,7 +136,11 @@ export function evaluateMissionarySchedule(
     };
   }
 
-  const isLateReturn = (startHour === 20 && startMinute >= 30) || (startHour === 21 && startMinute <= 30);
+  const isLateEnd = endHour === 21 && endMinute > 0 && endMinute <= 30;
+  const isLateReturn =
+    isLateEnd ||
+    (startHour === 20 && startMinute >= 30) ||
+    (startHour === 21 && startMinute <= 30);
   if (isLateReturn) {
     return {
       isMondayPDay,
@@ -181,7 +190,7 @@ export function groupInvitesByCalendar(
 
 export function filterInvitesForBoard(
   invites: InviteCard[],
-  preference: AreaFilterPreference,
+  preference: BoardFilterPreference,
   baseNowMs: number = Date.now()
 ): InviteCard[] {
   const activeInvites = invites.filter((inv) => !isInviteExpired(inv, baseNowMs));
@@ -196,7 +205,8 @@ export function filterInvitesForBoard(
       (preference.audienceFilter === 'kvinnor' && (inv.audience === 'kvinnor_eller_par' || inv.audience === 'alla')) ||
       (preference.audienceFilter === 'man' && (inv.audience === 'man_eller_par' || inv.audience === 'alla'));
 
-    const showsOnBoardLocally = isWatched || isCitywidePhone || (areaMatch && audienceMatch);
+    const showsOnBoardLocally =
+      isWatched || ((areaMatch || isCitywidePhone) && audienceMatch);
     return showsOnBoardLocally;
   });
 }
