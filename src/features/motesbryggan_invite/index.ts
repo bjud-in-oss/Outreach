@@ -21,5 +21,8 @@ export * from './utils/inviteDetailDictionary';
 export * from './ui/InviteReplyPanel';
 export * from './ui/ExpiredInviteLockView';
 export * from './ui/InviteDetailView';
+export * from './utils/hostFlowHelpers';
+export * from './ui/HostUnlockPanel';
+
 
 

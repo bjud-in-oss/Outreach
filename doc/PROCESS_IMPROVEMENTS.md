@@ -140,6 +140,9 @@ När vi bryter ut delar till `InviteBoardCard` måste vi säkerställa att lokal
 
 I övrigt föreslår jag status GODKÄND_MED_SKULD under förutsättning att nämnda tillståndshantering verifieras i testfasen.
 * Det saknas bevis för att motorns AST-granskare (Gate 3a) har säkerställt att testernas körtidsankare är korrekt förankrade i koden innan vi går vidare. Dessutom är avsnitt 2c och 3b ofullständiga i loggarna. Vi måste genomföra en fullständig resiliensanalys och säkerställa att alla delar av källkodsspecifikationen finns på plats för att garantera systemets stabilitet.
+* Efter granskning av byggcykeln noterar jag en tänkbar sårbarhet i förlitan på enbart centraliserad tillståndsmaskin. Att centralisera livscykeln är starkt, men vi måste säkerställa att tillståndsövergångarna omedelbart och synkront exekverar destruktiv sanering avSessionsdata i persistent lagring.
+
+Om en asynkron sidoreffekt vid utloggning misslyckas får det inte leda till att systemet stannar i ett osäkert tillstånd. Jag kräver att varje transitionslogik har en inbyggd fail-safe som kastar kontraktet om rensningen inte kvitteras omedelbart. I övrigt är inriktningen solid.
 ## 3. Avvisade & Vederlagda Förslag
 
 ---
