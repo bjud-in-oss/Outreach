@@ -2,8 +2,8 @@
 
 ## AKTIVA TICKETS
 
-- [ ] **TCK-MAINT-090** (READY): Multi-page Vite-bygge, motesbryggan.html och lättvikts-PWA-skal -> Se `doc/.TICKETS/TCK-MAINT-090.md`
-- [x] **TCK-MAINT-089** (VERIFIED) (READY): Zon 1-ren lättvikts-PWA (manifest, ikon, basstil & Web Push sw.js) -> Se `doc/.TICKETS/TCK-MAINT-089.md`
+- [x] **TCK-MAINT-090** (VERIFIED) (READY): Multi-page Vite-bygge, motesbryggan.html och lättvikts-PWA-skal -> Se `doc/.TICKETS/TCK-MAINT-090.md`
+- [x] **TCK-MAINT-089** (VERIFIED): Zon 1-ren lättvikts-PWA (manifest, ikon, basstil & Web Push sw.js) -> Se `doc/.TICKETS/TCK-MAINT-089.md`
 - [x] **TCK-MAINT-088** (VERIFIED): Vitlista Mötesbryggans PWA-skal i fas2ScopeGuard (Factory TDD) -> Se `doc/.TICKETS/TCK-MAINT-088.md`
 - [x] **TCK-MAINT-087** (VERIFIED): Bevara .tsx-ändelser i getRequiredFiles (stoppa falska .ts-skuggfiler i ACTION LOOP) -> Se `doc/.TICKETS/TCK-MAINT-087.md`
 - [x] **TCK-MAINT-086** (VERIFIED): Skarp idleTimer, fas-baserad modellstyrning och sticky dubbelriktad 1011-fallback (Factory TDD) -> Se `doc/.TICKETS/TCK-MAINT-086.md`

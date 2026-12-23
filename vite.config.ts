@@ -11,6 +11,14 @@ export default defineConfig({
       '@': path.resolve(import.meta.dirname, './src'),
     },
   },
+  build: {
+    rollupOptions: {
+      input: {
+        main: './index.html',
+        motesbryggan: './motesbryggan.html',
+      },
+    },
+  },
   server: {
     port: 3000,
   },
