@@ -245,3 +245,17 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 <!-- SYNC_2026_12_23_HARVEST_077B -->
   12. Förtydliga i Fas 2-sektionen av `promptCompiler.ts` att det transienta testet redan finns och konsolideras automatiskt av Fas 3 — källkodsagenten får aldrig skriva eller patcha testfiler under Fas 2 (bevisat i 7/7 körningar i `TCK-077B1–B3`; kontraktstest i `promptCompiler`).
   13. Lägg till asynkron UI-testregel för `.tsx`-biljetter i Steg 3a i `promptCompiler.ts` (kräv `await waitFor(...)` efter `fireEvent` vid asynkrona callbacks — ej i rena Node-`.ts`-biljetter; kontraktstest i `promptCompiler`).
+
+<!-- SYNC_2026_12_23_HARVEST_090 -->
+
+14. Domänscopad `getPreEmitDiagnostics` i `konstruktionsport.ts` ska även omfatta `src/**/*.ts(x)`-målfiler vid `TCK-MAINT` utan att skanna vilande domäner (bevisat i `TCK-MAINT-090`; negativt Factory TDD-test).
+
+<!-- SYNC_2026_12_23_HARVEST_091 -->
+
+15. Härled diff-, rollback- och commit-listan i `pathNodePorts.ts`/`besiktningsport.ts` dynamiskt från `**Målfiler:**` + `doc/TICKETS.md` så rot- och `public/`-filer täcks vid `TCK-MAINT` (bevisat i `TCK-MAINT-089`–`090`; negativt Factory TDD-test).
+
+<!-- SYNC_2026_12_23_ETAPP1_KLAR -->
+
+##### Lägesuppdatering 2026-12-23 (Etapp 1 avslutad & lokalt provkörd)
+- **Grön baslinje:** `TCK-MAINT-088`–`091` VERIFIED & pushade (`80/80` testfiler, `279/279` tester, `114` FSD-filer, `pnpm build` -> `dist/motesbryggan.html` 24,7 kB gzip, `src/App.tsx` orörd).
+- **Skördat till Mötesbryggan Skiva 1.1 (KISS-flödet, låst i UX-skörd):** Ett enda flöde utan flikar/Workspace; 3 toppikoner (klocka utan röd ring -> Notisruta med på/av, veckodagar `Må–Sö`, klockslag, daglig anonym relä-kö & väckarklocka tyst efter 21:00; `+` för inbjudan; `⋮` för utgångsområde/språk/högkontrast/utskrift); visa allt sorterat efter närmast Kapellet/utgångsområde (Pythagoras utan roten ur) + nuet överst; riktig `Notification.requestPermission()` + 1 h demokort-TTL.
