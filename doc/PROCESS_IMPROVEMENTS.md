@@ -143,6 +143,9 @@ I övrigt föreslår jag status GODKÄND_MED_SKULD under förutsättning att nä
 * Efter granskning av byggcykeln noterar jag en tänkbar sårbarhet i förlitan på enbart centraliserad tillståndsmaskin. Att centralisera livscykeln är starkt, men vi måste säkerställa att tillståndsövergångarna omedelbart och synkront exekverar destruktiv sanering avSessionsdata i persistent lagring.
 
 Om en asynkron sidoreffekt vid utloggning misslyckas får det inte leda till att systemet stannar i ett osäkert tillstånd. Jag kräver att varje transitionslogik har en inbyggd fail-safe som kastar kontraktet om rensningen inte kvitteras omedelbart. I övrigt är inriktningen solid.
+* Granskningen av byggcykeln visar på god följsamhet gällande domängränser och radbegränsningar för att förhindra monolitbildning.
+
+Konstruktiv kritik: Vid uppdelningen i HostInviteFields och HostInviteForm finns en risk att den täta kopplingen mellan logik och vy skapar en svårbalanserad props-kedja. Säkerställ att Zod-valideringsfelen propagerar sömlöst utan att tvinga presentationskomponenten att bli för tung. Var även extremt noggrann i Fas 2 så att den transienta testfilen uppfyller kvalitetsgrind 3a genom att faktiskt exekvera körtidsankare och händelseflöden i minnet, snarare än att bara ytligt rendera komponentträdet.
 ## 3. Avvisade & Vederlagda Förslag
 
 ---
