@@ -140,11 +140,6 @@ När vi bryter ut delar till `InviteBoardCard` måste vi säkerställa att lokal
 
 I övrigt föreslår jag status GODKÄND_MED_SKULD under förutsättning att nämnda tillståndshantering verifieras i testfasen.
 * Det saknas bevis för att motorns AST-granskare (Gate 3a) har säkerställt att testernas körtidsankare är korrekt förankrade i koden innan vi går vidare. Dessutom är avsnitt 2c och 3b ofullständiga i loggarna. Vi måste genomföra en fullständig resiliensanalys och säkerställa att alla delar av källkodsspecifikationen finns på plats för att garantera systemets stabilitet.
-* Det finns en kritisk brist i kontraktet: ni nämner att ni helt undviker barrel-export för de nya modulerna, men systemreglerna kräver en obligatorisk Barrel Audit av domänens index.ts. Att kringgå detta skapar dolda kontrakt och riskerar framtida FSD-konflikter.
-
-Vidare saknas en explicit förankring av körtidsankare i er transienta testspecifikation; för att garantera resiliens måste testerna kopplas till faktiska I/O- eller UI-händelser.
-
-STATUS: OMSTART FAS1. Sanera kontexten och säkerställ att barrel-revision och körtidsankare finns på plats.
 ## 3. Avvisade & Vederlagda Förslag
 
 ---
