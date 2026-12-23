@@ -242,3 +242,6 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 ### Lägesuppdatering 2026-12-23 (efter TCK-077B1, TCK-077B2 & TCK-077B3)
 - **Produktbiljett 4 – värdflödet (100 % KLAR, VERIFIED & PUSHAD):** `TCK-077B1` (`hostFlowHelpers.ts`, `HostUnlockPanel.tsx`), `TCK-077B2` (`HostInviteFields.tsx`, `HostInviteForm.tsx`) och `TCK-077B3` (`HostActiveInviteCard.tsx`, `HostWorkspaceView.tsx`). Domänsvit i `motesbryggan_invite`: **21/21 testfiler (104/104 tester)**.
 - **Kvar i Etapp 1:** Avslutande lättvikts-PWA (`motesbryggan.html`, `src/motesbryggan-main.tsx`, `public/manifest.webmanifest`, `public/sw.js` + `'public/'` i `fas2ScopeGuard.js`; byggmotorns `src/App.tsx` orörd).
+<!-- SYNC_2026_12_23_HARVEST_077B -->
+  12. Förtydliga i Fas 2-sektionen av `promptCompiler.ts` att det transienta testet redan finns och konsolideras automatiskt av Fas 3 — källkodsagenten får aldrig skriva eller patcha testfiler under Fas 2 (bevisat i 7/7 körningar i `TCK-077B1–B3`; kontraktstest i `promptCompiler`).
+  13. Lägg till asynkron UI-testregel för `.tsx`-biljetter i Steg 3a i `promptCompiler.ts` (kräv `await waitFor(...)` efter `fireEvent` vid asynkrona callbacks — ej i rena Node-`.ts`-biljetter; kontraktstest i `promptCompiler`).
