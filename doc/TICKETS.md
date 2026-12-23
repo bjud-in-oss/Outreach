@@ -95,8 +95,8 @@
 - [ ] **TCK-MAINT-003** (READY): Infrastrukturhärdning, Domänisolerad Typbesiktning och Kontraktsspeglare -> Se `doc/.TICKETS/TCK-MAINT-003.md`
 - [ ] **TCK-MAINT-002** (READY): Tillfredsställ Gate 2c i bidiLiveRunner.ts -> Se `doc/.TICKETS/TCK-MAINT-002.md`
 - [ ] **TCK-TEST-001** (READY): Verifiera v10.4 Livscykeln -> Se `doc/.TICKETS/TCK-TEST-001.md`
-- [ ] **TCK-077B3** (READY): Hanteringskort för egna aktiva lappar, delnings-QR och värdvy -> Se `doc/.TICKETS/TCK-077B3.md`
-- [x] **TCK-077B2** (VERIFIED) (READY): 1-minutsformulär för ny inbjudan (fält och schemapåminnelser) -> Se `doc/.TICKETS/TCK-077B2.md`
+- [x] **TCK-077B3** (VERIFIED) (READY): Hanteringskort för egna aktiva lappar, delnings-QR och värdvy -> Se `doc/.TICKETS/TCK-077B3.md`
+- [x] **TCK-077B2** (VERIFIED): 1-minutsformulär för ny inbjudan (fält och schemapåminnelser) -> Se `doc/.TICKETS/TCK-077B2.md`
 - [x] **TCK-077B1** (VERIFIED): Värdflödets hjälpare och SMS-upplåsning (60 dagar / Delad dator) -> Se `doc/.TICKETS/TCK-077B1.md`
 - [x] **TCK-077A2** (VERIFIED): Fullständigt detaljkort, utgångslås, integritetsnotis och rättad push-hjälptext i svarspanelen -> Se `doc/.TICKETS/TCK-077A2.md`
 - [x] **TCK-077A1** (VERIFIED): Femspråkig detaljordbok och svarspanel (mjuk push-bevakning, 5 snabbsvar, sms:/tel:, .ics & lokal SVG-QR) -> Se `doc/.TICKETS/TCK-077A1.md`

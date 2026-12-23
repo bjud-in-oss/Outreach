@@ -25,3 +25,5 @@ export * from './utils/hostFlowHelpers';
 export * from './ui/HostUnlockPanel';
 export * from './ui/HostInviteFields';
 export * from './ui/HostInviteForm';
+export * from './ui/HostActiveInviteCard';
+export * from './ui/HostWorkspaceView';
