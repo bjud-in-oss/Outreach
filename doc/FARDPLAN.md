@@ -238,3 +238,7 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 <!-- SYNC_2026_12_23_TCK077B3_SKORD -->
   10. Spärra `declare module`-skuggblock i transienta tester i `alibiInspector.ts` så Steg 3a alltid testar verkliga exporter i stället för egna modulskuggor (negativt Factory TDD-test).
   11. Låt `ADR-019`-dödlägesvakten i `pathOrchestrator.ts` utlösas (karantän + återöppnad Prövningsport) även när agenten får `ADR-019`-avslag på samma testfil i 2 konsekutiva försök med oförändrad felsignatur trots kosmetiska patchar i produktionskoden (negativt Factory TDD-test).
+<!-- SYNC_2026_12_23_TCK077B_KLAR -->
+### Lägesuppdatering 2026-12-23 (efter TCK-077B1, TCK-077B2 & TCK-077B3)
+- **Produktbiljett 4 – värdflödet (100 % KLAR, VERIFIED & PUSHAD):** `TCK-077B1` (`hostFlowHelpers.ts`, `HostUnlockPanel.tsx`), `TCK-077B2` (`HostInviteFields.tsx`, `HostInviteForm.tsx`) och `TCK-077B3` (`HostActiveInviteCard.tsx`, `HostWorkspaceView.tsx`). Domänsvit i `motesbryggan_invite`: **21/21 testfiler (104/104 tester)**.
+- **Kvar i Etapp 1:** Avslutande lättvikts-PWA (`motesbryggan.html`, `src/motesbryggan-main.tsx`, `public/manifest.webmanifest`, `public/sw.js` + `'public/'` i `fas2ScopeGuard.js`; byggmotorns `src/App.tsx` orörd).
