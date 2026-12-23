@@ -48,7 +48,7 @@ const rootFiles = fs.readdirSync(ROOT_DIR, { withFileTypes: true })
 const groups = [
   { name: '01-docs-och-konfig', files: [...rootFiles, ...walk('doc')], single: true, ext: '.md' },
   { name: '02-scripts', files: walk('scripts') },
-  { name: '03-src-skal-och-shared', files: walk('src', new Set(['features'])) },
+  { name: '03-src-skal-och-shared', files: [...walk('src', new Set(['features'])), ...walk('public')] },
 ];
 const fDir = path.join(ROOT_DIR, 'src', 'features');
 if (fs.existsSync(fDir)) {

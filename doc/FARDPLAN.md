@@ -259,3 +259,9 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 ##### Lägesuppdatering 2026-12-23 (Etapp 1 avslutad & lokalt provkörd)
 - **Grön baslinje:** `TCK-MAINT-088`–`091` VERIFIED & pushade (`80/80` testfiler, `279/279` tester, `114` FSD-filer, `pnpm build` -> `dist/motesbryggan.html` 24,7 kB gzip, `src/App.tsx` orörd).
 - **Skördat till Mötesbryggan Skiva 1.1 (KISS-flödet, låst i UX-skörd):** Ett enda flöde utan flikar/Workspace; 3 toppikoner (klocka utan röd ring -> Notisruta med på/av, veckodagar `Må–Sö`, klockslag, daglig anonym relä-kö & väckarklocka tyst efter 21:00; `+` för inbjudan; `⋮` för utgångsområde/språk/högkontrast/utskrift); visa allt sorterat efter närmast Kapellet/utgångsområde (Pythagoras utan roten ur) + nuet överst; riktig `Notification.requestPermission()` + 1 h demokort-TTL.
+
+<!-- SYNC_2026_12_23_HARVEST_PWA -->
+
+16. Kör in-memory Gate 2c (inga tomma `catch`-block) på alla ändrade `.ts`/`.tsx`/`.js`-målfiler ur `**Målfiler:**` även vid `TCK-MAINT` (`konstruktionsport.ts`, bevisat i `TCK-MAINT-090`; negativt Factory TDD-test).
+17. Tillämpa 125-radersgränsen för produktions-`.tsx` i hela `src/` (inte enbart `src/features/`, exkl. `__tests__/`) i `konstruktionsport.ts` (bevisat i `TCK-MAINT-090`; negativt Factory TDD-test).
+18. Utöka punkt 3 (`TCK-067` / `pathOrchestrator.ts`) så varken `doc/TICKETS.md` eller `doc/PROCESS_IMPROVEMENTS.md` skrivs förrän efter mänskligt `j`-godkännande vid `TCK-MAINT` (bevisat vid `n` i `TCK-MAINT-089`–`090`; negativt Factory TDD-test).
