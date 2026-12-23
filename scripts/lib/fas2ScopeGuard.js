@@ -51,8 +51,13 @@ export function assertFas2WriteScope(
       throw new Error(`KONTRAKTSBROTT: MAINT agent får inte modifiera 'src/features/' eller 'src/__tests__/'. Försökte skriva till: ${relPath}`);
     }
 
-    const allowedMaintPrefixes = ['scripts/', 'doc/', 'src/shared/', 'package.json', 'vite.config.ts', 'src/App.tsx'];
-    const isAllowed = allowedMaintPrefixes.some(prefix => relPath.startsWith(prefix) || relPath === prefix);
+    const allowedMaintPrefixes = ['scripts/', 'doc/', 'src/shared/', 'package.json', 'vite.config.ts', 'src/App.tsx', 'public/', 'motesbryggan.html', 'src/motesbryggan-main.tsx', 'src/motesbryggan-shell.ts'];
+    const isAllowed = allowedMaintPrefixes.some(item => {
+      if (item.endsWith('/')) {
+        return relPath.startsWith(item);
+      }
+      return relPath === item;
+    });
 
     if (!isAllowed) {
        throw new Error(`KONTRAKTSBROTT: MAINT agent försökte skriva till oskyddad/otillåten fil: ${relPath}`);

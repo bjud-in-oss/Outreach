@@ -129,4 +129,69 @@ describe('fas2ScopeGuard & createFas2ToolExecutor', () => {
       maintExecutor('save_code', { file_path: 'scripts/unknown.js', code: 'console.log(1);' });
     }).toThrow();
   });
+
+  test('validates Mötesbryggan PWA whitelist rules for MAINT and non-MAINT', () => {
+    const maintTicketPath = path.join(tempDir, 'TCK-MAINT-088.md');
+    const allowedPwaFiles = [
+      'public/sw.js',
+      'public/manifest.webmanifest',
+      'motesbryggan.html',
+      'src/motesbryggan-main.tsx',
+      'src/motesbryggan-shell.ts'
+    ];
+    fs.writeFileSync(maintTicketPath, `**Målfiler:** ${allowedPwaFiles.map(f => '`' + f + '`').join(' ')}\n`);
+
+    const maintExecutor = createFas2ToolExecutor(
+      true,
+      'scripts',
+      [],
+      [],
+      codeSaved,
+      maintTicketPath,
+      maintTicketPath,
+      tempDir
+    );
+
+    for (const file of allowedPwaFiles) {
+      const result = maintExecutor('save_code', { file_path: file, code: '// PWA file' });
+      expect(result).toContain('Fil sparad till');
+    }
+
+    const forbiddenMaint = [
+      'public/okand.js',
+      'public_evil/x.js',
+      'motesbryggan.html.bak',
+      'src/features/motesbryggan/index.ts',
+      'src/__tests__/other.test.ts'
+    ];
+
+    for (const file of forbiddenMaint) {
+      expect(() => {
+        maintExecutor('save_code', { file_path: file, code: '// forbidden' });
+      }).toThrow();
+    }
+
+    const nonMaintExecutor = createFas2ToolExecutor(
+      false,
+      'path',
+      [],
+      [],
+      codeSaved,
+      ticketPath,
+      ticketPath,
+      tempDir
+    );
+
+    const nonMaintDenied = [
+      'public/sw.js',
+      'motesbryggan.html',
+      'src/motesbryggan-main.tsx'
+    ];
+
+    for (const file of nonMaintDenied) {
+      expect(() => {
+        nonMaintExecutor('save_code', { file_path: file, code: '// forbidden for non-maint' });
+      }).toThrow();
+    }
+  });
 });
