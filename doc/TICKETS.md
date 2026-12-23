@@ -2,7 +2,8 @@
 
 ## AKTIVA TICKETS
 
-- [x] **TCK-MAINT-090** (VERIFIED) (READY): Multi-page Vite-bygge, motesbryggan.html och lättvikts-PWA-skal -> Se `doc/.TICKETS/TCK-MAINT-090.md`
+- [ ] **TCK-MAINT-091** (READY): Stabil runtime-instans, telefonkanonisering och hashchange-städning i motesbryggan-main.tsx -> Se `doc/.TICKETS/TCK-MAINT-091.md`
+- [x] **TCK-MAINT-090** (VERIFIED): Multi-page Vite-bygge, motesbryggan.html och lättvikts-PWA-skal -> Se `doc/.TICKETS/TCK-MAINT-090.md`
 - [x] **TCK-MAINT-089** (VERIFIED): Zon 1-ren lättvikts-PWA (manifest, ikon, basstil & Web Push sw.js) -> Se `doc/.TICKETS/TCK-MAINT-089.md`
 - [x] **TCK-MAINT-088** (VERIFIED): Vitlista Mötesbryggans PWA-skal i fas2ScopeGuard (Factory TDD) -> Se `doc/.TICKETS/TCK-MAINT-088.md`
 - [x] **TCK-MAINT-087** (VERIFIED): Bevara .tsx-ändelser i getRequiredFiles (stoppa falska .ts-skuggfiler i ACTION LOOP) -> Se `doc/.TICKETS/TCK-MAINT-087.md`
