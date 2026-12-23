@@ -1,0 +1,17 @@
+{
+  "name": "Mötesbryggan",
+  "short_name": "Mötesbryggan",
+  "start_url": "/motesbryggan.html",
+  "scope": "/",
+  "display": "standalone",
+  "lang": "sv",
+  "background_color": "#faf7f2",
+  "theme_color": "#7c5c3e",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

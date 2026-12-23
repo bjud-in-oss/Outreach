@@ -1,0 +1,54 @@
+:root {
+  --bg-color: #faf7f2;
+  --text-color: #2c2926;
+  --primary-color: #7c5c3e;
+  --border-color: #cfc8bd;
+  --card-bg: #ffffff;
+}
+
+[data-high-contrast="true"] {
+  --bg-color: #000000;
+  --text-color: #ffff00;
+  --primary-color: #ffffff;
+  --border-color: #ffffff;
+  --card-bg: #000000;
+}
+
+body {
+  background-color: var(--bg-color);
+  color: var(--text-color);
+  font-family: system-ui, -apple-system, sans-serif;
+  margin: 0;
+  padding: 0;
+}
+
+main[data-language],
+section[data-push-status] {
+  background-color: var(--bg-color);
+  color: var(--text-color);
+  padding: 1rem;
+}
+
+article {
+  background-color: var(--card-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 1.5rem;
+  margin-bottom: 1rem;
+}
+
+button, a.button {
+  background-color: var(--primary-color);
+  color: var(--bg-color);
+  border: 2px solid var(--border-color);
+  padding: 0.75rem 1.5rem;
+  border-radius: 4px;
+  font-weight: bold;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-block;
+}
+
+button:hover, a.button:hover {
+  opacity: 0.9;
+}
