@@ -168,6 +168,11 @@ Status: GODKÄND MED SKULD.
 Vidare avbryts texten abrupt i steg 2c mitt i resiliensgranskningen. Vi kan inte bygga vidare på en ofullständig grund.
 
 Jag deklarerar därför STATUS: OMSTART_FAS1 för att sanera dessa tankevurpor och genomföra en korrekt, fullständig analys utan förkortade resonemang.
+* I min granskning av byggcykeln noterar jag en risk för överarkitektur. Att välja Alternativ tre – att lyfta ut hela runtime-miljön till en separat händelsedriven modul för att lösa hanteringen av livscykel och lyssnare – riskerar att introducera onödig komplexitet i förhållande till problemets omfattning.
+
+Vi riskerar att bryta mot principen om att hålla lösningen så enkel som möjligt, särskilt när en striktare lokal refakturering och isolerad livscykelhantering i befintlig modul sannolikt hade varit fullt tillräckligt och säkrare.
+
+Säkerställ att om spåret med en ny modul fullföljs, att den strikt följer FSD-reglerna för domänavgränsning och inte överskrider radgränsen för logikfiler, så att vi inte skapar ny teknisk skuld i stället för att läka den.
 ## 3. Avvisade & Vederlagda Förslag
 
 ---

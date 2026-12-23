@@ -1,15 +1,15 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import ReactDom from 'react-dom/client';
 import './index.css';
 import {
   OpenInviteBoard, InviteDetailView, ExpiredInviteLockView, HostWorkspaceView,
-  InviteCard, AreaFilterPreference, PlatformPushSupportResult, evaluatePlatformPushSupport,
+  InviteCard, PlatformPushSupportResult, evaluatePlatformPushSupport,
   readBrowserPushEnvironment, RelayServiceSubset,
 } from './features/motesbryggan_invite';
 import {
   parseMotesbrygganHash, loadAreaFilterPreference, saveAreaFilterPreference,
   loadStoredHostSession, saveStoredHostSession, createMotesbrygganRuntime,
-  triggerIcsDownload, registerMotesbrygganSw,
+  triggerIcsDownload, registerMotesbrygganSw, canonizeSwedishPhone,
 } from './motesbryggan-shell';
 
 function MotesbrygganMain() {
@@ -23,8 +23,8 @@ function MotesbrygganMain() {
   const [isPushSubscribed, setIsPushSubscribed] = useState(false);
   const [globalError, setGlobalError] = useState<string | null>(null);
 
-  const runtimeRef = useRef(() => createMotesbrygganRuntime(nowMs, (code) => setLastDemoOtp(code)));
-  const { relayService, otpAuth } = runtimeRef.current();
+  const [runtime] = useState(() => createMotesbrygganRuntime(Date.now(), (code) => setLastDemoOtp(code)));
+  const { relayService, otpAuth } = runtime;
 
   const handleInvitesLoad = useCallback(async (currentNow: number) => {
     try {
@@ -37,8 +37,10 @@ function MotesbrygganMain() {
 
   useEffect(() => {
     registerMotesbrygganSw();
-    window.addEventListener('hashchange', () => setRoute(parseMotesbrygganHash()));
+    const onHashChange = () => setRoute(parseMotesbrygganHash());
+    window.addEventListener('hashchange', onHashChange);
     handleInvitesLoad(Date.now());
+    return () => window.removeEventListener('hashchange', onHashChange);
   }, [handleInvitesLoad]);
 
   useEffect(() => saveAreaFilterPreference(preference), [preference]);
@@ -46,14 +48,14 @@ function MotesbrygganMain() {
 
   const handleRequestOtp = (phone: string) => {
     setGlobalError(null);
-    try { const n = Date.now(); setNowMs(n); otpAuth.requestOtp(phone, '123456', n); }
+    try { const n = Date.now(); setNowMs(n); otpAuth.requestOtp(canonizeSwedishPhone(phone), '123456', n); }
     catch (e) { setGlobalError(e instanceof Error ? e.message : String(e)); }
   };
   const handleVerifyOtp = (phone: string, code: string) => {
     setGlobalError(null);
     try {
       const n = Date.now(); setNowMs(n);
-      const sess = otpAuth.verifyOtp(phone, code, 'sess_' + n, n);
+      const sess = otpAuth.verifyOtp(canonizeSwedishPhone(phone), code, 'sess_' + n, n);
       setSessionState({ session: sess, sharedDevice: sessionState.sharedDevice });
       handleInvitesLoad(n);
     } catch (e) { setGlobalError(e instanceof Error ? e.message : String(e)); }
@@ -63,7 +65,7 @@ function MotesbrygganMain() {
   const relaySubset: RelayServiceSubset = relayService;
 
   return (
-    <div className="min-h-screen bg-stone-100 text-stone-900 pb-12 font-sans" data-high-contrast={preference.highContrast}>
+    <div className="min-h-screen bg-stone-100 text-stone-900 pb-12 font-sans" data-high-contrast={preference.highContrast ? 'true' : 'false'}>
       {!sessionState.session && (
         <div className="bg-amber-100 p-2 text-center text-sm border-b border-amber-300">
           Demoläge aktivt. Demo-nummer: <strong>+46701234567</strong>. {lastDemoOtp && <span>Senaste test-OTP: <strong>{lastDemoOtp}</strong></span>}
