@@ -2,6 +2,9 @@
 
 ## AKTIVA TICKETS
 
+- [ ] **TCK-077B3** (READY): Hanteringskort för egna aktiva lappar, delnings-QR och värdvy -> Se doc/.TICKETS/TCK-077B3.md
+- [ ] **TCK-077B2** (READY): 1-minutsformulär för ny inbjudan (fält och schemapåminnelser) -> Se doc/.TICKETS/TCK-077B2.md
+- [ ] **TCK-077B1** (READY): Värdflödets hjälpare och SMS-upplåsning (60 dagar / Delad dator) -> Se doc/.TICKETS/TCK-077B1.md
 - [x] **TCK-MAINT-087** (VERIFIED): Bevara .tsx-ändelser i getRequiredFiles (stoppa falska .ts-skuggfiler i ACTION LOOP) -> Se `doc/.TICKETS/TCK-MAINT-087.md`
 - [x] **TCK-MAINT-086** (VERIFIED): Skarp idleTimer, fas-baserad modellstyrning och sticky dubbelriktad 1011-fallback (Factory TDD) -> Se `doc/.TICKETS/TCK-MAINT-086.md`
 - [x] **TCK-MAINT-085** (VERIFIED): Omedelbar kortslutning av ADR-019-dödläge i fas2Loop.ts (Factory TDD) -> Se `doc/.TICKETS/TCK-MAINT-085.md`
