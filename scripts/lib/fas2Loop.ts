@@ -3,7 +3,7 @@ import * as path from 'path';
 import { execSync } from 'child_process';
 import { runMicroChannel } from './fas1Sweep.js';
 import { execCaptured } from './shellAndBackup.js';
-import { getRequiredFiles } from './ticketAndAnchor.js';
+import { getRequiredFiles, extractErrorSignature } from './ticketAndAnchor.js';
 import { planContextBatches } from './contextBatcher.js';
 import { hanteraFas2TestFel, RecoveryState, korMaintValidering } from './fas2Recovery.js';
 
@@ -38,6 +38,11 @@ export function createAdr019DeadlockTracker(executeTool: (name: string, args: an
   };
 
   return { wrappedExecuteTool, resetRound, assertNoDeadlock };
+}
+
+export function isInvalidFailFirstOutput(output: string): boolean {
+  const clean = output.replace(/\x1b\[[0-9;]*m/g, '');
+  return /Transform failed|SyntaxError:|TypeError:|ReferenceError:|Cannot find package/i.test(clean);
 }
 
 export function shouldRunDomainRegression(rootDir: string, targetDomain: string): boolean {
@@ -92,7 +97,7 @@ export async function korFas2Loop(
     const reqCallsFlag = promisedFns.length > 0 ? ` --require-calls ${promisedFns.join(',')}` : '';
     if (!fs.existsSync(transientTestFullPath)) {
       console.log(`📝 Skapar transient testfil: ${transientTestFile}...`);
-      const initTestPrompt = `Skapa ett hermetiskt Vitest-test (utan vi.fn()/vi.spyOn()) och spara till '${transientTestFile}' med 'save_code'. Importera från '../features/${targetDomain}/...'.`;
+      const initTestPrompt = `STEG 3a (ENBART TESTFIL): Skapa ett hermetiskt Vitest-test (utan vi.fn()/vi.spyOn()) och spara ENBART till '${transientTestFile}' med 'save_code'. Rör ALDRIG källkod under src/features/ i detta steg (ADR-019). Importera från '../features/${targetDomain}/...'.`;
       await runMicroChannel(ai, modelName, 'Att följa', initTestPrompt, enrichedFas2Anchor, systemInstruction, codegenTools, executeTestOnlyTools, {
         requireMutation: true,
         maxTurns: 5,
@@ -138,9 +143,9 @@ export async function korFas2Loop(
       console.error('❌ GATE 3a UNDERKÄND: Transient-testet måste fallera med exit-kod 1 innan kod får skrivas.');
       process.exit(1);
     }
-    if (failFirstOutput.includes('TypeError:') || failFirstOutput.includes('ReferenceError:') || failFirstOutput.includes('Cannot find package')) {
-      console.error('❌ GATE 3a UNDERKÄND: Testet kraschar på körtidsfel eller trasiga importer!');
-      console.error(failFirstOutput.slice(0, 1000));
+    if (isInvalidFailFirstOutput(failFirstOutput)) {
+      console.error('❌ GATE 3a UNDERKÄND: Testet kraschar på syntax-, transform- eller importfel!');
+      console.error(extractErrorSignature(failFirstOutput, 20) || failFirstOutput.slice(0, 1000));
       process.exit(1);
     }
     console.log('✅ Godkänt Fail-First: Testet fallerade rött av rätt orsak.');

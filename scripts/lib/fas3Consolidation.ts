@@ -93,7 +93,7 @@ export function uppdateraBiljettstatus(ticketId: string) {
   try {
     if (fs.existsSync(TICKETS_PATH)) {
       let ticketsContent = fs.readFileSync(TICKETS_PATH, 'utf-8');
-      const ticketPattern = new RegExp(`\\[ \\] \\*\\*${ticketId}\\*\\*`, 'g');
+      const ticketPattern = new RegExp(`\\[ \\] \\*\\*${ticketId}\\*\\*(?:\\s*\\(READY\\))?`, 'g');
       if (ticketPattern.test(ticketsContent)) {
         ticketsContent = ticketsContent.replace(ticketPattern, `[x] **${ticketId}** (VERIFIED)`);
         fs.writeFileSync(TICKETS_PATH, ticketsContent, 'utf-8');

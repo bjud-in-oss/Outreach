@@ -128,7 +128,7 @@ async function main() {
   const modifiedFiles: string[] = [];
   const createdModules: string[] = [];
   const executeFas2Tools = createFas2ToolExecutor(isMaint, targetDomain, modifiedFiles, createdModules, codeSaved, ticketPrompt, ticketPath);
-  const fas2Prompt = `Genomför samtliga källkodsändringar i kontraktet. Använd 'apply_patch' på befintliga filer och 'save_code' endast för nya filer.\nBYGGKONTRAKT:\n${planContract}`;
+  const fas2Prompt = `FAS 2 (ENBART KÄLLKOD): Transienta testet finns redan och konsolideras automatiskt av Fas 3 — skriv eller patcha ALDRIG testfiler i Fas 2 (ADR-019). Genomför samtliga källkodsändringar med 'apply_patch' på befintliga filer och 'save_code' endast för nya filer.\nBYGGKONTRAKT:\n${planContract}`;
 
   await korFas2Loop(
     ai,

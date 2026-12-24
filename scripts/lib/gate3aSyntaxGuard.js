@@ -28,3 +28,16 @@ export function validateTestFileSyntax(code, filePath = 'transient.test.ts') {
     errors
   };
 }
+
+export function findEmptyCatchLines(code, filePath = 'file.ts') {
+  const sf = ts.createSourceFile(filePath, code, ts.ScriptTarget.ES2022, true);
+  const bad = [];
+  const walk = (n) => {
+    if (ts.isCatchClause(n) && (!n.block || n.block.statements.length === 0)) {
+      bad.push(sf.getLineAndCharacterOfPosition(n.getStart()).line + 1);
+    }
+    ts.forEachChild(n, walk);
+  };
+  walk(sf);
+  return bad;
+}

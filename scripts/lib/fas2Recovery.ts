@@ -29,6 +29,15 @@ export function assertProgressOrAbort(state: RecoveryState, currentSig: string):
 const MAX_OUTER_REVERSALS = 4;
 const MAX_INNER_ATTEMPTS = 3;
 
+export function buildDiagnosticSourceContext(
+  pass1: Array<{ path: string; content: string }>,
+  transientTestFile: string,
+  testContent: string
+): string {
+  const src = pass1.map((p) => `--- ${p.path} ---\n${p.content}`).join('\n\n');
+  return `--- ${transientTestFile} (TESTFIL) ---\n${testContent.slice(0, 8000)}\n\n${src}`.trim();
+}
+
 export async function korMaintValidering(
   ai: any,
   modelName: string,
@@ -120,7 +129,9 @@ export async function hanteraFas2TestFel(
     }
     const relevant = selectRelevantRetryFiles(modifiedFiles, errorLog);
     const batch = planContextBatches(relevant, errorLog, 20000);
-    const diag = await diagnostiseraRotOrsak(ai, modelName, targetDomain, errorLog, batch.pass1.map((p) => p.content).join('\n'), systemInstruction);
+    const testTxt = fs.existsSync(transientTestFile) ? fs.readFileSync(transientTestFile, 'utf-8') : '';
+    const diagCtx = buildDiagnosticSourceContext(batch.pass1, transientTestFile, testTxt);
+    const diag = await diagnostiseraRotOrsak(ai, modelName, targetDomain, errorLog, diagCtx, systemInstruction);
     const anchor = buildRetryAnchor(fs.existsSync(transientTestFile) ? fs.readFileSync(transientTestFile, 'utf-8') : '', batch.pass1.map((p) => `--- ${p.path} ---\n${p.content}`).join('\n'), `${errorLog}\n\nDIAGNOS:\n${diag}`);
     let outerMutated = false;
     const outerTools = (name: string, args: any): string => {

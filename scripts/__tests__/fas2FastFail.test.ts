@@ -27,3 +27,37 @@ describe('Factory TDD: formatCapturedError & assertProgressOrAbort', () => {
     expect(state.stagnantCount).toBe(0);
   });
 });
+
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { createFas2ToolExecutor } from '../lib/fas2Tooling.js';
+import { buildDiagnosticSourceContext } from '../lib/fas2Recovery.js';
+import { isInvalidFailFirstOutput } from '../lib/fas2Loop.js';
+
+describe('Factory TDD: pre-write catch-spärr, Fail-First & 5-Varför-kontext', () => {
+  it('avvisar tomt catch-block före skrivning i createFas2ToolExecutor men godkänner loggat catch', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'catch-guard-'));
+    try {
+      const tck = path.join(tmp, 'TCK-X.md');
+      fs.writeFileSync(tck, '**Målfiler:** `src/features/path/engine/a.ts`\n');
+      const exec = createFas2ToolExecutor(false, 'path', [], [], { value: false }, '', tck, tmp);
+      expect(() => exec('save_code', { file_path: 'src/features/path/engine/a.ts', code: 'export function f(){ try { return 1; } catch {} }' })).toThrow(/GATE 2c BROTT/);
+      expect(exec('save_code', { file_path: 'src/features/path/engine/a.ts', code: 'export function f(){ try { return 1; } catch (e) { throw e; } }' })).toContain('Fil sparad');
+    } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  });
+
+  it('stoppar Transform failed/SyntaxError i Fail-First men släpper igenom lokala saknade moduler och AssertionError', () => {
+    expect(isInvalidFailFirstOutput('\x1b[31mError: Transform failed with 1 error\x1b[0m')).toBe(true);
+    expect(isInvalidFailFirstOutput('SyntaxError: Unexpected token')).toBe(true);
+    expect(isInvalidFailFirstOutput('AssertionError: expected 1 to be 2')).toBe(false);
+    expect(isInvalidFailFirstOutput('Failed to resolve import "../features/path/engine/ny"')).toBe(false);
+  });
+
+  it('inkluderar både transient testfil och källkodsfilnamn i 5-Varför-kontexten', () => {
+    const out = buildDiagnosticSourceContext([{ path: 'src/features/path/engine/a.ts', content: 'export const x = 1;' }], 'src/__tests__/transient_TCK-X.test.ts', 'expect(x).toBe(2);');
+    expect(out).toContain('--- src/__tests__/transient_TCK-X.test.ts (TESTFIL) ---');
+    expect(out).toContain('expect(x).toBe(2);');
+    expect(out).toContain('--- src/features/path/engine/a.ts ---');
+  });
+});
