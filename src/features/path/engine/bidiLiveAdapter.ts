@@ -1,7 +1,8 @@
 import { BidiLiveAdapterConfig, SessionAdapter } from '../model/types';
 import { CompiledPrompt } from '../contracts/pathSchema';
 import { GoogleGenAI } from '@google/genai';
-import { buildLiveConnectOptions, extractTextFromServerContent } from './bidiLiveSessionHelper';
+import { buildLiveConnectOptions, hasControlTokenInToolCall } from './bidiLiveSessionHelper';
+import { runLiveSessionTurn } from './bidiLiveTurnRunner';
 
 export function computeBackoffDelayMs(attempt: number, baseBackoffMs = 1000, maxJitterMs = 1000): number {
   return Math.pow(2, attempt + 1) * baseBackoffMs + (maxJitterMs > 0 ? Math.floor(Math.random() * maxJitterMs) : 0);
@@ -74,145 +75,38 @@ export function skapaBidiLiveAdapter(
         }
 
         const SdkClass = config.sdkConstructor || GoogleGenAI;
-        const ai = new SdkClass({ apiKey, httpOptions: { apiVersion: 'v1beta' } });
+        const adapterConfig = {
+          ...config,
+          sdkConstructor: SdkClass,
+          hasControlTokenInToolCall
+        };
         
-        const content = prompt.userPrompt || prompt.renderedContent || '';
-        const maxRetries = config.maxReconnectAttempts !== undefined ? config.maxReconnectAttempts : 5;
+        const maxRetries = config.maxReconnectAttempts !== undefined ? config.maxReconnectAttempts : 6;
         const maxAttempts = maxRetries + 1;
         let attempts = 0;
 
-        const liveConnectOptions = buildLiveConnectOptions(config, prompt);
-        const liveConfig: Record<string, unknown> = liveConnectOptions.config || {};
-        const model = liveConnectOptions.model;
-
         while (attempts < maxAttempts) {
           attempts++;
-          let session: any = null;
-          let settled = false;
-
           try {
-            await new Promise<void>((resolvePromise, rejectPromise) => {
-              const callbacks = {
-                onmessage: async (msg: any) => {
-                  if (settled) return;
-                  if (!msg) return;
+            const liveConnectOptions = buildLiveConnectOptions(config, prompt);
+            const liveConfig = liveConnectOptions.config || {};
 
-                  if (msg.toolCall && msg.toolCall.functionCalls && config.executeTool) {
-                    const functionResponses: any[] = [];
-                    for (const call of msg.toolCall.functionCalls) {
-                      try {
-                        const res = await config.executeTool(call.name, call.args);
-                        functionResponses.push({
-                          id: call.id,
-                          response: res
-                        });
-                      } catch (err: any) {
-                        functionResponses.push({
-                          id: call.id,
-                          response: { error: err.message || String(err) }
-                        });
-                      }
-                    }
-                    if (session && typeof session.sendToolResponse === 'function') {
-                      await session.sendToolResponse({ functionResponses });
-                    }
-                  }
+            let turnResult = await runLiveSessionTurn(adapterConfig, prompt, liveConnectOptions);
+            svar = turnResult.svar;
 
-                  const textSegment = extractTextFromServerContent(msg.serverContent);
-                  if (textSegment) {
-                    svar += textSegment;
-                  }
+            const hasTools = Array.isArray(config.tools) && config.tools.length > 0;
+            const hasExecuteTool = typeof config.executeTool === 'function';
+            const isThinkingActive = Boolean(liveConfig.thinkingConfig);
 
-                  const serverContent = msg.serverContent;
-                  if (config.thinkingLevel && config.thinkingLevel !== 'MINIMAL') {
-                    if (serverContent && serverContent.interactionStatus === 'IDLE') {
-                      settled = true;
-                      resolvePromise();
-                    }
-                  } else {
-                    if (serverContent && serverContent.turnComplete === true) {
-                      settled = true;
-                      resolvePromise();
-                    }
-                  }
-                },
-                onerror: (err: any) => {
-                  if (settled) return;
-                  settled = true;
-                  rejectPromise(err);
-                },
-                onclose: (ev: any) => {
-                  if (settled) return;
-                  settled = true;
-                  if (ev?.code === 1000) {
-                    resolvePromise();
-                  } else {
-                    const closeErr = new Error(`Connection closed with code: ${ev?.code || 'unknown'}`);
-                    (closeErr as any).code = ev?.code;
-                    rejectPromise(closeErr);
-                  }
-                }
-              };
-
-              ai.live.connect({
-                model,
-                config: liveConfig,
-                callbacks
-              }).then(async (createdSession: any) => {
-                session = createdSession;
-                if (!session) return;
-
-                if (typeof session.receiveStream === 'function') {
-                  try {
-                    if (typeof session.sendClientContent === 'function') {
-                      await session.sendClientContent({
-                        turns: [{ role: 'user', parts: [{ text: content }] }],
-                        turnComplete: true
-                      });
-                    }
-                    for await (const chunk of session.receiveStream()) {
-                      if (callbacks && callbacks.onmessage) {
-                        await callbacks.onmessage(chunk);
-                      }
-                      if (settled) break;
-                    }
-                    if (!settled) {
-                      settled = true;
-                      resolvePromise();
-                    }
-                  } catch (err) {
-                    if (!settled) {
-                      settled = true;
-                      rejectPromise(err);
-                    }
-                  }
-                  return;
-                }
-
-                if (typeof session.sendClientContent === 'function') {
-                  try {
-                    await session.sendClientContent({
-                      turns: [{ role: 'user', parts: [{ text: content }] }],
-                      turnComplete: true
-                    });
-                    if (!settled) {
-                      settled = true;
-                      resolvePromise();
-                    }
-                  } catch (err) {
-                    if (!settled) {
-                      settled = true;
-                      rejectPromise(err);
-                    }
-                  }
-                }
-              }).catch((err: any) => {
-                if (!settled) {
-                  settled = true;
-                  rejectPromise(err);
-                }
+            if (hasTools && hasExecuteTool && isThinkingActive && turnResult.toolCallCount === 0) {
+              const downshiftOptions = buildLiveConnectOptions(config, prompt, {
+                overrideThinkingLevel: 'MINIMAL',
+                forceBlockingTools: true
               });
-            });
+              const downshiftResult = await runLiveSessionTurn(adapterConfig, prompt, downshiftOptions);
+              svar = downshiftResult.svar;
+            }
+
             break;
           } catch (err) {
             if (attempts >= maxAttempts || !isTransientLiveError(err)) {
@@ -223,14 +117,6 @@ export function skapaBidiLiveAdapter(
             }
             const delay = computeBackoffDelayMs(attempts - 1, config.baseBackoffMs, config.maxJitterMs);
             await new Promise(r => setTimeout(r, delay));
-          } finally {
-            if (session && typeof session.close === 'function') {
-              try {
-                await session.close();
-              } catch (closeError) {
-                console.error('Failed to close session cleanly:', closeError);
-              }
-            }
           }
         }
       }

@@ -84,14 +84,7 @@ export function hasControlTokenInToolCall(toolCall: unknown): boolean {
   function walk(value: unknown): boolean {
     if (value === null || typeof value !== 'object') {
       if (typeof value === 'string') {
-        for (let i = 0; i < value.length; i++) {
-          const code = value.charCodeAt(i);
-          if ((code >= 0 && code <= 31) || code === 127) {
-            return false;
-          }
-        }
-        const regex = /<ctrl\d+>/;
-        return regex.test(value);
+        return /<ctrl\d+>/.test(value);
       }
       return false;
     }

@@ -182,6 +182,11 @@ För att upprätthålla ett helt resilient och deterministiskt kontrakt måste d
 Att förklara kvarstående resiliensfel med "bristande synkronisering" utan att först ha framtvingat den obligatoriska mekaniska fail-first-sekvensen enligt Gate 3a bryter mot körtidskontraktet. Ni riskerar att ackumulera osäkerhet i stället för att faktiskt lösa källkodens felkanaler.
 
 Åtgärd: Säkerställ att nästa fas strikt isolerar felcyklus i adapterlagret och exekverar dokumenterade AST-kontroller innan globala systemförändringar proklameras.
+* Det här är en klassisk illustration av hur vi låtit teknisk skuld förblinda oss. Att behandla nätverksfel som isolerade händelser istället för att låta dem driva tillståndsförändringar genom händelsebussen skapar en illusion av kontroll som rasar vid repetitiva fel.
+
+Min kritik är att vi riskerar att fastna i symtombehandling om vi bara bygger in isolering av felkanaler. Vi måste våga riva upp den underliggande arkitekturen som prioriterar snabb strömning framför strikt tillståndsisolering.
+
+Byggkontraktet måste omformuleras så att varje nätverksfel tvingar fram en verifierad nollställning av internal state. Annars bygger vi bara vidare på ett fundament av sand.
 ## 3. Avvisade & Vederlagda Förslag
 
 ---
