@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { formatCapturedError } from '../lib/shellAndBackup.js';
+import { formatCapturedError, dumpCrashDiff } from '../lib/shellAndBackup.js';
+import { execSync } from 'node:child_process';
 import { assertProgressOrAbort, RecoveryState } from '../lib/fas2Recovery.js';
 
 describe('Factory TDD: formatCapturedError & assertProgressOrAbort', () => {
@@ -64,5 +65,20 @@ describe('Factory TDD: pre-write catch-spärr, Fail-First & 5-Varför-kontext', 
     expect(out).toContain('--- src/__tests__/transient_TCK-X.test.ts (TESTFIL) ---');
     expect(out).toContain('expect(x).toBe(2);');
     expect(out).toContain('--- src/features/path/engine/a.ts ---');
+  });
+  it('dumpCrashDiff lämnar inte transienta testfiler fast i git-index efter krasch', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'crash-diff-'));
+    try {
+      execSync('git init -q && git config user.email t@t && git config user.name t', { cwd: tmp });
+      fs.writeFileSync(path.join(tmp, 'README.md'), 'ok\n');
+      execSync('git add README.md && git commit -q -m init', { cwd: tmp });
+      fs.mkdirSync(path.join(tmp, 'src', '__tests__'), { recursive: true });
+      fs.writeFileSync(path.join(tmp, 'src', '__tests__', 'transient_TCK-X.test.ts'), 'export const x = 1;\n');
+      dumpCrashDiff(tmp);
+      const patchPath = path.join(tmp, 'doc', 'LAST_CYCLE', 'CRASH_DIFF.patch');
+      expect(fs.existsSync(patchPath) && fs.statSync(patchPath).size > 0).toBe(true);
+      const st = execSync('git status --porcelain -uall', { cwd: tmp, encoding: 'utf8' });
+      expect(st).toContain('?? src/__tests__/transient_TCK-X.test.ts');
+    } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
   });
 });

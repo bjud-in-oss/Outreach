@@ -122,6 +122,7 @@
 - [x] **TCK-074B1** (VERIFIED): Gemensam ISO-tabell i qrReedSolomon och BCH-format/version i qrFormatAndVersion (Zon 1) -> Se `doc/.TICKETS/TCK-074B1.md`
 - [x] **TCK-074A** (VERIFIED): Äkta ISO/IEC 18004 GF(256) Reed-Solomon, Version 1–20 & Flerblocks-interfoliering (Zon 1) -> Se `doc/.TICKETS/TCK-074A.md`
 - [x] **TCK-073** (VERIFIED): Fas-styrd thinkingLevel och cache-stabilt prefix i promptCompiler.ts -> Se `doc/.TICKETS/TCK-073.md`
+- [ ] **TCK-072B3** (READY): Bryt ut Live-turn-körare, laga async/IDLE/flerrads-kontrolltagg och inför engångs-nedväxling (Del 3/3) -> Se `doc/.TICKETS/TCK-072B3.md`
 - [x] **TCK-072B2** (VERIFIED): Uppgradera BidiLiveAdapter till v1beta, callbacks-transport, IDLE-avslutning och settled-vakt -> Se `doc/.TICKETS/TCK-072B2.md`
 - [x] **TCK-072B1** (VERIFIED): Utöka Live-sessionshjälpare med tankenivåhierarki, kontrolltaggsvakt och textextraktion -> Se `doc/.TICKETS/TCK-072B1.md`
 - [x] **TCK-072A** (VERIFIED): Zod-kontrakt och v1beta-konfigurationsbyggare för gemini-live-1 (Del 1/2) -> Se `doc/.TICKETS/TCK-072A.md`

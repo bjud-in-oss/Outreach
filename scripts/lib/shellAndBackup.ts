@@ -75,13 +75,17 @@ export function restoreScriptsBackup() {
   }
 }
 
-export function dumpCrashDiff() {
+export function dumpCrashDiff(rootDir = ROOT_DIR) {
+  const logDir = path.join(rootDir, 'doc', 'LAST_CYCLE');
   try {
-    execSync("git add -N src/ scripts/ 2>/dev/null || true", { cwd: ROOT_DIR });
-    const diff = execSync("git diff src/ scripts/", { encoding: "utf-8", cwd: ROOT_DIR });
+    const dirs = ['src', 'scripts'].filter((d) => fs.existsSync(path.join(rootDir, d))).join(' ');
+    if (!dirs) return;
+    execSync(`git add -N -- ${dirs} 2>/dev/null || true`, { cwd: rootDir });
+    const diff = execSync(`git diff -- ${dirs}`, { encoding: 'utf-8', cwd: rootDir });
+    execSync('git reset -q HEAD -- src/__tests__/ 2>/dev/null || true', { cwd: rootDir });
     if (diff && diff.trim()) {
-      fs.mkdirSync(CYCLE_LOG_DIR, { recursive: true });
-      fs.writeFileSync(path.join(CYCLE_LOG_DIR, "CRASH_DIFF.patch"), diff, "utf-8");
+      fs.mkdirSync(logDir, { recursive: true });
+      fs.writeFileSync(path.join(logDir, "CRASH_DIFF.patch"), diff, "utf-8");
       console.log("\n📄 [KRASCH-DIFF SPARAD]: doc/LAST_CYCLE/CRASH_DIFF.patch");
       console.log("────────────────── FYSISK KÄLLKODSDIFF (src/ & scripts/) ──────────────────");
       console.log(diff.slice(0, 2500) + (diff.length > 2500 ? "\n... (trunkerad vid 2500 tecken)" : ""));
