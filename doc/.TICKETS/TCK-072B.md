@@ -1,30 +1,27 @@
 # TCK-072B: Uppgradera BidiLiveAdapter till v1beta callbacks, aktiv verktygsloop och HIGH-nedväxling (Del 2/2)
+
 **Måldomän:** path (src/features/path/)
-**Målfiler:** `src/features/path/engine/bidiLiveAdapter.ts`
-**Förutsättning:** TCK-065 (samt verifierad del 072A)
+**Målfiler:** src/features/path/engine/bidiLiveSessionHelper.ts, src/features/path/engine/bidiLiveAdapter.ts
+**Förutsättning:** TCK-073 (samt del 072A) måste vara VERIFIED.
 
-#### Destruktiva Handlingssteg
-* Ta bort hårdkodad v1alpha-initiering och gammal standardmodell i bidiLiveAdapter.ts och ersätt med httpOptions apiVersion v1beta samt buildLiveConnectOptions från bidiLiveSessionHelper.
-* Bevara clientFactory-grenen och befintligt receiveStream-stöd oförändrade så alla äldre adaptertester förblir gröna, och rör aldrig befintliga testfiler.
+**Mekanisk Acceptans:** Ett hermetiskt Vitest-test i minnet (utan spionfunktioner från vitest och utan nätverksanrop, med lokal MockSdk-klass och lokalt eventBus-objekt) bevisar att:
+1. `buildLiveConnectOptions` i `bidiLiveSessionHelper.ts` prioriterar `override.overrideThinkingLevel`, därefter `prompt.thinkingLevel`, därefter `config.thinkingLevel` och sist `MINIMAL`; `hasControlTokenInToolCall` returnerar `true` när namn eller argument innehåller kontrolltoken som `<ctrl46>` och `false` för rena anrop; `extractTextFromServerContent` extraherar text ur både `modelTurn.parts` och `outputTranscription.text`.
+2. `skapaBidiLiveAdapter` skapar SDK-klienten med `{ apiKey, httpOptions: { apiVersion: 'v1beta' } }` (aldrig toppnivå `v1alpha` och aldrig `gemini-3.8-live`) och skickar `buildLiveConnectOptions`-resultatet samt `callbacks` med `onopen`, `onmessage`, `onerror` och `onclose` till `ai.live.connect`.
+3. I `MINIMAL`-läge slutförs anropet till `adapter.skicka` vid `serverContent.turnComplete: true`; i `HIGH`-läge inväntas `serverContent.interactionStatus === 'IDLE'` även om ett mellansvar skickar `turnComplete: true` och `interactionStatus: 'IN_PROGRESS'`.
+4. I `callbacks.onmessage` körs `config.executeTool` på giltiga `toolCall.functionCalls` och svaret skickas via `session.sendToolResponse`; ett anrop med `<ctrl46>` i namn eller argument anropar aldrig `executeTool` utan besvaras med felobjekt i `sendToolResponse`.
+5. När `tools` och `executeTool` finns och effektiv `thinkingLevel` är `HIGH`, men första sessionen avslutas med `IDLE` och 0 utförda verktygsanrop, stängs session 1 i `finally` och nollställs ackumulerat `svar` och exakt en engångs-omkörning sker i en ny ren session med `thinkingConfig` utelämnat (`MINIMAL`) och `behavior: 'BLOCKING'` på verktygen.
+6. Med `maxReconnectAttempts: 0` (ingen retry-väntan): om både `onerror` och `onclose` med kod 1006 utlöses på samma session (även synkront under `connect`) delar de en gemensam `settled`-vakt så felet propageras exakt en gång utan ohanterad Promise-rejection, `session.close` körs i `finally`, och befintliga tester för `clientFactory` och `receiveStream` passerar 100 % grönt.
 
-**Mekanisk Acceptans:** Ett hermetiskt Vitest-test i ren minneslogik utan riktig WebSocket eller window och utan spionramverk bevisar (med mock-sessioner som saknar receiveStream så callback-grenen verkligen körs) att:
-1. `skapaBidiLiveAdapter(config)` i bidiLiveAdapter.ts (under 240 rader) returnerar en SessionAdapter vars async metod skicka tar CompiledPrompt och returnerar Promise med svar och tokensAnvanda. Den initierar injicerad sdkConstructor med apiKey och httpOptions apiVersion v1beta, anropar ai.live.connect med ett enda objekt bestående av model, config från buildLiveConnectOptions samt callbacks (onmessage, onerror, onclose), och skickar prompten via async sendClientContent med turns-array (role user, parts text) och turnComplete true.
-2. Callback-strömmen ackumulerar text från både serverContent.modelTurn.parts[].text och serverContent.outputTranscription.text:
-   - I MINIMAL avslutas turen när serverContent.turnComplete är true.
-   - I LOW, MEDIUM och HIGH ignoreras en tidigare händelse med turnComplete true och interactionStatus IN_PROGRESS, och turen avslutas först när interactionStatus på serverContent eller rotnivå är IDLE.
-3. Aktiv verktygsexekvering under öppen callback-session: när callbacks.onmessage tar emot toolCall.functionCalls i antingen MINIMAL eller HIGH anropas async executeTool direkt under den öppna sessionen och svaret skickas tillbaka via async session.sendToolResponse med functionResponses innan turen avslutas och modellens efterföljande text ackumuleras till slutsvar. Om executeTool kastar ett fel skickas felobjektet tillbaka via sendToolResponse utan att sessionen kraschar.
-4. Säker engångs-nedväxling vid tyst HIGH-verktygstur: när en tur i HIGH med tools och executeTool når IDLE med noll verktygsanrop stänger adaptern session 1 i finally och öppnar exakt en ny session 2 med thinkingLevel MINIMAL och forceBlockingTools true (så verktygen får behavior BLOCKING). När session 2 levererar ett toolCall körs executeTool + sendToolResponse och slutsvaret returneras (totalt 2 sessioner öppnade och stängda). Om även session 2 avslutas med noll verktygsanrop returneras svaret direkt utan en tredje session.
-5. Resurssäkerhet utan tomma catch-block: varje session stängs i finally, en delad settled-vakt hindrar dubbla avslut mellan onerror och onclose, och samtliga befintliga tester i domänen samt pnpm verify passerar med exit 0.
+## Misstagsäkring & Systemiska Invarianter
+1. **Filbudget:** Håll `bidiLiveSessionHelper.ts` under 140 rader och `bidiLiveAdapter.ts` under 240 rader (strikt max 250 rader). Inga nya beroenden, inga Node-importer, inga tomma catch-block.
+2. **Bakåtkompatibilitet:** Bevara grenen `if (clientFactory)` 100 % oförändrad samt låt `typeof session.receiveStream === 'function'`-grenen i SDK-vägen köra direkt utan att blockera på `callbacks.onopen` (och ha fallback om `connect` löser ut utan `onopen`) så befintliga tester (`tck-045` till `tck-061`) förblir gröna. Behåll feltexten `API-nyckel saknas för Gemini Live SDK` när `apiKey` saknas.
+3. **Asynkrona signaturer:** `adapter.skicka(prompt: CompiledPrompt): Promise<{ svar: string; tokensAnvanda?: number }>`. Invänta pågående verktygsanrop innan vändan löses ut vid `turnComplete` eller `IDLE`.
 
-#### Misstagsäkring & Systemiska Invarianter
-1. **Ingen receiveStream-genväg i nya tester:** Samtliga mock-sessioner i det nya testet ska sakna receiveStream och leverera meddelanden via callbacks.onmessage (efter sendClientContent), så att callback-grenen, IDLE-väntan och aktiv sendToolResponse bevisas på riktigt.
-2. **Ingen krock med äldre tester:** Behåll if clientFactory-grenen oförändrad samt receiveStream-grenen när session exponerar receiveStream så tck-059 och tck-061 förblir 100 procent gröna. Skicka vidare config.systemInstruction till buildLiveConnectOptions om prompten saknar systeminstruktion.
-3. **Gate 2c-renhet:** Skriv aldrig tomma catch-block i finally eller callbacks.
+## Destruktiva Handlingssteg
+* Ta bort hårdkodad toppnivå `apiVersion: 'v1alpha'` och utfasad modellsträng `'gemini-3.8-live'` ur `bidiLiveAdapter.ts`.
+* Ta bort det gamla minimala `connectOptions`-bygget i `bidiLiveAdapter.ts` och delegera helt till `buildLiveConnectOptions`.
 
-#### Scenariotriad
-**Scenario: ATT FÖLJA – Skarp v1beta-callback-session med aktiv verktygsloop**
-Givet skapaBidiLiveAdapter med sdkConstructor utan receiveStream När async skicka körs i MINIMAL eller HIGH med verktyg Så skickas prompten via sendClientContent, verktygsanrop besvaras direkt via sendToolResponse under öppen session och svaret avslutas på turnComplete respektive IDLE.
-**Scenario: ATT VÄNDA OM – Engångs-nedväxling vid tyst HIGH-verktygstur utan loop**
-Givet en HIGH-session med tools och executeTool som når IDLE utan verktygsanrop Så stängs session 1 och exakt en MINIMAL-session med BLOCKING öppnas och stängs i finally utan oändlig omstart.
-**Scenario: ATT FÖRLIKAS – Full bakåtkompatibilitet och grön verifiering**
-Givet att clientFactory och receiveStream bevaras orörda När pnpm verify körs Så passerar samtliga befintliga och nya tester med exit 0.
+## Scenariotriad
+* **Att följa:** Vägmotorns Live-adapter talar rent `v1beta` med `gemini-live-1`, hanterar `callbacks.onmessage`, verktygsanrop och `HIGH`-nedväxling deterministiskt.
+* **Att vända om:** Trasiga kontrolltokens (`<ctrl46>`) och dubbla `onerror`/`onclose`-händelser avvisas och stängs rent utan läckage eller krasch.
+* **Att förlikas:** Hela befintliga testsviten i `path` och `pnpm verify` passerar grönt (exit 0) med oförändrad bakåtkompatibilitet.
