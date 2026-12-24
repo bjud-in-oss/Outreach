@@ -573,7 +573,6 @@
         "engine/avsiktsport.ts",
         "engine/besiktningsport.ts",
         "engine/bidiLiveAdapter.ts",
-        "engine/bidiLiveSessionHelper.ts",
         "engine/konstruktionsport.ts",
         "engine/metaReflection.ts",
         "engine/pathOrchestrator.ts",
@@ -622,9 +621,7 @@
         "ProvningsportOptions",
         "ProvningsportOptionsSchema",
         "StepNodeSchema",
-        "ThinkingLevelSchema",
         "bestamFasForSteg",
-        "buildLiveConnectOptions",
         "computeBackoffDelayMs",
         "exekveraRecept",
         "genereraKonstruktivKritik",
@@ -680,8 +677,7 @@
         "StepNode",
         "StepResult",
         "TestExekverare",
-        "TestKorselResultat",
-        "ThinkingLevel"
+        "TestKorselResultat"
       ]
     },
     "telemetry": {

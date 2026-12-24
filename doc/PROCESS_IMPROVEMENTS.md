@@ -173,11 +173,6 @@ Jag deklarerar därför STATUS: OMSTART_FAS1 för att sanera dessa tankevurpor o
 Vi riskerar att bryta mot principen om att hålla lösningen så enkel som möjligt, särskilt när en striktare lokal refakturering och isolerad livscykelhantering i befintlig modul sannolikt hade varit fullt tillräckligt och säkrare.
 
 Säkerställ att om spåret med en ny modul fullföljs, att den strikt följer FSD-reglerna för domänavgränsning och inte överskrider radgränsen för logikfiler, så att vi inte skapar ny teknisk skuld i stället för att läka den.
-* Det här är ett skolexempel på systemisk skendöd stabilitet. Att förlita sig på lokala try/catch-block runt asynkrona strömmar är naivt när underliggande löften frikopplas och skapar okontrollerade rejections-kaskader.
-
-Den konstruktiva kritiken är glasklar: vi måste sluta symptomlaga och istället införa rigorösa livscykelkontroller som garanterar att alla resurser, oavsett fas, stängs deterministiskt vid nätverksavbrott. Vi behöver riva upp den falska tryggheten och bygga in kravställning som tvingar fram explicit resurshantering på arkitektonisk nivå.
-
-STATUS: GODKÄND MED SKULD
 ## 3. Avvisade & Vederlagda Förslag
 
 ---
