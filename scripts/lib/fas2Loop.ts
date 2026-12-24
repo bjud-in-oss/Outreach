@@ -44,7 +44,7 @@ export function isInvalidFailFirstOutput(output: string): boolean {
   const clean = output.replace(/\x1b\[[0-9;]*m/g, '');
   if (/Transform failed|SyntaxError:|ReferenceError:|Cannot find package/i.test(clean)) return true;
   const typeErrors = clean.split('\n').filter((l) => /TypeError:/i.test(l));
-  return typeErrors.some((l) => !/TypeError:\s+(?:\(0\s*,\s*[\w$.]+\)|[\w$]+)\s+is not a function\b/i.test(l));
+  return typeErrors.some((l) => !/TypeError:\s+.*\bis not a function\b/i.test(l));
 }
 
 export function shouldRunDomainRegression(rootDir: string, targetDomain: string): boolean {

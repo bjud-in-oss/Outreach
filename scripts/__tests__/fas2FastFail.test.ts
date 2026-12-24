@@ -54,7 +54,7 @@ describe('Factory TDD: pre-write catch-spärr, Fail-First & 5-Varför-kontext', 
     expect(isInvalidFailFirstOutput('Failed to resolve import "../features/path/engine/ny"')).toBe(false);
     expect(isInvalidFailFirstOutput('TypeError: hasControlTokenInToolCall is not a function')).toBe(false);
     expect(isInvalidFailFirstOutput("TypeError: Cannot read properties of undefined (reading 'closed')")).toBe(true);
-    expect(isInvalidFailFirstOutput('TypeError: obj.missingMethod is not a function')).toBe(true);
+    expect(isInvalidFailFirstOutput('TypeError: session.receiveStream(...) is not a function or its return value is not async iterable')).toBe(false);
   });
 
   it('inkluderar både transient testfil och källkodsfilnamn i 5-Varför-kontexten', () => {
