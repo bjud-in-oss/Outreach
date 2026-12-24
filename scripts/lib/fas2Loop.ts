@@ -84,11 +84,11 @@ export async function korFas2Loop(
   };
 
   if (!isMaint) {
-    const acceptPart = startAnchor.split('**Mekanisk Acceptans:**')[1] || '';
+    const acceptPart = (startAnchor.split('**Mekanisk Acceptans:**')[1] || '').split(/\n##\s/)[0];
     const backticks = acceptPart.match(/`([^`]+)`/g) || [];
     const promisedFns = Array.from(new Set(
       backticks.flatMap((m) => (m.match(/\b([a-z][a-zA-Z0-9_]*)\s*\(/g) || []).map((c) => c.replace(/\s*\($/, '')))
-    )).filter((fn) => !['expect', 'vi', 'fs', 'path', 'z', 'async', 'await', 'describe', 'it', 'test'].includes(fn));
+    )).filter((fn) => !['expect', 'vi', 'fs', 'path', 'z', 'async', 'await', 'describe', 'it', 'test', 'if', 'for', 'while', 'switch', 'catch', 'return', 'typeof', 'new'].includes(fn));
     const reqCallsFlag = promisedFns.length > 0 ? ` --require-calls ${promisedFns.join(',')}` : '';
     if (!fs.existsSync(transientTestFullPath)) {
       console.log(`📝 Skapar transient testfil: ${transientTestFile}...`);

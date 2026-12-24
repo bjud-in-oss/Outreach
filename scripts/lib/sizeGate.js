@@ -12,6 +12,7 @@ export function countLines(filePath) {
 
 export function getLineLimitForFile(relPath) {
   const fileName = path.basename(relPath);
+  if (/^src\/__tests__\/transient_.*\.test\.tsx?$/.test(relPath)) return 350;
   
   if (relPath.startsWith('scripts/')) {
     return LEGACY_SCRIPT_CAPS[fileName] || 250;

@@ -94,6 +94,7 @@ export class BidiLiveSession {
         resolveHandshake = res;
         rejectHandshake = rej;
       });
+      handshakePromise.catch(() => undefined);
       const hsTimer = setTimeout(() => {
         if (rejectHandshake) {
           const rej = rejectHandshake;
@@ -208,7 +209,7 @@ export class BidiLiveSession {
                 return;
               }
 
-              if (this.reconnectTimer) return;
+              if (this.isConnecting || this.reconnectTimer) return;
               if (isQuota1011Close(code, reason)) {
                 const fb = activateStickyFallback(activeModel);
                 if (fb) {
@@ -269,7 +270,7 @@ export class BidiLiveSession {
         if (this.reconnectTimer) { clearTimeout(this.reconnectTimer); this.reconnectTimer = null; }
         this.isConnecting = false; this.session = null; this.isClosed = true;
 
-        if (isQuota1011Close(err, err?.message)) {
+        if (isQuota1011Close(err?.code ?? err, err?.message)) {
           const fb = activateStickyFallback(activeModel);
           if (fb) {
             this.config.model = fb; this.reconnectAttempts = 0;

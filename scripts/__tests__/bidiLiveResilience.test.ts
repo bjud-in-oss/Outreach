@@ -169,5 +169,37 @@ describe('BidiLiveResilience', () => {
       expect(await s.send('ping')).toBe('Hej');
       s.close();
     });
+
+    it('handles EAI_AGAIN onerror before connect resolves without unhandled rejection', async () => {
+      let n = 0;
+      const mockAi = { live: { connect: async ({ callbacks }: any) => {
+        n++;
+        if (n === 1) {
+          callbacks.onerror?.(new Error('getaddrinfo EAI_AGAIN'));
+          callbacks.onclose?.({ code: 1006, reason: 'network down' });
+          throw new Error('Live connection failed before setup completed');
+        }
+        setTimeout(() => callbacks.onopen?.(), 5);
+        return { sendClientContent: async () => {}, close: () => {} };
+      } } };
+      const s = new BidiLiveSession({ ai: mockAi as any, model: 'gemini-live-1', systemInstruction: 't' });
+      await s.connect();
+      expect(n).toBe(2);
+      s.close();
+    });
+
+    it('switches on code 1011 even with generic message without quota text', async () => {
+      const models: string[] = [];
+      const mockAi = { live: { connect: async ({ model, callbacks }: any) => {
+        models.push(model);
+        if (models.length === 1) { const e: any = new Error('Internal error'); e.code = 1011; throw e; }
+        setTimeout(() => callbacks.onopen?.(), 5);
+        return { sendClientContent: async () => {}, close: () => {} };
+      } } };
+      const s = new BidiLiveSession({ ai: mockAi as any, model: 'gemini-live-1', systemInstruction: 't' });
+      await s.connect();
+      expect(models).toEqual(['gemini-live-1', 'gemini-4-live']);
+      s.close();
+    });
   });
 });
