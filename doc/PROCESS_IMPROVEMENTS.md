@@ -174,6 +174,9 @@ Vi riskerar att bryta mot principen om att hålla lösningen så enkel som möjl
 
 Säkerställ att om spåret med en ny modul fullföljs, att den strikt följer FSD-reglerna för domänavgränsning och inte överskrider radgränsen för logikfiler, så att vi inte skapar ny teknisk skuld i stället för att läka den.
 * Ingen konstruktiv kritik i detta skede. Planeringen uppvisar god förståelse för gränslandet mellan strikt validering och systemresiliens. Genom att undvika dolda transformationer i Zod och i stället tillämpa en explicit, transparent pipeline, minimeras risken för kognitiv förankring och latenta fel. Att dessutom säkerställa mekanisk förankring och immutabilitet vid verktygshantering i de transienta testerna borgar för en obruten typkedja och hög driftsäkerhet.
+* Jag noterar en diskrepans mellan 3b och 3c gällande antalet nya synkrona funktioner som ska implementeras; tre kontra två.
+
+För att upprätthålla ett helt resilient och deterministiskt kontrakt måste denna oklarhet rätas ut omedelbart. Vi kan inte gå in i Fas 2 med en osäkerhet kring arkitekturens omfattning. Se till att synkronisera specifikationen så att antalet moduler och deras ansvarsområden är glasklart definierade innan källkodsredigeringen påbörjas.
 ## 3. Avvisade & Vederlagda Förslag
 
 ---

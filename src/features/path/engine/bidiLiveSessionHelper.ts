@@ -12,7 +12,8 @@ export function buildLiveConnectOptions(
 ) {
   const model = config.model || 'gemini-live-1';
   const modality = config.modality || 'AUDIO';
-  const thinkingLevel = override?.overrideThinkingLevel || config.thinkingLevel || 'MINIMAL';
+  const rawThinkingLevel = override?.overrideThinkingLevel ?? prompt?.thinkingLevel ?? config?.thinkingLevel ?? 'MINIMAL';
+  const thinkingLevel: ThinkingLevel = rawThinkingLevel as ThinkingLevel;
   const forceBlocking = override?.forceBlockingTools || false;
 
   const responseModalities = modality === 'TEXT' ? ['TEXT'] : ['AUDIO'];
@@ -75,4 +76,83 @@ export function buildLiveConnectOptions(
     model,
     config: liveConfig,
   };
+}
+
+export function hasControlTokenInToolCall(toolCall: unknown): boolean {
+  const visited = new WeakSet();
+
+  function walk(value: unknown): boolean {
+    if (value === null || typeof value !== 'object') {
+      if (typeof value === 'string') {
+        for (let i = 0; i < value.length; i++) {
+          const code = value.charCodeAt(i);
+          if ((code >= 0 && code <= 31) || code === 127) {
+            return false;
+          }
+        }
+        const regex = /<ctrl\d+>/;
+        return regex.test(value);
+      }
+      return false;
+    }
+
+    if (visited.has(value)) {
+      return false;
+    }
+    visited.add(value);
+
+    for (const key of Object.keys(value)) {
+      if (walk((value as Record<string, unknown>)[key])) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  return walk(toolCall);
+}
+
+export function extractTextFromServerContent(serverContent: unknown): string {
+  if (!serverContent || typeof serverContent !== 'object') {
+    return '';
+  }
+
+  const obj = serverContent as Record<string, unknown>;
+
+  if (
+    obj.outputTranscription &&
+    typeof obj.outputTranscription === 'object' &&
+    'text' in obj.outputTranscription &&
+    typeof (obj.outputTranscription as Record<string, unknown>).text === 'string' &&
+    (obj.outputTranscription as Record<string, unknown>).text !== ''
+  ) {
+    return (obj.outputTranscription as Record<string, unknown>).text as string;
+  }
+
+  if (
+    obj.modelTurn &&
+    typeof obj.modelTurn === 'object' &&
+    'parts' in obj.modelTurn &&
+    Array.isArray((obj.modelTurn as Record<string, unknown>).parts)
+  ) {
+    const parts = (obj.modelTurn as Record<string, unknown>).parts as unknown[];
+    const textSegments: string[] = [];
+
+    for (const part of parts) {
+      if (
+        part &&
+        typeof part === 'object' &&
+        'text' in part &&
+        typeof (part as Record<string, unknown>).text === 'string' &&
+        (part as Record<string, unknown>).thought !== true
+      ) {
+        textSegments.push((part as Record<string, unknown>).text as string);
+      }
+    }
+
+    return textSegments.join('');
+  }
+
+  return '';
 }

@@ -122,7 +122,7 @@
 - [x] **TCK-074B1** (VERIFIED): Gemensam ISO-tabell i qrReedSolomon och BCH-format/version i qrFormatAndVersion (Zon 1) -> Se `doc/.TICKETS/TCK-074B1.md`
 - [x] **TCK-074A** (VERIFIED): Äkta ISO/IEC 18004 GF(256) Reed-Solomon, Version 1–20 & Flerblocks-interfoliering (Zon 1) -> Se `doc/.TICKETS/TCK-074A.md`
 - [x] **TCK-073** (VERIFIED): Fas-styrd thinkingLevel och cache-stabilt prefix i promptCompiler.ts -> Se `doc/.TICKETS/TCK-073.md`
-- [ ] **TCK-072B1** (READY): Tankenivåhierarki, kontrolltaggsvakt och textextraktion i bidiLiveSessionHelper.ts (Del 1/3) -> Se `doc/.TICKETS/TCK-072B1.md`
+- [x] **TCK-072B1** (VERIFIED): Utöka Live-sessionshjälpare med tankenivåhierarki, kontrolltaggsvakt och textextraktion -> Se `doc/.TICKETS/TCK-072B1.md`
 - [x] **TCK-072A** (VERIFIED): Zod-kontrakt och v1beta-konfigurationsbyggare för gemini-live-1 (Del 1/2) -> Se `doc/.TICKETS/TCK-072A.md`
 - [x] **TCK-072** (VERIFIED): TCK-072 -> Se `doc/.TICKETS/TCK-072.md`
 - [x] **TCK-071** (VERIFIED): Zod-kontrakt, 1-timmes TTL, 13 församlingsområden samt sms:/tel:- och .ics-hjälpare för Mötesbryggan Skiva 1 -> Se `doc/.TICKETS/TCK-071.md`
