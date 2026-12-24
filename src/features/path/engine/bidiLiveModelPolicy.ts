@@ -1,0 +1,94 @@
+// bidiLiveModelPolicy.ts
+
+let stickyExhaustedPrimary = false;
+let stickyExhaustedFallback = false;
+
+export function isQuota1011Error(err: unknown): boolean {
+  if (!err) return false;
+  const errStr = String(err);
+  const code = (err as any)?.code;
+  if (code === 1011 || code === '1011') return true;
+  return /\b1011\b|quota|resource[_ ]exhausted/i.test(errStr);
+}
+
+export function activateStickyFallback(
+  failedModel: string,
+  primaryModel = 'gemini-live-1',
+  fallbackModel = 'gemini-4-live'
+): string | null {
+  if (failedModel === primaryModel) {
+    stickyExhaustedPrimary = true;
+  } else if (failedModel === fallbackModel) {
+    stickyExhaustedFallback = true;
+  } else {
+    // If some other model failed, we can mark primary or fallback depending on what was active
+    if (!stickyExhaustedPrimary) {
+      stickyExhaustedPrimary = true;
+    } else {
+      stickyExhaustedFallback = true;
+    }
+  }
+
+  if (!stickyExhaustedFallback) {
+    return fallbackModel;
+  }
+  if (!stickyExhaustedPrimary) {
+    return primaryModel;
+  }
+  return null;
+}
+
+export function getEffectiveLiveModel(
+  requestedModel: string,
+  primaryModel = 'gemini-live-1',
+  fallbackModel = 'gemini-4-live'
+): string {
+  if (stickyExhaustedPrimary && stickyExhaustedFallback) {
+    return requestedModel;
+  }
+  if (stickyExhaustedPrimary) {
+    return fallbackModel;
+  }
+  return requestedModel;
+}
+
+export function resetLiveModelFallback(): void {
+  stickyExhaustedPrimary = false;
+  stickyExhaustedFallback = false;
+}
+
+export function shouldResetIdleTimer(msg: any, delta?: string): boolean {
+  if (!msg) return false;
+  
+  // false for setupComplete and pure inlineData
+  if (msg.setupComplete || (msg.parts && msg.parts.length === 1 && msg.parts[0].inlineData)) {
+    return false;
+  }
+  if (msg.serverContent && msg.serverContent.setupComplete) {
+    return false;
+  }
+
+  // true for non-empty delta, outputTranscription.text, modelTurn.parts[].text or generationComplete === true
+  if (delta && delta.trim().length > 0) {
+    return true;
+  }
+
+  const sc = msg.serverContent;
+  if (sc) {
+    if (sc.outputTranscription && sc.outputTranscription.text && sc.outputTranscription.text.trim().length > 0) {
+      return true;
+    }
+    if (sc.modelTurn && Array.isArray(sc.modelTurn.parts)) {
+      for (const part of sc.modelTurn.parts) {
+        if (part.text && part.text.trim().length > 0) {
+          return true;
+        }
+      }
+    }
+    if (sc.generationComplete === true) {
+      return true;
+    }
+  }
+
+  return false;
+}

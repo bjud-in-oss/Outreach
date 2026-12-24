@@ -187,6 +187,13 @@ Att förklara kvarstående resiliensfel med "bristande synkronisering" utan att 
 Min kritik är att vi riskerar att fastna i symtombehandling om vi bara bygger in isolering av felkanaler. Vi måste våga riva upp den underliggande arkitekturen som prioriterar snabb strömning framför strikt tillståndsisolering.
 
 Byggkontraktet måste omformuleras så att varje nätverksfel tvingar fram en verifierad nollställning av internal state. Annars bygger vi bara vidare på ett fundament av sand.
+* Det här är en stark arkitektonisk ansats, men som Att vända om vill jag lyfta ett varningens finger för två kritiska punkter.
+
+För det första: Att låsa fast vid en deterministisk 60-sekunders backoff riskerar att skapa dödlägen omptfel eller nätverksfel kräver snabbare omprövning eller omedelbar terminering. Denna parameter måste vara konfigurerbar och dynamisk.
+
+För det andra: När ni nu etablerar `bidiLiveModelPolicy.ts` för att styra fallbacken, måste ni strikt övervaka filens radlängd. Se till att den håller sig under gränsen på 250 rader för att tvinga fram en ren domänlogik och förhindra framväxten av en ny svårskött monolit.
+
+STATUS: GODKÄND MED SKULD.
 ## 3. Avvisade & Vederlagda Förslag
 
 ---

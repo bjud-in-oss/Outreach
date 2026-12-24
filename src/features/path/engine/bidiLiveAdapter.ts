@@ -3,9 +3,18 @@ import { CompiledPrompt } from '../contracts/pathSchema';
 import { GoogleGenAI } from '@google/genai';
 import { buildLiveConnectOptions, hasControlTokenInToolCall } from './bidiLiveSessionHelper';
 import { runLiveSessionTurn } from './bidiLiveTurnRunner';
+import { isQuota1011Error, activateStickyFallback, getEffectiveLiveModel, resetLiveModelFallback } from './bidiLiveModelPolicy';
 
-export function computeBackoffDelayMs(attempt: number, baseBackoffMs = 1000, maxJitterMs = 1000): number {
-  return Math.pow(2, attempt + 1) * baseBackoffMs + (maxJitterMs > 0 ? Math.floor(Math.random() * maxJitterMs) : 0);
+export function computeBackoffDelayMs(
+  attempt: number, baseBackoffMs = 1000, maxJitterMs = 1000, maxReconnectAttempts = 6
+): number {
+  if (maxReconnectAttempts >= 6 && attempt >= maxReconnectAttempts - 1) {
+    return 60000 + (maxJitterMs > 0 ? Math.floor(Math.random() * maxJitterMs) : 0);
+  }
+  const factor = attempt + 1;
+  const backoff = Math.pow(2, factor) * baseBackoffMs;
+  const jitter = maxJitterMs > 0 ? Math.floor(Math.random() * maxJitterMs) : 0;
+  return backoff + jitter;
 }
 
 export function isTransientLiveError(err: unknown): boolean {
@@ -13,7 +22,7 @@ export function isTransientLiveError(err: unknown): boolean {
   const errStr = String(err);
   const code = (err as any).code;
   if (code && [1011, 1006, 503].includes(Number(code))) return true;
-  return /\b(1011|1006|503)\b|handskakning|handshake|ECONNRESET|ETIMEDOUT/i.test(errStr);
+  return /\b(1011|1006|503|timeout)\b|handskakning|handshake|ECONNRESET|ETIMEDOUT/i.test(errStr);
 }
 
 export function skapaBidiLiveAdapter(
@@ -84,11 +93,13 @@ export function skapaBidiLiveAdapter(
         const maxRetries = config.maxReconnectAttempts !== undefined ? config.maxReconnectAttempts : 6;
         const maxAttempts = maxRetries + 1;
         let attempts = 0;
+        let currentModel = config.model || 'gemini-live-1';
 
         while (attempts < maxAttempts) {
           attempts++;
           try {
-            const liveConnectOptions = buildLiveConnectOptions(config, prompt);
+            const effectiveModel = getEffectiveLiveModel(currentModel);
+            const liveConnectOptions = buildLiveConnectOptions({ ...config, model: effectiveModel }, prompt);
             const liveConfig = liveConnectOptions.config || {};
 
             let turnResult = await runLiveSessionTurn(adapterConfig, prompt, liveConnectOptions);
@@ -99,7 +110,7 @@ export function skapaBidiLiveAdapter(
             const isThinkingActive = Boolean(liveConfig.thinkingConfig);
 
             if (hasTools && hasExecuteTool && isThinkingActive && turnResult.toolCallCount === 0) {
-              const downshiftOptions = buildLiveConnectOptions(config, prompt, {
+              const downshiftOptions = buildLiveConnectOptions({ ...config, model: effectiveModel }, prompt, {
                 overrideThinkingLevel: 'MINIMAL',
                 forceBlockingTools: true
               });
@@ -109,13 +120,25 @@ export function skapaBidiLiveAdapter(
 
             break;
           } catch (err) {
+            if (isQuota1011Error(err)) {
+              const fallback = activateStickyFallback(currentModel);
+              if (!fallback) {
+                if (eventBus && typeof eventBus.emit === 'function') {
+                  eventBus.emit('error', err);
+                }
+                throw err;
+              }
+              currentModel = fallback;
+              continue;
+            }
+
             if (attempts >= maxAttempts || !isTransientLiveError(err)) {
               if (eventBus && typeof eventBus.emit === 'function') {
                 eventBus.emit('error', err);
               }
               throw err;
             }
-            const delay = computeBackoffDelayMs(attempts - 1, config.baseBackoffMs, config.maxJitterMs);
+            const delay = computeBackoffDelayMs(attempts - 1, config.baseBackoffMs, config.maxJitterMs, maxRetries);
             await new Promise(r => setTimeout(r, delay));
           }
         }
