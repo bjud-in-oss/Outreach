@@ -194,6 +194,13 @@ För det första: Att låsa fast vid en deterministisk 60-sekunders backoff risk
 För det andra: När ni nu etablerar `bidiLiveModelPolicy.ts` för att styra fallbacken, måste ni strikt övervaka filens radlängd. Se till att den håller sig under gränsen på 250 rader för att tvinga fram en ren domänlogik och förhindra framväxten av en ny svårskött monolit.
 
 STATUS: GODKÄND MED SKULD.
+* Granskningen av byggcykeln och de arkitektoniska vägvalen för bidiLiveTurnRunner.ts visar på god förståelse för problematiken kring race conditions och förlorad text.
+
+Min konstruktiva kritik gäller dock hanteringen av den frikopplade idleTimer-mekanismen. När vi frikopplar timern från handskakningen för att skydda pågående processer, måste vi säkerställa absolut deterministisk sanering. Om en asynkron process eller ett verktygsanrop hänger sig får det inte leda till en "död" session som blockerar resurser.
+
+Säkerställ att implementeringen under Fas 2 inkluderar en ovillkorlig fallback och att varje felväg propagerar enligt Gate 2c så att inga tysta fel kan uppstå.
+
+STATUS: GODKÄND_MED_SKULD.
 ## 3. Avvisade & Vederlagda Förslag
 
 ---
