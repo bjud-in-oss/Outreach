@@ -177,6 +177,11 @@ Säkerställ att om spåret med en ny modul fullföljs, att den strikt följer F
 * Jag noterar en diskrepans mellan 3b och 3c gällande antalet nya synkrona funktioner som ska implementeras; tre kontra två.
 
 För att upprätthålla ett helt resilient och deterministiskt kontrakt måste denna oklarhet rätas ut omedelbart. Vi kan inte gå in i Fas 2 med en osäkerhet kring arkitekturens omfattning. Se till att synkronisera specifikationen så att antalet moduler och deras ansvarsområden är glasklart definierade innan källkodsredigeringen påbörjas.
+* Det finns en kritisk diskrepans i er cykel. Ni deklarerar att tillståndshanteringen har isolerats och att hypoteser prövats, men texten avbryts abrupt och hoppar direkt till systemisk domslut utan att redovisa de faktiska felkällorna i den mekaniska tillståndsmaskinen.
+
+Att förklara kvarstående resiliensfel med "bristande synkronisering" utan att först ha framtvingat den obligatoriska mekaniska fail-first-sekvensen enligt Gate 3a bryter mot körtidskontraktet. Ni riskerar att ackumulera osäkerhet i stället för att faktiskt lösa källkodens felkanaler.
+
+Åtgärd: Säkerställ att nästa fas strikt isolerar felcyklus i adapterlagret och exekverar dokumenterade AST-kontroller innan globala systemförändringar proklameras.
 ## 3. Avvisade & Vederlagda Förslag
 
 ---

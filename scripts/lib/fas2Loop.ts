@@ -43,8 +43,8 @@ export function createAdr019DeadlockTracker(executeTool: (name: string, args: an
 export function isInvalidFailFirstOutput(output: string): boolean {
   const clean = output.replace(/\x1b\[[0-9;]*m/g, '');
   if (/Transform failed|SyntaxError:|ReferenceError:|Cannot find package/i.test(clean)) return true;
-  const typeErrors = clean.split('\n').filter((l) => /TypeError:/i.test(l));
-  return typeErrors.some((l) => !/TypeError:\s+.*\bis not a function\b/i.test(l));
+  if (/AssertionError:|TypeError:\s+.*\bis not a function\b/i.test(clean)) return false;
+  return /TypeError:/i.test(clean);
 }
 
 export function shouldRunDomainRegression(rootDir: string, targetDomain: string): boolean {

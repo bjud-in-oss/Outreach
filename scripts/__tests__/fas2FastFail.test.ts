@@ -55,6 +55,8 @@ describe('Factory TDD: pre-write catch-spärr, Fail-First & 5-Varför-kontext', 
     expect(isInvalidFailFirstOutput('TypeError: hasControlTokenInToolCall is not a function')).toBe(false);
     expect(isInvalidFailFirstOutput("TypeError: Cannot read properties of undefined (reading 'closed')")).toBe(true);
     expect(isInvalidFailFirstOutput('TypeError: session.receiveStream(...) is not a function or its return value is not async iterable')).toBe(false);
+    expect(isInvalidFailFirstOutput("TypeError: session.receiveStream(...) is not a function\nTypeError: Cannot read properties of undefined (reading 'onmessage')")).toBe(false);
+    expect(isInvalidFailFirstOutput("AssertionError: expected undefined to be defined\nTypeError: Cannot read properties of undefined (reading 'onmessage')")).toBe(false);
   });
 
   it('inkluderar både transient testfil och källkodsfilnamn i 5-Varför-kontexten', () => {
