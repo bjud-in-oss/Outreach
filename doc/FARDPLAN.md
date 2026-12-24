@@ -265,3 +265,19 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 16. Kör in-memory Gate 2c (inga tomma `catch`-block) på alla ändrade `.ts`/`.tsx`/`.js`-målfiler ur `**Målfiler:**` även vid `TCK-MAINT` (`konstruktionsport.ts`, bevisat i `TCK-MAINT-090`; negativt Factory TDD-test).
 17. Tillämpa 125-radersgränsen för produktions-`.tsx` i hela `src/` (inte enbart `src/features/`, exkl. `__tests__/`) i `konstruktionsport.ts` (bevisat i `TCK-MAINT-090`; negativt Factory TDD-test).
 18. Utöka punkt 3 (`TCK-067` / `pathOrchestrator.ts`) så varken `doc/TICKETS.md` eller `doc/PROCESS_IMPROVEMENTS.md` skrivs förrän efter mänskligt `j`-godkännande vid `TCK-MAINT` (bevisat vid `n` i `TCK-MAINT-089`–`090`; negativt Factory TDD-test).
+
+<!-- SYNC_2026_12_24_ETAPP2_GALLRING -->
+###### Etapp 2 — Gallrad körordning (2026-12-24, efter TCK-072A & TCK-073)
+* **ADR-check:** Ingen ny extern gräns eller ändrad ADR för Brosteg A–C (kort ADR-notis först i Brosteg D).
+* **Fack 1 (löses av grundgrind, 3-raders testfall):** #1, #2, #14, #16, #17, oanvända importer, externa bare-specifiers i Steg 3a, cirkulär import i konstruktionsport.ts.
+* **Fack 3 (hygien i WAYFINDER_PROMPT.md, ej prosa i promptCompiler.ts):** #13 (waitFor), #7 bladfilsregel, as any, .prototype/tidsstämpel-AST, minneslogik/facitregler.
+* **Fack 4 (struket/arkiverat):** TCK-MAINT-080, >72 %-varning i promptCompiler.ts, as const/z.enum-AST-diff, astMutator.js, BYOK/vite-vakt/gemini-decision-* (Etapp 3–4).
+<!-- SYNC_2026_12_24_BROSTEG_AD -->
+* **Brosteg A:** TCK-072B (v1beta callbacks/settled/IDLE/toolCall/nedväxling) -> TCK-063A (6:e retry/timeout/sticky 1011/idleTimer) -> TCK-078 (promptCompiler #12/ADR-033/lokal ADR).
+* **Brosteg B:** TCK-079 (SSOT ticketParser #4/#5/#8 + avsiktsport) -> TCK-080 (inMemoryTypeCheck + AST alibiInspector #10 + provningsport #7/#9) -> TCK-063B (konstruktionsport AST/tsc/#1/#14/#16/#17).
+* **Brosteg C:** TCK-081 (pathRunner + runtimeAdapter) -> TCK-066 (bevisbaserad metaReflection) -> TCK-067 (5-Varför/rollback/#3/#11/#18) -> TCK-082 (besiktningsport #6/#15) -> TCK-083–084 (VFS/MCP efter Repomix).
+* **Brosteg D (efter 02-scripts-del1.xml):** TCK-MAINT-092 (pathNodePorts.ts + 2–3 provbiljetter) -> TCK-MAINT-093 (peka om pnpm bygg & pensionera run-planera-live.ts).
+
+<!-- KANDIDATLISTA_STEG2 -->
+###### Kandidatlista inför nästa etappgallring (Steg 1 -> Steg 2)
+* *(Tom efter gallringen 2026-12-24 — lägg nya skördade motorbrister här som 1 rad med `[+1]` vid upprepning.)*
