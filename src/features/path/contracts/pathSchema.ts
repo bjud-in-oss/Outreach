@@ -126,9 +126,14 @@ export type ProvningsportOptions = z.infer<typeof ProvningsportOptionsSchema>;
 export type KonstruktionsportOptions = z.infer<typeof KonstruktionsportOptionsSchema>;
 export type BesiktningsportOptions = z.infer<typeof BesiktningsportOptionsSchema>;
 
+export const ThinkingLevelSchema = z.enum(['MINIMAL', 'LOW', 'MEDIUM', 'HIGH']);
+export type ThinkingLevel = z.infer<typeof ThinkingLevelSchema>;
+
 export const BidiLiveAdapterConfigSchema = z.object({
   apiKey: z.string().optional(),
-  model: z.string().default('gemini-3.8-live'),
+  model: z.string().default('gemini-live-1'),
+  fallbackModel: z.string().default('gemini-4-live'),
+  thinkingLevel: ThinkingLevelSchema.default('MINIMAL'),
   systemInstruction: z.string().optional(),
   modality: z.enum(['AUDIO', 'TEXT']).default('AUDIO'),
   maxReconnectAttempts: z.number().default(6),
