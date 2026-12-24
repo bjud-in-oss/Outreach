@@ -1,5 +1,5 @@
 ### Outreach – Levande Färdplan (v10.5)
-*Beslutad samrådsplan på enkel svenska (uppdaterad 2026-12-22 efter `TCK-076A`/`TCK-076B`/`TCK-076A2`: Etapp 0 klar & pushad (`a0c6de6`), `TCK-MAINT-082`–`084`, `TCK-070B`, `ADR-036`/`ADR-037`; Etapp 1: `TCK-071` (`f2cc1bf`), SVG-QR (`TCK-074A`–`TCK-074C2`, kameratestad), **ROI-mellanlandningen** (`e43ef54`, `48a52a0`, `d2cacf5`) samt hela **Produktbiljett 2** (`TCK-075A` `4dc477c`, `TCK-075B1` `fd55ac2`, `TCK-075B2` `81c6e22`, `TCK-075B3` `915ee76`, `TCK-075C1` `2412e5b`, `TCK-075C2` `69fc2d8` — 69/69 filer) samt `TCK-076A`, `TCK-076B` & `TCK-076A2` (**72/72 filer, 244/244 tester, 99 FSD-filer**) klara; nästa: **`TCK-076C`**, **`TCK-077A`–`B`** och Etapp 2). Den här planen är vår enda aktiva kompass för vad som byggs, i vilken ordning, vilka biljetter som gäller och enligt vilka gränser.*
+***Beslutad samrådsplan på enkel svenska (uppdaterad 2026-12-24: Etapp 0–1 KLARA; Etapp 2 Brosteg A pågår — TCK-072A, TCK-073, TCK-072B1 & TCK-072B2 VERIFIED; baslinje 85/85 testfiler, 308/308 tester, 115 FSD-filer; nästa: TCK-072B3 -> TCK-063A -> TCK-078). Den här planen är vår enda aktiva kompass för vad som byggs, i vilken ordning, vilka biljetter som gäller och enligt vilka gränser.***
 
 ---
 
@@ -273,11 +273,17 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 * **Fack 3 (hygien i WAYFINDER_PROMPT.md, ej prosa i promptCompiler.ts):** #13 (waitFor), #7 bladfilsregel, as any, .prototype/tidsstämpel-AST, minneslogik/facitregler.
 * **Fack 4 (struket/arkiverat):** TCK-MAINT-080, >72 %-varning i promptCompiler.ts, as const/z.enum-AST-diff, astMutator.js, BYOK/vite-vakt/gemini-decision-* (Etapp 3–4).
 <!-- SYNC_2026_12_24_BROSTEG_AD -->
-* **Brosteg A:** TCK-072B (v1beta callbacks/settled/IDLE/toolCall/nedväxling) -> TCK-063A (6:e retry/timeout/sticky 1011/idleTimer) -> TCK-078 (promptCompiler #12/ADR-033/lokal ADR).
+* **Brosteg A:** TCK-072B1 & TCK-072B2 (VERIFIED) -> TCK-072B3 (bryt ut live-turn-hjälpare under 250 rader, laga async-resolve/thinkingConfig/name/flerrads-ctrl + toolCall + engångs-nedväxling) -> TCK-063A (6:e retry/timeout/sticky 1011/idleTimer) -> TCK-078 (promptCompiler #12/ADR-033/lokal ADR).
 * **Brosteg B:** TCK-079 (SSOT ticketParser #4/#5/#8 + avsiktsport) -> TCK-080 (inMemoryTypeCheck + AST alibiInspector #10 + provningsport #7/#9) -> TCK-063B (konstruktionsport AST/tsc/#1/#14/#16/#17).
 * **Brosteg C:** TCK-081 (pathRunner + runtimeAdapter) -> TCK-066 (bevisbaserad metaReflection) -> TCK-067 (5-Varför/rollback/#3/#11/#18) -> TCK-082 (besiktningsport #6/#15) -> TCK-083–084 (VFS/MCP efter Repomix).
 * **Brosteg D (efter 02-scripts-del1.xml):** TCK-MAINT-092 (pathNodePorts.ts + 2–3 provbiljetter) -> TCK-MAINT-093 (peka om pnpm bygg & pensionera run-planera-live.ts).
 
+
+<!-- SYNC_2026_12_24_TCK072B2 -->
+##### Lägesuppdatering 2026-12-24 (Etapp 2 Brosteg A — TCK-072B1 & TCK-072B2 VERIFIED)
+* **Grön baslinje:** 85/85 testfiler (308/308 tester), 115 FSD-filer, 0 TS-fel i `src/features/path/` produktionskod.
+* **Scripts-säkerhetsbälte:** `isInvalidFailFirstOutput` i `scripts/lib/fas2Loop.ts` tillåter blandade `TypeError` när giltigt `AssertionError`/`is not a function` finns (Factory TDD i `scripts/__tests__/fas2FastFail.test.ts`).
+* **Granskningsfynd in i `TCK-072B3`:** (1) `bidiLiveAdapter.ts` ligger på 243/250 rader -> bryt ut/utöka hjälpare; (2) ta bort förtida `resolvePromise()` direkt efter `sendClientContent` och testa asynkront via `setTimeout`; (3) styr `IDLE` på `Boolean(liveConfig.thinkingConfig)` i stället för `config.thinkingLevel`; (4) lägg till `name: call.name` i `functionResponses` och laga flerrads-ASCII-läckan i `hasControlTokenInToolCall`.
 <!-- KANDIDATLISTA_STEG2 -->
 ###### Kandidatlista inför nästa etappgallring (Steg 1 -> Steg 2)
-* *(Tom efter gallringen 2026-12-24 — lägg nya skördade motorbrister här som 1 rad med `[+1]` vid upprepning.)*
+* Asynkrona callback-tester i Live-adaptrar måste leverera `onmessage`/`onerror` efter `sendClientContent` (via `setTimeout`/microtask) så förtida `resolve` direkt efter `sendClientContent` avslöjas mekaniskt (bevisat i `TCK-072B2`).
