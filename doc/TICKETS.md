@@ -2,7 +2,7 @@
 
 ## AKTIVA TICKETS
 
-- [x] **TCK-MAINT-091** (VERIFIED) (READY): Stabil runtime-instans, telefonkanonisering och hashchange-städning i motesbryggan-main.tsx -> Se `doc/.TICKETS/TCK-MAINT-091.md`
+- [x] **TCK-MAINT-091** (VERIFIED): Stabil runtime-instans, telefonkanonisering och hashchange-städning i motesbryggan-main.tsx -> Se `doc/.TICKETS/TCK-MAINT-091.md`
 - [x] **TCK-MAINT-090** (VERIFIED): Multi-page Vite-bygge, motesbryggan.html och lättvikts-PWA-skal -> Se `doc/.TICKETS/TCK-MAINT-090.md`
 - [x] **TCK-MAINT-089** (VERIFIED): Zon 1-ren lättvikts-PWA (manifest, ikon, basstil & Web Push sw.js) -> Se `doc/.TICKETS/TCK-MAINT-089.md`
 - [x] **TCK-MAINT-088** (VERIFIED): Vitlista Mötesbryggans PWA-skal i fas2ScopeGuard (Factory TDD) -> Se `doc/.TICKETS/TCK-MAINT-088.md`
@@ -122,7 +122,8 @@
 - [x] **TCK-074B1** (VERIFIED): Gemensam ISO-tabell i qrReedSolomon och BCH-format/version i qrFormatAndVersion (Zon 1) -> Se `doc/.TICKETS/TCK-074B1.md`
 - [x] **TCK-074A** (VERIFIED): Äkta ISO/IEC 18004 GF(256) Reed-Solomon, Version 1–20 & Flerblocks-interfoliering (Zon 1) -> Se `doc/.TICKETS/TCK-074A.md`
 - [ ] **TCK-073** (READY): Fas-styrd thinkingLevel och cache-stabilt prefix i promptCompiler.ts -> Se `doc/.TICKETS/TCK-073.md`
-- [x] **TCK-072** (SUPERSEDED): Ersatt av TCK-072A och TCK-072B -> Se `doc/.TICKETS/TCK-072.md`
+- [x] **TCK-072A** (VERIFIED) (READY): Zod-kontrakt och v1beta-konfigurationsbyggare för gemini-live-1 (Del 1/2) -> Se `doc/.TICKETS/TCK-072A.md`
+- [x] **TCK-072** (VERIFIED): TCK-072 -> Se `doc/.TICKETS/TCK-072.md`
 - [x] **TCK-071** (VERIFIED): Zod-kontrakt, 1-timmes TTL, 13 församlingsområden samt sms:/tel:- och .ics-hjälpare för Mötesbryggan Skiva 1 -> Se `doc/.TICKETS/TCK-071.md`
 - [x] **TCK-070B** (VERIFIED): Deterministisk snapshot-tidsstämpel i TransientRingBuffer (bota 1 ms-flaken i tck-070) -> Se `doc/.TICKETS/TCK-070B.md`
 - [x] **TCK-070** (VERIFIED): Webbläsarren transientRingBuffer, Zod SSOT och parent_seq/portRelation i wal_logger -> Se `doc/.TICKETS/TCK-070.md`

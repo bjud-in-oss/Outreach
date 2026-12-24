@@ -13,3 +13,4 @@ export * from './engine/avsiktsport';
 export * from './engine/besiktningsport';
 export * from './engine/konstruktionsport';
 export * from './engine/provningsport';
+export * from './engine/bidiLiveSessionHelper';
