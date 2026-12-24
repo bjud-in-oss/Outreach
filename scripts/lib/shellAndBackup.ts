@@ -7,6 +7,14 @@ const CYCLE_LOG_DIR = path.join(ROOT_DIR, 'doc', 'LAST_CYCLE');
 
 const ERROR_LOG_PATH = path.join(CYCLE_LOG_DIR, 'LAST_ERROR.log');
 
+export function formatCapturedError(combined: string): string {
+  const lines = combined.split('\n');
+  if (lines.length <= 35) return combined;
+  const rx = /FAIL|AssertionError|TypeError|ReferenceError|SyntaxError|Expected:|Received:|TestingLibraryElementError|Unable to find|error TS|GATE 2c|RADGRÄNSBROTT|❯/;
+  const mid = lines.slice(12, -12).filter((l) => rx.test(l)).slice(0, 25);
+  return [...lines.slice(0, 12), ...(mid.length ? ['--- EXTRAHERADE FELRADER ---', ...mid] : ['... (trunkerad) ...']), ...lines.slice(-12)].join('\n');
+}
+
 export function execCaptured(cmd: string): string {
   try {
     const out = execSync(cmd, { encoding: 'utf-8', stdio: 'pipe', cwd: ROOT_DIR });
@@ -16,14 +24,8 @@ export function execCaptured(cmd: string): string {
     const combined = [err?.stdout, err?.stderr].filter(Boolean).join('\n').trim() || err?.message || String(err);
     fs.mkdirSync(CYCLE_LOG_DIR, { recursive: true });
     
-    let logOutput = combined;
-    const lines = combined.split('\n');
-    if (lines.length > 30) {
-       const head = lines.slice(0, 15);
-       const tail = lines.slice(-15);
-       logOutput = [...head, "\n... (terminalutdata trunkerad: visar de första 15 och sista 15 raderna)\n...", ...tail].join('\n');
-       fs.writeFileSync(ERROR_LOG_PATH, combined, 'utf-8');
-    }
+    const logOutput = formatCapturedError(combined);
+    if (logOutput !== combined) fs.writeFileSync(ERROR_LOG_PATH, combined, 'utf-8');
     
     process.stderr.write(logOutput + '\n');
     throw new Error(logOutput);

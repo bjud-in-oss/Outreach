@@ -9,6 +9,21 @@ import { runMicroChannel } from './fas1Sweep.js';
 export interface RecoveryState {
   innerAttempts: number;
   reversals: number;
+  lastErrorSig?: string;
+  stagnantCount?: number;
+}
+
+export function assertProgressOrAbort(state: RecoveryState, currentSig: string): void {
+  const norm = currentSig.replace(/\b\d+ms\b/g, 'Xms').trim();
+  if (norm && state.lastErrorSig === norm) {
+    state.stagnantCount = (state.stagnantCount || 0) + 1;
+  } else {
+    state.lastErrorSig = norm;
+    state.stagnantCount = 0;
+  }
+  if ((state.stagnantCount || 0) >= 2) {
+    throw new Error(`STAGNATION_ABORT: Samma felsignatur upprepades 3 gånger i rad utan framsteg:\n${norm}`);
+  }
 }
 
 const MAX_OUTER_REVERSALS = 4;
@@ -93,6 +108,7 @@ export async function hanteraFas2TestFel(
 ): Promise<RecoveryState> {
   state.innerAttempts++;
   const sig = extractErrorSignature(errorLog);
+  assertProgressOrAbort(state, sig);
 
   if (state.innerAttempts > MAX_INNER_ATTEMPTS) {
     state.innerAttempts = 0;
