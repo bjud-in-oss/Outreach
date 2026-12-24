@@ -86,10 +86,13 @@ export const PathRecipeSchema = z.object({
   nodes: z.array(z.union([StepNodeSchema, PortNodeSchema])),
 });
 
+export const ThinkingLevelSchema = z.enum(['MINIMAL', 'LOW', 'MEDIUM', 'HIGH']);
+
 export const PathPhaseSchema = z.enum(['avsikt', 'provning', 'konstruktion', 'besiktning']);
 
 export const PromptCompileInputSchema = z.object({
   fas: PathPhaseSchema,
+  thinkingLevel: ThinkingLevelSchema.optional(),
   stegId: z.string(),
   ticketId: z.string(),
   malDoman: z.string(),
@@ -111,6 +114,7 @@ export const CompiledPromptSchema = z.object({
   systemInstruction: z.string().optional(),
   userPrompt: z.string().optional(),
   systemPrompt: z.string().optional(),
+  thinkingLevel: ThinkingLevelSchema.optional(),
   beraknadeTokensUngefar: z.number().optional(),
 });
 
@@ -125,8 +129,6 @@ export type AvsiktsportOptions = z.infer<typeof AvsiktsportOptionsSchema>;
 export type ProvningsportOptions = z.infer<typeof ProvningsportOptionsSchema>;
 export type KonstruktionsportOptions = z.infer<typeof KonstruktionsportOptionsSchema>;
 export type BesiktningsportOptions = z.infer<typeof BesiktningsportOptionsSchema>;
-
-export const ThinkingLevelSchema = z.enum(['MINIMAL', 'LOW', 'MEDIUM', 'HIGH']);
 export type ThinkingLevel = z.infer<typeof ThinkingLevelSchema>;
 
 export const BidiLiveAdapterConfigSchema = z.object({
