@@ -31,7 +31,7 @@ describe('TCK-059 Exponentiell backoff och slumpad jitter i BidiLiveAdapter', ()
       async *receiveStream() {
         if (attempts < 3) {
           const err = new Error('Transient error');
-          (err as any).code = 1011; 
+          (err as any).code = 503; 
           throw err;
         }
         yield { serverContent: { modelTurn: { parts: [{ text: 'lyckades' }] } } };
