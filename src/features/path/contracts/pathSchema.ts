@@ -25,6 +25,9 @@ export const AvsiktsportOptionsSchema = z.object({
   prompter: CallableFnSchema,
   beskrivning: z.string(),
   exempel: z.string().optional(),
+  biljettText: z.string().optional(),
+  isMaint: z.boolean().optional(),
+  ticketsIndexText: z.string().optional(),
 });
 
 export const ProvningsportOptionsSchema = z.object({
