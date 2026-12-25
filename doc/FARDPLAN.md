@@ -329,6 +329,7 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 - **Syning (noterat):** `scheduleIdleCheck` saknar `if (isThinkingActive) return;` (kan avbryta >12 s tyst tänkande efter deltext); åtgärdas vid nästa beröring av filen.
 - **Negativt testkrav in i `TCK-066` (Brosteg C):** Kritik mot en bevisligen godkänd Gate 3a-körning (t.ex. falskt larm om `class`-mockar) ska klassas som `AVVISAD_FELAKTIG` / `INGEN` så `PROCESS_IMPROVEMENTS.md` inte förorenas.
 - **5-Varför-skydd in i `TCK-067` (Brosteg C, bevisat i `TCK-063A4`):** Kanal 2 får aldrig hitta på körda falsifieringsexperiment utan ska enbart redovisa vad som verifierats i läst käll-/testkod samt kunna avge `TESTBUGG_ATEROPPNA_PROVNINGSPORT` vid bevisat fel i transient testfil.
+- **Målfilsspärr & grannfilssignaturer in i Brosteg B (bevisat i `TCK-063A4`):** `TCK-063B` (`konstruktionsport.ts`) spärrar skrivningar utanför `**Målfiler:**` även för `!isMaint` (negativt Factory TDD-test), och `TCK-079` (kontextpackare) bifogar publika exportsignaturer för anropade grannfiler i Steg 3a så mockar aldrig behöver gissas.
 - **Kvar i Brosteg A:** `TCK-063A4` (dubbelriktad sticky 1011 + `maxReconnectAttempts: 0`) -> sista Brosteg A-biljetten `TCK-078` (`promptCompiler.ts`).
 <!-- KANDIDATLISTA_STEG2 -->
 ###### Kandidatlista inför nästa etappgallring (Steg 1 -> Steg 2)
