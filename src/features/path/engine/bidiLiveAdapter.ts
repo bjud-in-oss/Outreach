@@ -3,7 +3,7 @@ import { CompiledPrompt } from '../contracts/pathSchema';
 import { GoogleGenAI } from '@google/genai';
 import { buildLiveConnectOptions, hasControlTokenInToolCall } from './bidiLiveSessionHelper';
 import { runLiveSessionTurn } from './bidiLiveTurnRunner';
-import { isQuota1011Error, activateStickyFallback, getEffectiveLiveModel, resetLiveModelFallback } from './bidiLiveModelPolicy';
+import { isQuota1011Error, activateStickyFallback, getEffectiveLiveModel } from './bidiLiveModelPolicy';
 
 export function computeBackoffDelayMs(
   attempt: number, baseBackoffMs = 1000, maxJitterMs = 1000, maxReconnectAttempts = 6
@@ -38,43 +38,77 @@ export function skapaBidiLiveAdapter(
       let tokensAnvanda = 0;
 
       if (clientFactory) {
-        const client = await clientFactory();
-        try {
-          if (typeof client.connect === 'function') {
-            await client.connect();
-          }
+        const requestedModel = config.model || 'gemini-live-1';
+        let currentModel = getEffectiveLiveModel(requestedModel, 'gemini-live-1', config.fallbackModel || 'gemini-4-live');
 
-          const instruction = prompt.systemPrompt || prompt.systemInstruction || prompt.instructions || '';
-          const content = prompt.userPrompt || prompt.renderedContent || '';
+        const maxRetries = config.maxReconnectAttempts !== undefined ? config.maxReconnectAttempts : 6;
+        const maxAttempts = maxRetries + 1;
+        let attempts = 0;
 
-          if (typeof client.send === 'function') {
-            await client.send({ instruction, content });
-          } else if (typeof client.sendPrompt === 'function') {
-            await client.sendPrompt({ instruction, content });
-          }
+        while (attempts < maxAttempts) {
+          attempts++;
+          let client: any = null;
+          try {
+            client = await clientFactory();
+            if (typeof client.connect === 'function') {
+              await client.connect();
+            }
 
-          const streamSource = client.stream 
-            ? client.stream 
-            : (typeof client.receiveStream === 'function' ? client.receiveStream() : null);
+            const instruction = prompt.systemPrompt || prompt.systemInstruction || prompt.instructions || '';
+            const content = prompt.userPrompt || prompt.renderedContent || '';
 
-          if (streamSource) {
-            for await (const chunk of streamSource) {
-              if (chunk.text) {
-                svar += chunk.text;
-              }
-              if (chunk.usage) {
-                tokensAnvanda += chunk.usage;
+            if (typeof client.sendPrompt === 'function') {
+              await client.sendPrompt({ instruction, content, model: currentModel });
+            } else if (typeof client.send === 'function') {
+              await client.send({ instruction, content });
+            }
+
+            const streamSource = client.stream 
+              ? client.stream 
+              : (typeof client.receiveStream === 'function' ? client.receiveStream() : null);
+
+            svar = '';
+            tokensAnvanda = 0;
+            if (streamSource) {
+              for await (const chunk of streamSource) {
+                if (chunk.text) {
+                  svar += chunk.text;
+                }
+                if (chunk.usage) {
+                  tokensAnvanda += chunk.usage;
+                }
               }
             }
-          }
-        } catch (err) {
-          if (eventBus && typeof eventBus.emit === 'function') {
-            eventBus.emit('error', err);
-          }
-          throw err;
-        } finally {
-          if (typeof client.close === 'function') {
-            await client.close();
+            break;
+          } catch (err) {
+            if (isQuota1011Error(err)) {
+              if (client && typeof client.close === 'function') {
+                try { await client.close(); } catch (e) { console.error('Close error on quota:', e); }
+              }
+              const fallback = activateStickyFallback(currentModel, 'gemini-live-1', config.fallbackModel);
+              if (!fallback) {
+                if (eventBus && typeof eventBus.emit === 'function') {
+                  eventBus.emit('error', err);
+                }
+                throw err;
+              }
+              currentModel = fallback;
+              attempts--;
+              continue;
+            }
+
+            if (attempts >= maxAttempts || !isTransientLiveError(err)) {
+              if (eventBus && typeof eventBus.emit === 'function') {
+                eventBus.emit('error', err);
+              }
+              throw err;
+            }
+            const delay = computeBackoffDelayMs(attempts - 1, config.baseBackoffMs, config.maxJitterMs, maxRetries);
+            await new Promise(r => setTimeout(r, delay));
+          } finally {
+            if (client && typeof client.close === 'function') {
+              try { await client.close(); } catch (e) { console.error('Close error in finally:', e); }
+            }
           }
         }
       } else {
@@ -93,13 +127,13 @@ export function skapaBidiLiveAdapter(
         const maxRetries = config.maxReconnectAttempts !== undefined ? config.maxReconnectAttempts : 6;
         const maxAttempts = maxRetries + 1;
         let attempts = 0;
-        let currentModel = config.model || 'gemini-live-1';
+        const requestedModel = config.model || 'gemini-live-1';
+        let currentModel = getEffectiveLiveModel(requestedModel, 'gemini-live-1', config.fallbackModel || 'gemini-4-live');
 
         while (attempts < maxAttempts) {
           attempts++;
           try {
-            const effectiveModel = getEffectiveLiveModel(currentModel);
-            const liveConnectOptions = buildLiveConnectOptions({ ...config, model: effectiveModel }, prompt);
+            const liveConnectOptions = buildLiveConnectOptions({ ...config, model: currentModel }, prompt);
             const liveConfig = liveConnectOptions.config || {};
 
             let turnResult = await runLiveSessionTurn(adapterConfig, prompt, liveConnectOptions);
@@ -110,7 +144,7 @@ export function skapaBidiLiveAdapter(
             const isThinkingActive = Boolean(liveConfig.thinkingConfig);
 
             if (hasTools && hasExecuteTool && isThinkingActive && turnResult.toolCallCount === 0) {
-              const downshiftOptions = buildLiveConnectOptions({ ...config, model: effectiveModel }, prompt, {
+              const downshiftOptions = buildLiveConnectOptions({ ...config, model: currentModel }, prompt, {
                 overrideThinkingLevel: 'MINIMAL',
                 forceBlockingTools: true
               });
@@ -121,7 +155,7 @@ export function skapaBidiLiveAdapter(
             break;
           } catch (err) {
             if (isQuota1011Error(err)) {
-              const fallback = activateStickyFallback(currentModel);
+              const fallback = activateStickyFallback(currentModel, 'gemini-live-1', config.fallbackModel);
               if (!fallback) {
                 if (eventBus && typeof eventBus.emit === 'function') {
                   eventBus.emit('error', err);
@@ -129,6 +163,7 @@ export function skapaBidiLiveAdapter(
                 throw err;
               }
               currentModel = fallback;
+              attempts--;
               continue;
             }
 

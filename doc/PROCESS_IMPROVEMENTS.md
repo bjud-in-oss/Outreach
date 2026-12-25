@@ -194,6 +194,16 @@ För det första: Att låsa fast vid en deterministisk 60-sekunders backoff risk
 För det andra: När ni nu etablerar `bidiLiveModelPolicy.ts` för att styra fallbacken, måste ni strikt övervaka filens radlängd. Se till att den håller sig under gränsen på 250 rader för att tvinga fram en ren domänlogik och förhindra framväxten av en ny svårskött monolit.
 
 STATUS: GODKÄND MED SKULD.
+* Detta är en klassisk läcka i vår felhantering där systemisk ödmjukhet kräver omedelbar korrigering.
+
+Det är mycket allvarligt att `skapaBidiLiveAdapter` döljer kritiska kvotfel (1011) genom att låta loop-gränsen `maxAttempts` äga företräde framför felpropagering. Att svälja fel på detta sätt bryter mot principen om Fail Fast och maskerar underliggande instabilitet.
+
+Vidare bekräftar analysen en systemisk skuld gällande testsviten: att tillåta en testbugg i `transient_TCK-063A4.test.ts` där förväntningen är att återanvända redan uttömda resurser tvingar fram felaktig logik i `activateStickyFallback`.
+
+**Konstruktiva åtgärder:**
+1. Frikoppla modellvalspolicyn från loopens räkneverk; låt `bidiLiveModelPolicy` agera ren state-transduktor som proaktivt evaluerar modellexhaustion.
+2. Justera `maxAttempts` så att `maxReconnectAttempts` strikt styr antalet failover-steg.
+3. Sanera testsviten genom att korrigera förväntningarna i Test 1 för att harmonisera källkod och testfall.
 ## 3. Avvisade & Vederlagda Förslag
 
 * [AVVISAD_FELAKTIG 2026-12-25] Fas 3-larm mot "klassmockar" i TCK-063A3: Gate 3a godkände testet och `class`-mockar utan `vi.fn()` krävs vid `new sdkConstructor(...)` (Skyddsregel 12).

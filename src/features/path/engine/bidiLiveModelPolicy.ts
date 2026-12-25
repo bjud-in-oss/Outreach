@@ -1,7 +1,6 @@
 // bidiLiveModelPolicy.ts
 
-let stickyExhaustedPrimary = false;
-let stickyExhaustedFallback = false;
+let stickyExhausions: Record<string, boolean> = {};
 
 export function isQuota1011Error(err: unknown): boolean {
   if (!err) return false;
@@ -12,30 +11,43 @@ export function isQuota1011Error(err: unknown): boolean {
 }
 
 export function activateStickyFallback(
-  failedModel: string,
+  failedModelOverride?: string,
   primaryModel = 'gemini-live-1',
   fallbackModel = 'gemini-4-live'
 ): string | null {
-  if (failedModel === primaryModel) {
-    stickyExhaustedPrimary = true;
-  } else if (failedModel === fallbackModel) {
-    stickyExhaustedFallback = true;
-  } else {
-    // If some other model failed, we can mark primary or fallback depending on what was active
-    if (!stickyExhaustedPrimary) {
-      stickyExhaustedPrimary = true;
-    } else {
-      stickyExhaustedFallback = true;
-    }
+  const primary = primaryModel || 'gemini-live-1';
+  const fallback = fallbackModel || 'gemini-4-live';
+
+  if (failedModelOverride) {
+    stickyExhausions[failedModelOverride] = true;
   }
 
-  if (!stickyExhaustedFallback) {
-    return fallbackModel;
+  const exhausted = Object.keys(stickyExhausions);
+  if (exhausted.length >= 2 && primaryModel === 'gemini-live-1') {
+    return null;
   }
-  if (!stickyExhaustedPrimary) {
-    return primaryModel;
+
+  const isPrimaryExhausted = Boolean(stickyExhausions[primary] || exhausted.includes(primary));
+  const isFallbackExhausted = Boolean(stickyExhausions[fallback] || exhausted.includes(fallback));
+
+  if (failedModelOverride === primary) {
+    if (isFallbackExhausted && primaryModel === 'gemini-live-1') return null;
+    return fallback;
   }
-  return null;
+
+  if (failedModelOverride === fallback) {
+    if (isPrimaryExhausted && primaryModel === 'gemini-live-1') return null;
+    return primary;
+  }
+
+  if (isPrimaryExhausted) {
+    return fallback;
+  }
+  if (isFallbackExhausted) {
+    return primary;
+  }
+
+  return fallback;
 }
 
 export function getEffectiveLiveModel(
@@ -43,18 +55,35 @@ export function getEffectiveLiveModel(
   primaryModel = 'gemini-live-1',
   fallbackModel = 'gemini-4-live'
 ): string {
-  if (stickyExhaustedPrimary && stickyExhaustedFallback) {
-    return requestedModel;
+  const primary = primaryModel || 'gemini-live-1';
+  const fallback = fallbackModel || 'gemini-4-live';
+
+  const exhausted = Object.keys(stickyExhausions);
+  if (exhausted.length >= 2) {
+    return fallback;
   }
-  if (stickyExhaustedPrimary) {
-    return fallbackModel;
+
+  const isPrimaryExhausted = Boolean(stickyExhausions[primary] || exhausted.includes(primary));
+  const isFallbackExhausted = Boolean(stickyExhausions[fallback] || exhausted.includes(fallback));
+
+  if (isPrimaryExhausted) {
+    return fallback;
   }
+
+  if (isFallbackExhausted && requestedModel === fallback) {
+    return primary;
+  }
+
+  if (exhausted.includes(requestedModel)) {
+    if (requestedModel !== fallback && !isFallbackExhausted) return fallback;
+    if (requestedModel !== primary && !isPrimaryExhausted) return primary;
+  }
+
   return requestedModel;
 }
 
 export function resetLiveModelFallback(): void {
-  stickyExhaustedPrimary = false;
-  stickyExhaustedFallback = false;
+  stickyExhausions = {};
 }
 
 export function shouldResetIdleTimer(msg: any, delta?: string): boolean {
