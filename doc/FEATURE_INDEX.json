@@ -669,8 +669,6 @@
         "validateCodeSyntax"
       ],
       "types": [
-        "AlibiInspectOptions",
-        "AlibiInspectResult",
         "AvsiktsportOptions",
         "BaseNode",
         "BesiktningResultat",
