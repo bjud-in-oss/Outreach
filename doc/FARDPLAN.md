@@ -273,9 +273,9 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 * **Fack 3 (hygien i WAYFINDER_PROMPT.md, ej prosa i promptCompiler.ts):** #13 (waitFor), #7 bladfilsregel, as any, .prototype/tidsstämpel-AST, minneslogik/facitregler.
 * **Fack 4 (struket/arkiverat):** TCK-MAINT-080, >72 %-varning i promptCompiler.ts, as const/z.enum-AST-diff, astMutator.js, BYOK/vite-vakt/gemini-decision-* (Etapp 3–4).
 <!-- SYNC_2026_12_24_BROSTEG_AD -->
-* **Brosteg A:** TCK-072B1–B3 (VERIFIED) -> TCK-063A (yttre finally-close i bidiLiveTurnRunner.ts, onopen, idleTimer, timeout, 6:e retry 60s, sticky 1011) -> TCK-078 (promptCompiler #12/ADR-033/lokal ADR).
-* **Brosteg B:** TCK-079 (SSOT ticketParser #4/#5/#8 + avsiktsport) -> TCK-080 (inMemoryTypeCheck + AST alibiInspector #10 + provningsport #7/#9 + blandad TypeError Fail-First) -> TCK-063B (konstruktionsport AST/tsc/#1/#14/#16/#17).
-* **Brosteg C:** TCK-081 (pathRunner + runtimeAdapter) -> TCK-066 (bevisbaserad metaReflection) -> TCK-067 (5-Varför/rollback/#3/#11/#18 + alla ändrade målfiler i retry-ankare) -> TCK-082 (besiktningsport #6/#15) -> TCK-083–084 (VFS/MCP efter Repomix).
+* **Brosteg A:** `TCK-072B1–B3` + `TCK-063A` (VERIFIED) -> `TCK-063A3` (`bidiLiveTurnRunner.ts` `idleTimer`/toppnivå-`IDLE`) -> `TCK-063A4` (`bidiLiveModelPolicy.ts` + `bidiLiveAdapter.ts` dubbelriktad sticky `1011`, `maxReconnectAttempts: 0`) -> `TCK-078` (`promptCompiler.ts` #12/ADR-033/lokal ADR).
+* **Brosteg B:** `TCK-079` (SSOT `ticketParser` #4/#5/#8 + `acceptanceCount` + `avsiktsport`) -> `TCK-080` (`inMemoryTypeCheck` + AST `alibiInspector` #10/`minTestCases` + `provningsport` #7/#9 + blandad `TypeError` Fail-First) -> `TCK-063B` (`konstruktionsport` AST/tsc/#1/#14/#16/#17 + `TS2304`/oanvänd import).
+* **Brosteg C:** `TCK-081` (`pathRunner` + `runtimeAdapter`) -> `TCK-066` (bevisbaserad `metaReflection` + `PROCESS_IMPROVEMENTS.md`-läsare) -> `TCK-067` (5-Varför/rollback/#3/#11/#18 + alla ändrade målfiler i retry-ankare) -> `TCK-082` (3-vals `besiktningsport` #6/#15 utan `Spara spec` + **Mellancykel-utkastmakare**) -> `TCK-083–084` (VFS/MCP efter Repomix).
 * **Brosteg D (efter 02-scripts-del1.xml):** TCK-MAINT-092 (pathNodePorts.ts + 2–3 provbiljetter) -> TCK-MAINT-093 (peka om pnpm bygg & pensionera run-planera-live.ts).
 
 
@@ -296,6 +296,32 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 - **Baslinje före TCK-063A3:** 87/87 testfiler (318/318 tester), 117 FSD-filer. `TCK-063A2` (`c915f4b`) reverterades efter källkodssyning (`TS2304` i `bidiLiveTurnRunner.ts`).
 - **Hygien:** Skyddsregel 12 i `doc/WAYFINDER_PROMPT.md` skärpt med `closed = true`-kontroll i Live-mockar.
 - **Gallrat fynd in i Brosteg B:** Acceptans-underbemanning i Steg 3a (1 `it()` för 4 krav) -> `acceptanceCount` (`TCK-079`) + AST `minTestCases` (`TCK-080`).
+
+<!-- SYNC_2026_12_25_META_LOOP -->
+
+### Arkitekturspår 2026-12-25: Mellancykel-utkastmakare, Tvåspårs HARVEST/PRUNE & Människa-i-loopen
+- **1. Den saknade länken (mellanrummet mellan biljetter):** Tidigare plan beskrev bara vad som sker *inuti* en biljett (Fas 0–3). Allt arbete *mellan* två biljetter — syna körlogg/diff, köra HARVEST/PRUNE, uppdatera `FARDPLAN.md` & `PROCESS_IMPROVEMENTS.md` och skriva nästa `TCK-*.md` — har krävt manuell barnvaktning. Vi inför därför en **Mellancykel-utkastmakare** i `src/features/path/` (Brosteg C) som förbereder nästa cykel åt människan, medan människan alltid trycker på knappen (eller chattar) och den externa Wayfinder-chatten övergår till att vara övervakande bollplank.
+- **2. Varför Vägval A (och ej sluten självmodifiering i `scripts/` idag):** Dagens körningar (`TCK-063A`/`A2`/`A3`, `1011`-fallback till `gemini-4-live`) visade att modellen ännu gör missar på enskilda filer (`TS2304`, 1 `it()` för 4 krav, timer-läcka). En obevakad loop som själv ändrar sina byggskript, skriver om sin plan och startar nästa 10-stegsbygge riskerar tyst skuld och eko-rum (strider mot ADR-009 och ADR-034). Genom att bygga meta-loopen 100 % webbläsarrent i `src/features/path/` får både terminal (Brosteg D) och webb (Etapp 3) nytta av arbetet utan dubbelbygge.
+- **3. Mager kontextbudget (< 65K TPM) & återanvändning i repot:** För att klara hela mellancykeln inom token-budgeten läser utkastmakaren aldrig hela repot, utan exakt 6 små skivor (~15–20 KB totalt):
+  1. Slutet och extraherade felsignaturer ur senaste `korning.md`.
+  2. `git diff` + enbart de källkods- och testfiler som faktiskt ändrades.
+  3. Aktivt brosteg ur `doc/FARDPLAN.md`.
+  4. Aktiva punkter ur `doc/PROCESS_IMPROVEMENTS.md` (sluter äntligen loopen så processminnet både skrivs *och* läses tillbaka i cykeln).
+  5. Kompakt biljettfönster ur `doc/TICKETS.md`.
+  6. Reglerna ur `HARVEST_PROMPT_OF_SYSTEM_ERRORS.md` och `PRUNE_ETAPP_PROMPT.md`.
+  - *Återanvändning av spår som redan finns i repot:* `avsiktsport.ts` (aktivt handslag, nekar tomt `Enter`, styr fritext till `SAMRÅD`), `metaReflection.ts` + `critiqueTriage.ts` (3-vägs triagering av processkritik), `fas3Consolidation.ts` (paus med dialog före godkännande), `samrad.ts` (fråga före start av nästa bygge) och `shellAndBackup.ts` (`createVerifiedScriptsBackup`/`restoreScriptsBackup`).
+- **4. Tvåspårs HARVEST/PRUNE (ADR-034 som starkt råd, aldrig blind lag):** Människan kan inte fatta ett allvarligt beslut om att avstå en `scripts/`-förfining utan att på djupet se nyttan och priset att avstå. Både vid chattöverlämningar nu och i utkastmakaren sen görs därför två skilda spår:
+  - *Spår 1 — Vägen (`src/features/path/`):* Full HARVEST/PRUNE för långsiktig, webbläsarren arkitektur (utan akuta `scripts/`-undantag).
+  - *Spår 2 — Kirurgisk `scripts/`-förfining:* Ärlig prövning av små, kirurgiska lagningar som görs med verifierad säkerhetskopia (`scripts_backup`/Git), Heredoc och 4-stegs Factory TDD (Skyddsregel 14) — förbi 10-stegsprocessen enbart för att vässa verktyget som kör 10-stegsprocessen för Vägen.
+  - Varje förslag redovisar öppet **Nytta nu**, **Pris att göra** och **Pris att avstå**, följt av ödmjukt `(rekommenderat)` med helhetsresonemang där **människan äger slutbeslutet**.
+  - *Aktuell tvåspårs-syning 2026-12-25 (~11–13 biljetter kvar i Etapp 2):* Kandidat A (scopad `tsc --noEmit` på `modifiedFiles` i `fas2Loop.ts`) och Kandidat B (`--min-tests` i Gate 3a `fas2Loop.ts` + `ts.js`) bedöms ha högst nytta/insats som valbara kirurgiska `scripts/`-lagningar; Kandidat C (`<ctrl\d+>` i `bidiLiveRunner.ts`), D (Markdown-acceptans/retry-ankare) och E (utkastmakaren i `scripts/`) avråds i `scripts/` och hör hemma i Vägen.
+- **5. Intuitiva svenska menyer, skrotad `Spara spec` & aktivt handslag:**
+  - *Varför gamla `[s = Spara spec, återställ kod]` skrotas:* Ordet "spec" är otydlig jargong och kom från äldre `Auto-MAINT` där AI byggde oombedda prototyper; när människan redan skrivit biljetten skriver `s` förvirrande nog över biljetten med rå diff. Parkering till senare hör i stället hemma *före* kodbygge i utkastmakaren.
+  - *Mellancykel-utkastmakaren (före kodbygge — 4 val):* **[1] Spara & kör direkt** | **[2] Spara till senare (kör inget nu)** | **[3] Kassera utkastet** | **[Valfri text] Chatta med AI:n** (tydligare än *"Fråga AI"*).
+  - *Besiktningsporten (efter byggd kod, t.ex. `TCK-MAINT` — 3 val):* **[j] Godkänn & spara ändringen** | **[n] Ångra koden (din ursprungliga biljett finns kvar)** | **[Valfri text] Chatta med AI:n**.
+  - *Helhetsrekommendation utan sömngång:* Varje meny märker ett alternativ `(rekommenderat)` med kort tvåperspektivs-resonemang (*Att förlikas* — vad som vinns, vad som talar emot och priset för alternativet). **Tomt `Enter` godkänner aldrig** (`avsiktsport.ts`).
+- **6. Etappvis väg till full människa-styrd meta-loop:** (1) *Nu:* Tvåspårs-syning före chattöverlämning + ev. av människan vald kirurgisk `scripts/`-lagning. (2) *Brosteg B (`TCK-079`, `TCK-080`, `TCK-063B`):* `ticketParser` med `acceptanceCount`, `inMemoryTypeCheck`, AST `minTestCases` och domänscopad `tsc` eliminerar merparten av dagens barnvaktning. (3) *Brosteg C (`TCK-066`, `TCK-067`, `TCK-082`):* Mellancykel-utkastmakare, `PROCESS_IMPROVEMENTS.md`-läsare och 3-vals Besiktningsport byggs i `src/features/path/`. (4) *Brosteg D & Etapp 3:* Terminal och webb-provbänk kopplas som tunna fönster mot samma hjärna.
+- **Baslinje vid detta beslut (2026-12-25):** 87/87 testfiler (318/318 tester), 117 FSD-filer (`TCK-063A` VERIFIED; `TCK-063A2` `c915f4b` reverterad efter `TS2304`-syning; `TCK-063A3` under granskning i nästa chatt).
 
 <!-- KANDIDATLISTA_STEG2 -->
 ###### Kandidatlista inför nästa etappgallring (Steg 1 -> Steg 2)
