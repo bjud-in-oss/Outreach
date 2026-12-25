@@ -1,5 +1,5 @@
 ### Outreach – Levande Färdplan (v10.5)
-***Beslutad samrådsplan på enkel svenska (uppdaterad 2026-12-25: Etapp 0–1 + Etapp 2 Brosteg A 100 % KLARA (TCK-078 VERIFIED, 58b3c2e); baslinje 92/92 testfiler, 335/335 tester, 117 FSD-filer; nästa: Brosteg B — TCK-079A/B -> TCK-080 -> TCK-063B).* **
+***Beslutad samrådsplan på enkel svenska (uppdaterad 2026-12-25: Etapp 0–1 + Brosteg A + TCK-079A/A2/B KLARA (58c8dbe); baslinje 95/95 testfiler, 349/349 tester, 118 FSD-filer; nästa: TCK-080 -> TCK-063B).* **
 
 ---
 
@@ -344,6 +344,14 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 * **Grön baslinje (58b3c2e):** 92/92 testfiler (335/335 tester), 117 FSD-filer, 0 TS-fel i all `src/features/path/` produktionskod och `tck-078.test.ts`. `promptCompiler.ts` (68/250 rader) har nu ADR-033 Scenariotriad, Fas 2-testskydd (#12) och RAM-ren `lokal_adr`-injektion med stabilt prefix.
 * **Fas 3-falsklarm (+1 in i TCK-066):** Fas 3 klagade utan att läsa källkoden på "saknad Zod-validering av lokal_adr" trots `PromptCompileInputSchema.parse()` på rad 5 — avvisad i `PROCESS_IMPROVEMENTS.md`.
 * **Brosteg B startar:** `TCK-079A` (`ticketParser.ts`) -> `TCK-079B` (`avsiktsport.ts` + `pathSchema.ts`) -> `TCK-080` -> `TCK-063B`.
+
+<!-- SYNC_2026_12_25_TCK079 -->
+
+##### Lägesuppdatering 2026-12-25 (TCK-079A/A2/B VERIFIED, 58c8dbe -> TCK-080 -> TCK-063B)
+* **Grön baslinje:** 95/95 testfiler (349/349 tester), 118 FSD-filer (`src/features/path/`: 41 testfiler, 135 tester).
+* **Levererat:** `ticketParser.ts` (239/250 rader: enradig/flerradig `Målfiler`, `tsx`-bevarande, prosasäker acceptans-/anropsparsning, `SUPERSEDED`-skydd, bokstavssuffix i `Förutsättning`, `async`-exportsignaturer) samt Fas 0-spärrar i `pathSchema.ts` + `avsiktsport.ts` (`KORRIGERA_BILJETT` före `prompter`).
+* **Noterat inför nästa beröring:** `parseRequiredFiles` matchar bara `.ts`/`.tsx` (ej `.js`/`.jsx`); `TCK-080` ska spärra `as any` i nya transienta tester.
+* **Kvar i Brosteg B:** `TCK-080` (`inMemoryTypeCheck`, AST `alibiInspector.ts`, `provningsport.ts`) -> `TCK-063B` (`konstruktionsport.ts`).
 
 <!-- KANDIDATLISTA_STEG2 -->
 ###### Kandidatlista inför nästa etappgallring (Steg 1 -> Steg 2)
