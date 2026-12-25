@@ -576,7 +576,6 @@
         "engine/bidiLiveModelPolicy.ts",
         "engine/bidiLiveSessionHelper.ts",
         "engine/bidiLiveTurnRunner.ts",
-        "engine/inMemoryTypeCheck.ts",
         "engine/konstruktionsport.ts",
         "engine/metaReflection.ts",
         "engine/pathOrchestrator.ts",
@@ -646,14 +645,12 @@
         "kompileraPrompt",
         "korPathCykel",
         "normalizeTicketId",
-        "normalizeVirtualPath",
         "omprioriteraBatchQueue",
         "parseAcceptanceSection",
         "parseRequiredFiles",
         "parseTicketStatuses",
         "rensaGenomfordaBatchPoster",
         "resetLiveModelFallback",
-        "runInMemoryTypeCheck",
         "runLiveSessionTurn",
         "shouldResetIdleTimer",
         "skapaAvsiktsport",
@@ -665,8 +662,7 @@
         "skapaMockSessionAdapter",
         "skapaPathOrkestrerare",
         "skapaProvningsport",
-        "skapaStegExekverare",
-        "validateCodeSyntax"
+        "skapaStegExekverare"
       ],
       "types": [
         "AvsiktsportOptions",
@@ -681,8 +677,6 @@
         "FilInspekterare",
         "FilInspektion",
         "FilKrav",
-        "InMemoryTypeCheckOptions",
-        "InMemoryTypeCheckResult",
         "KonstruktionsportOptions",
         "LeanReceptOptions",
         "LiveConnectOverride",
@@ -705,8 +699,7 @@
         "StepResult",
         "TestExekverare",
         "TestKorselResultat",
-        "ThinkingLevel",
-        "TypeCheckDiagnostic"
+        "ThinkingLevel"
       ]
     },
     "telemetry": {
