@@ -576,6 +576,7 @@
         "engine/bidiLiveModelPolicy.ts",
         "engine/bidiLiveSessionHelper.ts",
         "engine/bidiLiveTurnRunner.ts",
+        "engine/inMemoryTypeCheck.ts",
         "engine/konstruktionsport.ts",
         "engine/metaReflection.ts",
         "engine/pathOrchestrator.ts",
@@ -645,6 +646,7 @@
         "kompileraPrompt",
         "korPathCykel",
         "normalizeTicketId",
+        "normalizeVirtualPath",
         "omprioriteraBatchQueue",
         "parseAcceptanceSection",
         "parseRequiredFiles",
@@ -662,7 +664,8 @@
         "skapaMockSessionAdapter",
         "skapaPathOrkestrerare",
         "skapaProvningsport",
-        "skapaStegExekverare"
+        "skapaStegExekverare",
+        "validateCodeSyntax"
       ],
       "types": [
         "AvsiktsportOptions",
