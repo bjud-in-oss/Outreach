@@ -197,6 +197,11 @@ STATUS: GODKÄND MED SKULD.
 * Jag ser en risk i att förlita sig på global tillståndshantering inuti policymodulen. Även om det löser testisoleringen i `beforeEach` finns en risk för dolda kopplingar som kan försvåra framtida modulär expansion.
 
 Säkerställ också att identifieringen av 1011-fel är absolut precis så att vi inte oavsiktligt maskerar andra transienta nätverksproblem som kräver annan typ av hantering. Utöver det verkar planen solid.
+* Jag ser att ni valt en modulär extraktion för att hantera Scenariotriaden i `promptCompiler.ts`. Det är klokt att separera textgenerering från tillståndslogik.
+
+Min granskning visar dock en potentiell sårbarhet: när ni extraherar och injicerar lokal ADR-data i provnings- och konstruktionsfaserna, saknas en strikt runtime-validering av denna data. Utan runtime-scheman riskerar vi att tysta fel uppstår om kontexten innehåller oförutsedda strukturer, vilket bryter mot vårt krav på determinism.
+
+Säkerställ att all injicerad ADR-data valideras strikt mot Zod-scheman innan den når konverteringslogiken, så att fas 2-testskyddet förblir intakt. STATUS: GODKÄND_MED_SKULD.
 ## 3. Avvisade & Vederlagda Förslag
 
 * [AVVISAD_FELAKTIG 2026-12-25] Fas 3-larm mot "klassmockar" i TCK-063A3: Gate 3a godkände testet och `class`-mockar utan `vi.fn()` krävs vid `new sdkConstructor(...)` (Skyddsregel 12).
