@@ -68,6 +68,9 @@ Detta dokument är motorns aktiva liggare för processlärdomar, identifierad fr
 För att garantera resiliens och respektera FSD-isolering bör ni utvärdera om delar av logiken kan brytas ut till separata hjälpfiler.
 
 Vidare måste testspecifikationen strips granskas mot kvalitetsgrinden för Gate 3a: säkerställ att inga syntetiska spioner används i minnestesterna och att faktiska körtidsankare aktiveras för att verifiera asynkrona kontrakt i körtid.
+* Det märks att ni strävar efter fullständig hermetisk kontroll i RAM, men genomgången av byggcykeln visar på en kritisk brist: diagnosfasen "Att förlikas" avbryts abrupt mitt i analysen av `normalizeVirtualPath`.
+
+Att lämna resonemanget hängande skapar en epistemisk osäkerhet och bryter mot kravet på deterministisk spårbarhet. Innan vi går vidare måste analysen slutföras helt, felkällorna i stackhanteringen isoleras och åtgärderna förankras i verifierbar kod för att garantera systemets resiliens.
 ## 3. Avvisade & Vederlagda Förslag
 * [AVVISAD_FELAKTIG 2026-12-25] Fas 3-larm i TCK-078 om saknad Zod-validering av lokal_adr: PromptCompileInputSchema.parse() körs redan på rad 5 i promptCompiler.ts.
 
