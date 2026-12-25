@@ -351,6 +351,7 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 * **Grön baslinje:** 95/95 testfiler (349/349 tester), 118 FSD-filer (`src/features/path/`: 41 testfiler, 135 tester).
 * **Levererat:** `ticketParser.ts` (239/250 rader: enradig/flerradig `Målfiler`, `tsx`-bevarande, prosasäker acceptans-/anropsparsning, `SUPERSEDED`-skydd, bokstavssuffix i `Förutsättning`, `async`-exportsignaturer) samt Fas 0-spärrar i `pathSchema.ts` + `avsiktsport.ts` (`KORRIGERA_BILJETT` före `prompter`).
 * **Noterat inför nästa beröring:** `parseRequiredFiles` matchar bara `.ts`/`.tsx` (ej `.js`/`.jsx`); `TCK-080` ska spärra `as any` i nya transienta tester.
+* **Skörd in i `TCK-080` (2026-12-25, bevisat i TCK-079A/A2/B):** (1) AST-kollen för `fs.readFileSync`/`vi.fn` i `alibiInspector.ts` ska inspektera verkliga anrop (aldrig strängliteraler i t.ex. `[...].join()`); (2) `requiredCalls` ska underkänna lokalt skuggade dummy-funktioner (`function port() {}`) som inte importerats.
 * **Kvar i Brosteg B:** `TCK-080` (`inMemoryTypeCheck`, AST `alibiInspector.ts`, `provningsport.ts`) -> `TCK-063B` (`konstruktionsport.ts`).
 
 <!-- KANDIDATLISTA_STEG2 -->
