@@ -62,6 +62,7 @@ Detta dokument är motorns aktiva liggare för processlärdomar, identifierad fr
 
 ## 2. Köade Batch-förbättringar
 
+* Efter granskning av byggcykeln noterar jag att strategin för biljettparsning följer uppsatta arkitekturprinciper och ADR-034 för webbläsarren exekvering. Uppdelningen i sektionsbaserad tokenisering och riktade RegEx balanserar precision väl mot
 ## 3. Avvisade & Vederlagda Förslag
 * [AVVISAD_FELAKTIG 2026-12-25] Fas 3-larm i TCK-078 om saknad Zod-validering av lokal_adr: PromptCompileInputSchema.parse() körs redan på rad 5 i promptCompiler.ts.
 
