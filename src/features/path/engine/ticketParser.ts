@@ -17,6 +17,17 @@ export function parseRequiredFiles(ticketText: string): { files: string[]; testE
 
     if (/^[#* \t]*Målfiler[:\s]*/i.test(trimmed)) {
       inFilesSection = true;
+      const inlineMatches = trimmed.matchAll(/(?:`|'|")?([a-zA-Z0-9_\-./]+\.(?:tsx|ts))\b/g);
+      for (const match of inlineMatches) {
+        const cleanPath = match[1].replace(/[`'"]/g, '');
+        if (!files.includes(cleanPath)) {
+          files.push(cleanPath);
+        }
+      }
+      if (files.length > 0) {
+        inFilesSection = false;
+        break;
+      }
       continue;
     }
 
@@ -82,14 +93,14 @@ export function parseAcceptanceSection(ticketText: string): {
     const line = lines[i];
     const trimmed = line.trim();
 
-    if (/^(?:\*\*|#{2,4}\s+)[^\r\n]*Mekanis(?:k|kt) Acceptans[^\r\n]*/i.test(trimmed)) {
+    if (/^(?:\*\*|#{1,4}\s+)[^\r\n]*Mekanis(?:k|kt) Acceptans[^\r\n]*/i.test(trimmed)) {
       inAcceptanceSection = true;
       acceptanceSectionLines.push(line);
       continue;
     }
 
     if (inAcceptanceSection) {
-      if (/^#{1,6}\s+/.test(trimmed)) {
+      if (trimmed !== '' && /^#{1,6}\s+/.test(trimmed)) {
         break;
       }
       acceptanceSectionLines.push(line);
@@ -114,7 +125,7 @@ export function parseAcceptanceSection(ticketText: string): {
       acceptanceCount++;
     }
 
-    const matches = line.matchAll(/\b([a-zA-Z_$][a-zA-Z0-9_$]*)\s*\((.*?)\)/g);
+    const matches = line.matchAll(/\b([a-z][a-zA-Z0-9_$]*)\(/g);
     for (const match of matches) {
       const funcName = match[1];
       if (!bannedKeywords.has(funcName)) {
@@ -207,6 +218,7 @@ export function extractPublicExportSignatures(sourceCode: string): string[] {
 
       if (
         cleanExport.startsWith('function ') ||
+        cleanExport.startsWith('async function ') ||
         cleanExport.startsWith('const ') ||
         cleanExport.startsWith('let ') ||
         cleanExport.startsWith('var ') ||

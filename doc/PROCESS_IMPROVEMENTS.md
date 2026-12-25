@@ -63,6 +63,11 @@ Detta dokument är motorns aktiva liggare för processlärdomar, identifierad fr
 ## 2. Köade Batch-förbättringar
 
 * Efter granskning av byggcykeln noterar jag att strategin för biljettparsning följer uppsatta arkitekturprinciper och ADR-034 för webbläsarren exekvering. Uppdelningen i sektionsbaserad tokenisering och riktade RegEx balanserar precision väl mot
+* Granskningen av byggkontraktet för `ticketParser.ts` blottlägger en potentiell risk. Att samla all logik, inklusive tillståndsmaskin och utökad exportextrahering, i en enda fil riskerar att bryta mot våra strikta radgränser och förhindra den modulära expansion vi eftersträvar.
+
+För att garantera resiliens och respektera FSD-isolering bör ni utvärdera om delar av logiken kan brytas ut till separata hjälpfiler.
+
+Vidare måste testspecifikationen strips granskas mot kvalitetsgrinden för Gate 3a: säkerställ att inga syntetiska spioner används i minnestesterna och att faktiska körtidsankare aktiveras för att verifiera asynkrona kontrakt i körtid.
 ## 3. Avvisade & Vederlagda Förslag
 * [AVVISAD_FELAKTIG 2026-12-25] Fas 3-larm i TCK-078 om saknad Zod-validering av lokal_adr: PromptCompileInputSchema.parse() körs redan på rad 5 i promptCompiler.ts.
 

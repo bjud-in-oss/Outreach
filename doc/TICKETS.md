@@ -99,6 +99,7 @@
 - [ ] **TCK-MAINT-003** (READY): Infrastrukturhärdning, Domänisolerad Typbesiktning och Kontraktsspeglare -> Se `doc/.TICKETS/TCK-MAINT-003.md`
 - [ ] **TCK-MAINT-002** (READY): Tillfredsställ Gate 2c i bidiLiveRunner.ts -> Se `doc/.TICKETS/TCK-MAINT-002.md`
 - [ ] **TCK-TEST-001** (READY): Verifiera v10.4 Livscykeln -> Se `doc/.TICKETS/TCK-TEST-001.md`
+- [x] **TCK-079A2** (VERIFIED): Härda enradiga målfiler, prosasäker anropsparsning och async-signaturer i ticketParser.ts -> Se `doc/.TICKETS/TCK-079A2.md`
 - [x] **TCK-079A** (VERIFIED): SSOT-biljettparser, acceptansräknare och grannfilssignaturer i ticketParser.ts -> Se `doc/.TICKETS/TCK-079A.md`
 - [x] **TCK-078** (VERIFIED): Fas 2-testskydd (#12), ADR-033 Scenariotriad och lokal ADR-injektion i promptCompiler.ts -> Se `doc/.TICKETS/TCK-078.md`
 - [x] **TCK-077B3** (VERIFIED): Hanteringskort för egna aktiva lappar, delnings-QR och värdvy -> Se `doc/.TICKETS/TCK-077B3.md`
