@@ -35,16 +35,14 @@ export async function runLiveSessionTurn(
 
   const clearAllTimers = () => {
     if (handshakeTimer) { clearTimeout(handshakeTimer); handshakeTimer = null; }
+    if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
   };
 
   const scheduleIdleCheck = (delayOverride?: number) => {
     if (isThinkingActive) return;
-    if (idleTimer) clearTimeout(idleTimer);
+    if (idleTimer) clearAllTimers();
     idleTimer = setTimeout(() => {
-      if (!settled && svar.trim().length > 0) {
-        settled = true;
-        resolvePromise();
-      }
+      if (!settled && svar.trim().length > 0) settled = true;
     }, delayOverride !== undefined ? delayOverride : idleMs);
   };
 
@@ -72,13 +70,13 @@ export async function runLiveSessionTurn(
         },
         onmessage: async (msg: any) => {
           if (settled || !msg) return;
+          if ((msg.interactionStatus === 'IDLE' || msg.serverContent?.interactionStatus === 'IDLE') && !isThinkingActive && svar.trim().length > 0) {
+            settled = true; resolvePromise(); return;
+          }
           if (onMessageReceived) await onMessageReceived(msg);
 
           if (msg.toolCall?.functionCalls && config.executeTool) {
-            if (idleTimer) {
-              clearTimeout(idleTimer);
-              idleTimer = null;
-            }
+            if (idleTimer) clearTimeout(idleTimer);
             const functionResponses: any[] = [];
             for (const call of msg.toolCall.functionCalls) {
               try {
@@ -95,28 +93,17 @@ export async function runLiveSessionTurn(
             if (typeof session?.sendToolResponse === 'function') await session.sendToolResponse({ functionResponses });
           }
 
-          let textSegment = extractTextFromServerContent(msg.serverContent);
-          if (!textSegment && msg.serverContent?.parts && Array.isArray(msg.serverContent.parts)) {
-            textSegment = msg.serverContent.parts
-              .filter((p: any) => p && typeof p.text === 'string')
-              .map((p: any) => p.text)
-              .join('');
-          }
+          const textSegment = extractTextFromServerContent(msg.serverContent);
           if (textSegment) svar += textSegment;
           if (shouldResetIdleTimer(msg, textSegment) && svar.trim().length > 0) {
             scheduleIdleCheck(msg.serverContent?.generationComplete === true ? genIdleMs : idleMs);
           }
 
-          const isIdle = msg.interactionStatus === 'IDLE' || msg.serverContent?.interactionStatus === 'IDLE';
-          if (isThinkingActive) {
-            if (isIdle) {
-              settled = true;
-              resolvePromise();
-            }
+          if (Boolean(liveConfig.thinkingConfig)) {
+            if (msg.serverContent?.interactionStatus === 'IDLE') { settled = true; resolvePromise(); }
           } else {
-            if (msg.serverContent?.turnComplete === true || isIdle) {
-              settled = true;
-              resolvePromise();
+            if (msg.serverContent?.turnComplete || msg.serverContent?.interactionStatus === 'IDLE') {
+              settled = true; resolvePromise();
             }
           }
         },
