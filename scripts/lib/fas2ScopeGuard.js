@@ -62,18 +62,18 @@ export function assertFas2WriteScope(
     if (!isAllowed) {
        throw new Error(`KONTRAKTSBROTT: MAINT agent försökte skriva till oskyddad/otillåten fil: ${relPath}`);
     }
+  }
 
-    if (fs.existsSync(ticketPath)) {
-      const ticketPrompt = fs.readFileSync(ticketPath, 'utf-8');
-      const targetMatch = ticketPrompt.match(/\*\*Målfiler:\*\*\s*(.+)/);
-      if (targetMatch) {
-        const filesPart = targetMatch[1];
-        const fileMatches = filesPart.match(/`([^`]+)`/g);
-        if (fileMatches) {
-          const allowedFiles = fileMatches.map(m => m.replace(/`/g, ''));
-          if (!allowedFiles.includes(relPath)) {
-            throw new Error(`KONTRAKTSBROTT: Filen '${relPath}' finns inte med i biljettens **Målfiler:**.`);
-          }
+  if (fs.existsSync(ticketPath)) {
+    const ticketPrompt = fs.readFileSync(ticketPath, 'utf-8');
+    const targetMatch = ticketPrompt.match(/\*\*Målfiler:\*\*[ \t]*(.+)/);
+    if (targetMatch) {
+      const filesPart = targetMatch[1];
+      const fileMatches = filesPart.match(/`([^`]+)`/g);
+      if (fileMatches) {
+        const allowedFiles = fileMatches.map(m => m.replace(/`/g, ''));
+        if (!allowedFiles.includes(relPath)) {
+          throw new Error(`KONTRAKTSBROTT: Filen '${relPath}' finns inte med i biljettens **Målfiler:**.`);
         }
       }
     }

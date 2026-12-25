@@ -194,4 +194,10 @@ describe('fas2ScopeGuard & createFas2ToolExecutor', () => {
       }).toThrow();
     }
   });
+  test('blocks non-MAINT writes to neighbor files not listed in Målfiler', () => {
+    const executor = createFas2ToolExecutor(false, 'path', [], [], codeSaved, ticketPath, ticketPath, tempDir);
+    expect(() => {
+      executor('save_code', { file_path: 'src/features/path/engine/bidiLiveTurnRunner.ts', code: 'export const x = 1;' });
+    }).toThrow(/Målfiler/);
+  });
 });
