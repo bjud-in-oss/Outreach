@@ -82,7 +82,7 @@ export function dumpCrashDiff(rootDir = ROOT_DIR) {
     if (!dirs) return;
     execSync(`git add -N -- ${dirs} 2>/dev/null || true`, { cwd: rootDir });
     const diff = execSync(`git diff -- ${dirs}`, { encoding: 'utf-8', cwd: rootDir });
-    execSync('git reset -q HEAD -- src/__tests__/ 2>/dev/null || true', { cwd: rootDir });
+    execSync(`git reset -q HEAD -- ${dirs} 2>/dev/null || true`, { cwd: rootDir });
     if (diff && diff.trim()) {
       fs.mkdirSync(logDir, { recursive: true });
       fs.writeFileSync(path.join(logDir, "CRASH_DIFF.patch"), diff, "utf-8");

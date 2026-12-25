@@ -354,6 +354,14 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 * **Skörd in i `TCK-080` (2026-12-25, bevisat i TCK-079A/A2/B):** (1) AST-kollen för `fs.readFileSync`/`vi.fn` i `alibiInspector.ts` ska inspektera verkliga anrop (aldrig strängliteraler i t.ex. `[...].join()`); (2) `requiredCalls` ska underkänna lokalt skuggade dummy-funktioner (`function port() {}`) som inte importerats.
 * **Kvar i Brosteg B:** `TCK-080` (`inMemoryTypeCheck`, AST `alibiInspector.ts`, `provningsport.ts`) -> `TCK-063B` (`konstruktionsport.ts`).
 
+<!-- SYNC_2026_12_25_TCK080A1 -->
+
+###### Lägesuppdatering 2026-12-25 (TCK-080A1 VERIFIED & scripts/ dumpCrashDiff-säkerhetsbälte)
+*   **Grön baslinje:** 96/96 testfiler (356/356 tester efter Factory TDD i `fas2FastFail.test.ts`), 119 FSD-filer. `src/features/path/engine/inMemoryTypeCheck.ts` (77/250 rader) har 100 % webbläsarren `normalizeVirtualPath` och `validateCodeSyntax` utan fusk (0 TS-fel).
+*   **Scripts-säkerhetsbälte (Factory TDD):** `dumpCrashDiff()` i `scripts/lib/shellAndBackup.ts` nollställer nu hela `src scripts` ur git-index så kraschade grönfältsfiler aldrig blockerar nästa Fail-First.
+*   **Skörd (+1 in i Brosteg C):** `+1` in i `TCK-067` (`TESTBUGG_ATEROPPNA_PROVNINGSPORT` & cykelbunden städning vid Steg 3a-miss under ADR-019); `+1` in i `TCK-082` (skydd #6: bevara Vitest-diffdetaljer för objekt-arrayer före trunkering). Skyddsregel 12 förtydligad med `endast i positiva fall`.
+*   **Kvar i Brosteg B:** `TCK-080A2` (`runInMemoryTypeCheck` i `inMemoryTypeCheck.ts`) -> `TCK-080B` (AST `alibiInspector.ts`) -> `TCK-080C-PROVNINGSPORT` (`pathSchema.ts` + `provningsport.ts`) -> `TCK-063B` (`konstruktionsport.ts`).
+
 <!-- KANDIDATLISTA_STEG2 -->
 ###### Kandidatlista inför nästa etappgallring (Steg 1 -> Steg 2)
 * *(Tom efter gallringen 2026-12-24 efter TCK-072B3 — lägg nya skördade motorbrister här som 1 rad med [+1] vid upprepning.)*

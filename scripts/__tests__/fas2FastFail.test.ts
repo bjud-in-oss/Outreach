@@ -81,4 +81,18 @@ describe('Factory TDD: pre-write catch-spärr, Fail-First & 5-Varför-kontext', 
       expect(st).toContain('?? src/__tests__/transient_TCK-X.test.ts');
     } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
   });
+  it('dumpCrashDiff lämnar inte nyskapade domänfiler i src/features fast i git-index efter krasch', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'crash-diff-feat-'));
+    try {
+      execSync('git init -q && git config user.email t@t && git config user.name t', { cwd: tmp });
+      fs.writeFileSync(path.join(tmp, 'README.md'), 'ok\n');
+      execSync('git add README.md && git commit -q -m init', { cwd: tmp });
+      fs.mkdirSync(path.join(tmp, 'src', 'features', 'path', 'engine'), { recursive: true });
+      fs.writeFileSync(path.join(tmp, 'src', 'features', 'path', 'engine', 'ny.ts'), 'export const a = 1;\n');
+      dumpCrashDiff(tmp);
+      const st = execSync('git status --porcelain -uall', { cwd: tmp, encoding: 'utf8' });
+      expect(st).toContain('?? src/features/path/engine/ny.ts');
+      expect(st).not.toContain(' A src/features/path/engine/ny.ts');
+    } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  });
 });
