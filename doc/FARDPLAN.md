@@ -1,5 +1,5 @@
 ### Outreach – Levande Färdplan (v10.5)
-***Beslutad samrådsplan på enkel svenska (uppdaterad 2026-12-24: Etapp 0–1 KLARA; Etapp 2 Brosteg A — TCK-072A, TCK-073, TCK-072B1–B3 VERIFIED; baslinje 86/86 testfiler, 313/313 tester, 116 FSD-filer; nästa: TCK-063A -> TCK-078). Den här planen är vår enda aktiva kompass för vad som byggs, i vilken ordning, vilka biljetter som gäller och enligt vilka gränser.***
+***Beslutad samrådsplan på enkel svenska (uppdaterad 2026-12-25: Etapp 0–1 + Etapp 2 Brosteg A 100 % KLARA (TCK-078 VERIFIED, 58b3c2e); baslinje 92/92 testfiler, 335/335 tester, 117 FSD-filer; nästa: Brosteg B — TCK-079A/B -> TCK-080 -> TCK-063B).* **
 
 ---
 
@@ -338,6 +338,13 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 - **Preciseringar in i Brosteg B/C:** `TCK-080` (`inMemoryTypeCheck` täcker även ny transient testfil mot `TS2339`); `TCK-067` (`TESTBUGG_ATEROPPNA_PROVNINGSPORT` med 4 garantier: VFS-rollback, oberoende dom, ny Gate 3a + Fail-First, max 1 återöppning/cykel).
 - **Frivillig Live-miniputs före Brosteg D:** (1) `if (isThinkingActive) return;` i `bidiLiveTurnRunner.ts`, (2) `eventBus.emit('error')` i `bidiLiveAdapter.ts` endast vid slutkast, (3) `activateStickyFallback(effectiveModel, ...)`.
 - **Kvar i Brosteg A:** Endast **`TCK-078`** (`promptCompiler.ts`).
+<!-- SYNC_2026_12_25_TCK078 -->
+
+##### Lägesuppdatering 2026-12-25 (TCK-078 VERIFIED — Brosteg A 100 % KLAR -> Brosteg B)
+* **Grön baslinje (58b3c2e):** 92/92 testfiler (335/335 tester), 117 FSD-filer, 0 TS-fel i all `src/features/path/` produktionskod och `tck-078.test.ts`. `promptCompiler.ts` (68/250 rader) har nu ADR-033 Scenariotriad, Fas 2-testskydd (#12) och RAM-ren `lokal_adr`-injektion med stabilt prefix.
+* **Fas 3-falsklarm (+1 in i TCK-066):** Fas 3 klagade utan att läsa källkoden på "saknad Zod-validering av lokal_adr" trots `PromptCompileInputSchema.parse()` på rad 5 — avvisad i `PROCESS_IMPROVEMENTS.md`.
+* **Brosteg B startar:** `TCK-079A` (`ticketParser.ts`) -> `TCK-079B` (`avsiktsport.ts` + `pathSchema.ts`) -> `TCK-080` -> `TCK-063B`.
+
 <!-- KANDIDATLISTA_STEG2 -->
 ###### Kandidatlista inför nästa etappgallring (Steg 1 -> Steg 2)
 * *(Tom efter gallringen 2026-12-24 efter TCK-072B3 — lägg nya skördade motorbrister här som 1 rad med [+1] vid upprepning.)*

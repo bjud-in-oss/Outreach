@@ -145,7 +145,6 @@
 - [x] **TCK-064** (VERIFIED): Harmonisera Zod-scheman och re-exporterade typer i src/features/path/ (Del 1/2) -> Se `doc/.TICKETS/TCK-064.md`
 - [x] **TCK-063A4** (VERIFIED): Dubbelriktad sticky 1011-modellväxling och kvot-fallback vid maxReconnectAttempts: 0 -> Se `doc/.TICKETS/TCK-063A4.md`
 - [x] **TCK-063A3** (VERIFIED): Tillförlitlig strömtystnad, bevarad IDLE-text och toppnivå-IDLE i Live-turen -> Se `doc/.TICKETS/TCK-063A3.md`
-- [ ] **TCK-063A2** (READY): Laga idleTimer-avslutning, text i IDLE-paket och toppnivå-IDLE i bidiLiveTurnRunner -> Se `doc/.TICKETS/TCK-063A2.md`
 - [x] **TCK-063A** (VERIFIED): Bidi Live-resiliens (60s-retry, sticky 1011-fallback, onopen, idleTimer & yttre close) -> Se `doc/.TICKETS/TCK-063A.md`
 - [ ] **TCK-063** (READY): 6:e WS-retry (60s) i bidiLiveAdapter.ts och AST/omfångs-spärrar i konstruktionsport.ts (Del 1/2) -> Se `doc/.TICKETS/TCK-063.md`
 - [x] **TCK-062** (VERIFIED): Enhetlig Wayfinder-kritik och 3-vägs triagering med papperskorg i metaReflection.ts (Del 1/2) -> Se `doc/.TICKETS/TCK-062.md`
