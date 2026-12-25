@@ -290,6 +290,13 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 * **Grön baslinje:** 86/86 testfiler (313/313 tester), 116 FSD-filer. `bidiLiveAdapter.ts` (129 rader), `bidiLiveSessionHelper.ts` (152 rader), nya `bidiLiveTurnRunner.ts` (178 rader).
 * **Scripts-säkerhetsbälte:** `dumpCrashDiff` i `scripts/lib/shellAndBackup.ts` avmarkerar `src/__tests__/` (Factory TDD 6/6 i `fas2FastFail.test.ts`); `outreach-wayfinder` & `WAYFINDER_PROMPT.md` synkade (Skyddsregel 12).
 * **Gallrade fynd:** (1) `bidiLiveTurnRunner.ts` stänger `session.close()` för tidigt i `.then().finally()` -> flyttas till yttre `finally` i `TCK-063A`; (2) blandad `TypeError` Fail-First -> `TCK-080`; (3) alla <=4 ändrade målfiler i retry-kontext -> `TCK-067`.
+<!-- SYNC_2026_12_25_TCK063A -->
+
+### Lägesuppdatering 2026-12-25 (TCK-063A VERIFIED & HARVEST/PRUNE)
+- **Baslinje före TCK-063A3:** 87/87 testfiler (318/318 tester), 117 FSD-filer. `TCK-063A2` (`c915f4b`) reverterades efter källkodssyning (`TS2304` i `bidiLiveTurnRunner.ts`).
+- **Hygien:** Skyddsregel 12 i `doc/WAYFINDER_PROMPT.md` skärpt med `closed = true`-kontroll i Live-mockar.
+- **Gallrat fynd in i Brosteg B:** Acceptans-underbemanning i Steg 3a (1 `it()` för 4 krav) -> `acceptanceCount` (`TCK-079`) + AST `minTestCases` (`TCK-080`).
+
 <!-- KANDIDATLISTA_STEG2 -->
 ###### Kandidatlista inför nästa etappgallring (Steg 1 -> Steg 2)
 * *(Tom efter gallringen 2026-12-24 efter TCK-072B3 — lägg nya skördade motorbrister här som 1 rad med [+1] vid upprepning.)*
