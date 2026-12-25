@@ -26,6 +26,15 @@ export function assertProgressOrAbort(state: RecoveryState, currentSig: string):
   }
 }
 
+export function assertNoTestBugOrAbort(diagnosis: string): void {
+  for (const raw of diagnosis.split('\n')) {
+    const line = raw.replace(/[*_`]/g, '');
+    if (!/\bTESTBUGG\b/i.test(line)) continue;
+    if (/\b(ingen|inte|ej|utan|uteslut\w*|avvis\w*|sakna\w*)\b[^.\n]{0,30}\bTESTBUGG\b/i.test(line)) continue;
+    if (/\bTESTBUGG\b[^.\n]{0,25}\b(uteslut\w*|avvis\w*|föreligger inte|ej bevisad|saknas)\b/i.test(line)) continue;
+    throw new Error('TESTBUGG_ABORT: 5-Varför Kanal 2 bedömde att roten sitter i det transienta testet. Avbryter Fas 2 för att undvika fusk-kod mot ADR-019.');
+  }
+}
 const MAX_OUTER_REVERSALS = 4;
 const MAX_INNER_ATTEMPTS = 3;
 
@@ -132,6 +141,7 @@ export async function hanteraFas2TestFel(
     const testTxt = fs.existsSync(transientTestFile) ? fs.readFileSync(transientTestFile, 'utf-8') : '';
     const diagCtx = buildDiagnosticSourceContext(batch.pass1, transientTestFile, testTxt);
     const diag = await diagnostiseraRotOrsak(ai, modelName, targetDomain, errorLog, diagCtx, systemInstruction);
+    assertNoTestBugOrAbort(diag);
     const anchor = buildRetryAnchor(fs.existsSync(transientTestFile) ? fs.readFileSync(transientTestFile, 'utf-8') : '', batch.pass1.map((p) => `--- ${p.path} ---\n${p.content}`).join('\n'), `${errorLog}\n\nDIAGNOS:\n${diag}`);
     let outerMutated = false;
     const outerTools = (name: string, args: any): string => {

@@ -1,12 +1,25 @@
 import { describe, it, expect } from 'vitest';
 import { buildDiagnosticsSynthesisInstruction } from '../lib/channelRunner.js';
+import { assertNoTestBugOrAbort } from '../lib/fas2Recovery.js';
 
-describe('Factory TDD: 5-Varför Kanal 2 förbjuder påhittade falsifieringsresultat', () => {
+describe('Factory TDD: 5-Varför Kanal 2 & TESTBUGG_ABORT', () => {
   it('kräver prövning mot läst kod, förbjuder påhittade experiment och nämner TESTBUGG', () => {
     const instr = buildDiagnosticsSynthesisInstruction();
     expect(instr).not.toContain('falsifieringsresultatet');
     expect(instr).toMatch(/lästa käll- och testkoden/i);
     expect(instr).toMatch(/hitta ALDRIG på körda experiment/i);
     expect(instr).toContain('TESTBUGG');
+  });
+
+  it('kastar TESTBUGG_ABORT på bekräftad TESTBUGG men ignorerar negerade formuleringar', () => {
+    expect(() =>
+      assertNoTestBugOrAbort('Hypotes 2 bekräftad, inklusive identifierad **TESTBUGG** i Test 1.')
+    ).toThrow(/TESTBUGG_ABORT/);
+    expect(() =>
+      assertNoTestBugOrAbort('Ingen TESTBUGG hittades; felet sitter i produktionskoden.')
+    ).not.toThrow();
+    expect(() =>
+      assertNoTestBugOrAbort('TESTBUGG utesluts eftersom testet följer kontraktet.')
+    ).not.toThrow();
   });
 });
