@@ -653,6 +653,7 @@
         "parseTicketStatuses",
         "rensaGenomfordaBatchPoster",
         "resetLiveModelFallback",
+        "runInMemoryTypeCheck",
         "runLiveSessionTurn",
         "shouldResetIdleTimer",
         "skapaAvsiktsport",
@@ -680,6 +681,8 @@
         "FilInspekterare",
         "FilInspektion",
         "FilKrav",
+        "InMemoryTypeCheckOptions",
+        "InMemoryTypeCheckResult",
         "KonstruktionsportOptions",
         "LeanReceptOptions",
         "LiveConnectOverride",
@@ -702,7 +705,8 @@
         "StepResult",
         "TestExekverare",
         "TestKorselResultat",
-        "ThinkingLevel"
+        "ThinkingLevel",
+        "TypeCheckDiagnostic"
       ]
     },
     "telemetry": {
