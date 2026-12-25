@@ -21,21 +21,18 @@ export function activateStickyFallback(
   } else if (failedModel === fallbackModel) {
     stickyExhaustedFallback = true;
   } else {
-    // If some other model failed, we can mark primary or fallback depending on what was active
-    if (!stickyExhaustedPrimary) {
-      stickyExhaustedPrimary = true;
-    } else {
-      stickyExhaustedFallback = true;
-    }
+    stickyExhaustedFallback = true;
   }
 
-  if (!stickyExhaustedFallback) {
-    return fallbackModel;
+  if (stickyExhaustedPrimary && stickyExhaustedFallback) {
+    return null;
   }
-  if (!stickyExhaustedPrimary) {
-    return primaryModel;
+
+  if (failedModel === primaryModel) {
+    return !stickyExhaustedFallback ? fallbackModel : null;
+  } else {
+    return !stickyExhaustedPrimary ? primaryModel : null;
   }
-  return null;
 }
 
 export function getEffectiveLiveModel(
@@ -44,10 +41,21 @@ export function getEffectiveLiveModel(
   fallbackModel = 'gemini-4-live'
 ): string {
   if (stickyExhaustedPrimary && stickyExhaustedFallback) {
-    return requestedModel;
-  }
-  if (stickyExhaustedPrimary) {
     return fallbackModel;
+  }
+
+  if (requestedModel === primaryModel) {
+    if (stickyExhaustedPrimary) {
+      return !stickyExhaustedFallback ? fallbackModel : primaryModel;
+    }
+  } else if (requestedModel === fallbackModel) {
+    if (stickyExhaustedFallback) {
+      return !stickyExhaustedPrimary ? primaryModel : fallbackModel;
+    }
+  } else {
+    if (stickyExhaustedPrimary && !stickyExhaustedFallback) {
+      return fallbackModel;
+    }
   }
   return requestedModel;
 }

@@ -3,7 +3,7 @@ import { CompiledPrompt } from '../contracts/pathSchema';
 import { GoogleGenAI } from '@google/genai';
 import { buildLiveConnectOptions, hasControlTokenInToolCall } from './bidiLiveSessionHelper';
 import { runLiveSessionTurn } from './bidiLiveTurnRunner';
-import { isQuota1011Error, activateStickyFallback, getEffectiveLiveModel, resetLiveModelFallback } from './bidiLiveModelPolicy';
+import { isQuota1011Error, activateStickyFallback, getEffectiveLiveModel } from './bidiLiveModelPolicy';
 
 export function computeBackoffDelayMs(
   attempt: number, baseBackoffMs = 1000, maxJitterMs = 1000, maxReconnectAttempts = 6
@@ -95,10 +95,19 @@ export function skapaBidiLiveAdapter(
         let attempts = 0;
         let currentModel = config.model || 'gemini-live-1';
 
+        const effectivePairPrimary = config.model || 'gemini-live-1';
+        let effectivePairFallback = config.fallbackModel;
+        if (!effectivePairFallback) {
+          effectivePairFallback = effectivePairPrimary === 'gemini-4-live' ? 'gemini-live-1' : 'gemini-4-live';
+        }
+
+        const triedModels = new Set<string>();
+
         while (attempts < maxAttempts) {
           attempts++;
           try {
-            const effectiveModel = getEffectiveLiveModel(currentModel);
+            const effectiveModel = getEffectiveLiveModel(currentModel, effectivePairPrimary, effectivePairFallback);
+            triedModels.add(effectiveModel);
             const liveConnectOptions = buildLiveConnectOptions({ ...config, model: effectiveModel }, prompt);
             const liveConfig = liveConnectOptions.config || {};
 
@@ -119,16 +128,17 @@ export function skapaBidiLiveAdapter(
             }
 
             break;
-          } catch (err) {
+          } catch (err: any) {
             if (isQuota1011Error(err)) {
-              const fallback = activateStickyFallback(currentModel);
-              if (!fallback) {
-                if (eventBus && typeof eventBus.emit === 'function') {
-                  eventBus.emit('error', err);
-                }
+              if (eventBus && typeof eventBus.emit === 'function') {
+                eventBus.emit('error', err);
+              }
+              const fallback = activateStickyFallback(currentModel, effectivePairPrimary, effectivePairFallback);
+              if (!fallback || triedModels.has(fallback)) {
                 throw err;
               }
               currentModel = fallback;
+              attempts--;
               continue;
             }
 

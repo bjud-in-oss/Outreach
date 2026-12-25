@@ -194,6 +194,9 @@ För det första: Att låsa fast vid en deterministisk 60-sekunders backoff risk
 För det andra: När ni nu etablerar `bidiLiveModelPolicy.ts` för att styra fallbacken, måste ni strikt övervaka filens radlängd. Se till att den håller sig under gränsen på 250 rader för att tvinga fram en ren domänlogik och förhindra framväxten av en ny svårskött monolit.
 
 STATUS: GODKÄND MED SKULD.
+* Jag ser en risk i att förlita sig på global tillståndshantering inuti policymodulen. Även om det löser testisoleringen i `beforeEach` finns en risk för dolda kopplingar som kan försvåra framtida modulär expansion.
+
+Säkerställ också att identifieringen av 1011-fel är absolut precis så att vi inte oavsiktligt maskerar andra transienta nätverksproblem som kräver annan typ av hantering. Utöver det verkar planen solid.
 ## 3. Avvisade & Vederlagda Förslag
 
 * [AVVISAD_FELAKTIG 2026-12-25] Fas 3-larm mot "klassmockar" i TCK-063A3: Gate 3a godkände testet och `class`-mockar utan `vi.fn()` krävs vid `new sdkConstructor(...)` (Skyddsregel 12).
