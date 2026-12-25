@@ -51,6 +51,33 @@ export function shouldRunDomainRegression(rootDir: string, targetDomain: string)
   return fs.existsSync(path.join(rootDir, 'src', 'features', targetDomain, '__tests__'));
 }
 
+export function filterTscDiagnosticsForFiles(tscOutput: string, files: string[]): string[] {
+  const norm = files.map((f) => f.replace(/\\/g, '/').replace(/^\.\//, ''));
+  return tscOutput.split('\n').map((l) => l.trim()).filter((l) =>
+    l.includes('error TS') && norm.some((f) => l.startsWith(f + '(') || l.startsWith(f + ':'))
+  );
+}
+
+export function assertScopedTypeCheck(modifiedFiles: string[], runner?: () => string): void {
+  const targets = modifiedFiles
+    .map((f) => f.replace(/\\/g, '/').replace(/^\.\//, ''))
+    .filter((f) => /\.(ts|tsx)$/.test(f) && !/__tests__|\.(test|spec)\./.test(f));
+  if (targets.length === 0) return;
+  let out = '';
+  if (runner) { out = runner(); } else {
+    try { out = execSync('npx tsc --noEmit', { encoding: 'utf-8', stdio: 'pipe', cwd: process.cwd() }); }
+    catch (err: any) { out = [err?.stdout, err?.stderr].filter(Boolean).join('\n'); }
+  }
+  const hits = filterTscDiagnosticsForFiles(out, targets);
+  if (hits.length > 0) throw new Error('TS-TYPFEL i ändrade målfiler:\n' + hits.slice(0, 20).join('\n'));
+}
+
+export function countAcceptanceItems(ticketText: string): number {
+  const part = (ticketText.split('**Mekanisk Acceptans:**')[1] || '').split(/\n##\s/)[0];
+  return (part.match(/^\s*\d+\.\s+/gm) || []).length;
+}
+
+
 export async function korFas2Loop(
   ai: any,
   modelName: string,
@@ -97,6 +124,8 @@ export async function korFas2Loop(
       backticks.flatMap((m) => (m.match(/\b([a-z][a-zA-Z0-9_]*)\s*\(/g) || []).map((c) => c.replace(/\s*\($/, '')))
     )).filter((fn) => !['expect', 'vi', 'fs', 'path', 'z', 'async', 'await', 'describe', 'it', 'test', 'if', 'for', 'while', 'switch', 'catch', 'return', 'typeof', 'new'].includes(fn));
     const reqCallsFlag = promisedFns.length > 0 ? ` --require-calls ${promisedFns.join(',')}` : '';
+    const minTests = countAcceptanceItems(startAnchor);
+    const minTestsFlag = minTests > 0 ? ` --min-tests ${minTests}` : '';
     if (!fs.existsSync(transientTestFullPath)) {
       console.log(`📝 Skapar transient testfil: ${transientTestFile}...`);
       const initTestPrompt = `STEG 3a (ENBART TESTFIL): Skapa ett hermetiskt Vitest-test (utan vi.fn()/vi.spyOn()) och spara ENBART till '${transientTestFile}' med 'save_code'. Rör ALDRIG källkod under src/features/ i detta steg (ADR-019). Importera från '../features/${targetDomain}/...'.`;
@@ -114,7 +143,7 @@ export async function korFas2Loop(
       gate3aAttempts++;
       try {
         console.log(`🔒 Verifierar Gate 3a (Försök ${gate3aAttempts}/3)...`);
-        execCaptured(`node scripts/drivers/ts.js --check-alibi --file ${transientTestFile}${reqCallsFlag}`);
+        execCaptured(`node scripts/drivers/ts.js --check-alibi --file ${transientTestFile}${reqCallsFlag}${minTestsFlag}`);
         gate3aPassed = true;
       } catch (err: any) {
         if (gate3aAttempts >= 3) {
@@ -178,6 +207,7 @@ export async function korFas2Loop(
       try {
         syncDomainBarrel();
         execCaptured(`node scripts/drivers/ts.js --check-catch-blocks --domain ${targetDomain}`);
+        assertScopedTypeCheck(modifiedFiles);
         execCaptured(`npx vitest run ${transientTestFile}`);
         if (shouldRunDomainRegression(process.cwd(), targetDomain)) {
           execCaptured(`npx vitest run src/features/${targetDomain}/__tests__/`);

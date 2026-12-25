@@ -52,6 +52,9 @@ if (args.includes('--check-alibi')) {
   let forbiddenPortFactoryName = '';
   let calledFns = new Set();
   const requiredCalls = [];
+  const minTestsIdx = args.indexOf('--min-tests');
+  const minTests = (minTestsIdx !== -1 && minTestsIdx + 1 < args.length) ? (parseInt(args[minTestsIdx + 1], 10) || 0) : 0;
+  let testCaseCount = 0;
   const requiredCallsIndex = args.indexOf('--require-calls');
   if (requiredCallsIndex !== -1 && requiredCallsIndex + 1 < args.length) {
     const rawCalls = args[requiredCallsIndex + 1];
@@ -73,6 +76,8 @@ if (args.includes('--check-alibi')) {
       const text = node.expression.getText(sf);
       const callee = ts.isIdentifier(node.expression) ? node.expression.text : ts.isPropertyAccessExpression(node.expression) ? node.expression.name.text : '';
       if (callee) calledFns.add(callee);
+      if (ts.isIdentifier(node.expression) && (node.expression.text === 'it' || node.expression.text === 'test')) { testCaseCount++; }
+      else if (ts.isPropertyAccessExpression(node.expression) && ts.isIdentifier(node.expression.expression) && (node.expression.expression.text === 'it' || node.expression.expression.text === 'test') && ['only', 'concurrent', 'sequential'].includes(node.expression.name.text)) { testCaseCount++; }
       if (text.includes('vi.fn') || text.includes('vi.spyOn') || text.includes('jest.fn')) {
         hasSpies = true;
       }
@@ -182,6 +187,10 @@ if (args.includes('--check-alibi')) {
   const missingCalls = requiredCalls.filter(fn => !calledFns.has(fn));
   if (missingCalls.length > 0) {
     console.error(`❌ GATE 3a BROTT i ${targetFile}: Utlovade funktioner anropas inte i testet: ${missingCalls.join(', ')}`);
+    process.exit(1);
+  }
+  if (minTests > 0 && testCaseCount < minTests) {
+    console.error(`❌ GATE 3a BROTT i ${targetFile}: För få testfall (${testCaseCount} < ${minTests} krav i Mekanisk Acceptans). Skriv ett separat it()/test()-fall per krav!`);
     process.exit(1);
   }
   console.log('✅ Gate 3a godkänd: Testet är fritt från alibin och förankrat mot körtid.');
