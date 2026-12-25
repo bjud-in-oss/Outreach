@@ -323,6 +323,12 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 - **6. Etappvis väg till full människa-styrd meta-loop:** (1) *Nu:* Tvåspårs-syning före chattöverlämning + ev. av människan vald kirurgisk `scripts/`-lagning. (2) *Brosteg B (`TCK-079`, `TCK-080`, `TCK-063B`):* `ticketParser` med `acceptanceCount`, `inMemoryTypeCheck`, AST `minTestCases` och domänscopad `tsc` eliminerar merparten av dagens barnvaktning. (3) *Brosteg C (`TCK-066`, `TCK-067`, `TCK-082`):* Mellancykel-utkastmakare, `PROCESS_IMPROVEMENTS.md`-läsare och 3-vals Besiktningsport byggs i `src/features/path/`. (4) *Brosteg D & Etapp 3:* Terminal och webb-provbänk kopplas som tunna fönster mot samma hjärna.
 - **Baslinje vid detta beslut (2026-12-25):** 87/87 testfiler (318/318 tester), 117 FSD-filer (`TCK-063A` VERIFIED; `TCK-063A2` `c915f4b` reverterad efter `TS2304`-syning; `TCK-063A3` under granskning i nästa chatt).
 
+<!-- SYNC_2026_12_25_TCK063A3 -->
+### Lägesuppdatering 2026-12-25 (TCK-063A3 VERIFIED -> TCK-063A4 -> TCK-078)
+- **Grön baslinje (`0b7938f`):** 88/88 testfiler (322/322 tester), 117 FSD-filer. `bidiLiveTurnRunner.ts` (197/250 rader) klarar strömtystnad, verktygspaus, sluttext i IDLE, toppnivå-IDLE och tomt svar.
+- **Syning (noterat):** `scheduleIdleCheck` saknar `if (isThinkingActive) return;` (kan avbryta >12 s tyst tänkande efter deltext); åtgärdas vid nästa beröring av filen.
+- **Negativt testkrav in i `TCK-066` (Brosteg C):** Kritik mot en bevisligen godkänd Gate 3a-körning (t.ex. falskt larm om `class`-mockar) ska klassas som `AVVISAD_FELAKTIG` / `INGEN` så `PROCESS_IMPROVEMENTS.md` inte förorenas.
+- **Kvar i Brosteg A:** `TCK-063A4` (dubbelriktad sticky 1011 + `maxReconnectAttempts: 0`) -> sista Brosteg A-biljetten `TCK-078` (`promptCompiler.ts`).
 <!-- KANDIDATLISTA_STEG2 -->
 ###### Kandidatlista inför nästa etappgallring (Steg 1 -> Steg 2)
 * *(Tom efter gallringen 2026-12-24 efter TCK-072B3 — lägg nya skördade motorbrister här som 1 rad med [+1] vid upprepning.)*

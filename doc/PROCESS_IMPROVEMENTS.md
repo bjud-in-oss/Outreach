@@ -194,12 +194,10 @@ För det första: Att låsa fast vid en deterministisk 60-sekunders backoff risk
 För det andra: När ni nu etablerar `bidiLiveModelPolicy.ts` för att styra fallbacken, måste ni strikt övervaka filens radlängd. Se till att den håller sig under gränsen på 250 rader för att tvinga fram en ren domänlogik och förhindra framväxten av en ny svårskött monolit.
 
 STATUS: GODKÄND MED SKULD.
-* Jag ser en kritisk brist i er transienta testspecifikation under 3a. Ni nämner användning av "klassmockar" för att simulera sessionshanteraren. Detta bryter direkt mot vår mekaniska alibispärr (Kvalitetsgrind Gate 3a).
-
-Vi får inte förlita oss på syntetiska spioner eller mockade hjälpfunktioner vid minnestestning; testet måste exekvera källkodens faktiska logik i minnet mot ett erkänt körtidsankare.
-
-Att låta sessionen simuleras via mockar skapar en falsk trygghet och döljer latenta fel i tillståndsövergångarna. Korrigera testspecifikationen så att den strikt följer kraven på renodlad exekvering utan syntetiska alibin.
 ## 3. Avvisade & Vederlagda Förslag
+
+* [AVVISAD_FELAKTIG 2026-12-25] Fas 3-larm mot "klassmockar" i TCK-063A3: Gate 3a godkände testet och `class`-mockar utan `vi.fn()` krävs vid `new sdkConstructor(...)` (Skyddsregel 12).
+
 
 ---
 
