@@ -331,6 +331,13 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 - **5-Varför-skydd in i `TCK-067` (Brosteg C, bevisat i `TCK-063A4`):** Kanal 2 får aldrig hitta på körda falsifieringsexperiment utan ska enbart redovisa vad som verifierats i läst käll-/testkod samt kunna avge `TESTBUGG_ATEROPPNA_PROVNINGSPORT` vid bevisat fel i transient testfil.
 - **Målfilsspärr & grannfilssignaturer in i Brosteg B (bevisat i `TCK-063A4`):** `TCK-063B` (`konstruktionsport.ts`) spärrar skrivningar utanför `**Målfiler:**` även för `!isMaint` (negativt Factory TDD-test), och `TCK-079` (kontextpackare) bifogar publika exportsignaturer för anropade grannfiler i Steg 3a så mockar aldrig behöver gissas.
 - **Kvar i Brosteg A:** `TCK-063A4` (dubbelriktad sticky 1011 + `maxReconnectAttempts: 0`) -> sista Brosteg A-biljetten `TCK-078` (`promptCompiler.ts`).
+<!-- SYNC_2026_12_25_TCK063A4 -->
+### Lägesuppdatering 2026-12-25 (TCK-063A4 VERIFIED & Tvåspårs HARVEST/PRUNE)
+- **Grön baslinje:** 91/91 testfiler (331/331 tester), 117 FSD-filer. `bidiLiveModelPolicy.ts` (104 rader) och `bidiLiveAdapter.ts` (166 rader) har äkta dubbelriktad sticky 1011 + `maxReconnectAttempts: 0` utan fusk.
+- **Genomförda `scripts/`-skydd (Factory TDD):** `buildDiagnosticsSynthesisInstruction` (`channelRunner.ts`), `assertNoTestBugOrAbort` (`fas2Recovery.ts`) och `!isMaint`-målfilsspärr (`fas2ScopeGuard.js`). Finess-stopp (`ADR-034`) hålls nu helt intakt.
+- **Preciseringar in i Brosteg B/C:** `TCK-080` (`inMemoryTypeCheck` täcker även ny transient testfil mot `TS2339`); `TCK-067` (`TESTBUGG_ATEROPPNA_PROVNINGSPORT` med 4 garantier: VFS-rollback, oberoende dom, ny Gate 3a + Fail-First, max 1 återöppning/cykel).
+- **Frivillig Live-miniputs före Brosteg D:** (1) `if (isThinkingActive) return;` i `bidiLiveTurnRunner.ts`, (2) `eventBus.emit('error')` i `bidiLiveAdapter.ts` endast vid slutkast, (3) `activateStickyFallback(effectiveModel, ...)`.
+- **Kvar i Brosteg A:** Endast **`TCK-078`** (`promptCompiler.ts`).
 <!-- KANDIDATLISTA_STEG2 -->
 ###### Kandidatlista inför nästa etappgallring (Steg 1 -> Steg 2)
 * *(Tom efter gallringen 2026-12-24 efter TCK-072B3 — lägg nya skördade motorbrister här som 1 rad med [+1] vid upprepning.)*
