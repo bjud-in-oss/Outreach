@@ -369,6 +369,7 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 * **Testbänk & loggbesparing i scripts/:** Tysta gröna tester (`--reporter=dot --silent=passed-only`) halverade `korning.md` (~12–15K tokens); 28K Fas 3-fönster, friktionssignal och fristående `INGEN`-filter införda (Factory TDD i `fas3ReviewGuard.test.ts`). Fler `scripts/`-patchar avstås (ADR-034).
 * **Bifynd (noterade för nästa beröring):** (1) `tck-063b3-konstruktionsport.test.tsx:41` har oavvaktad `.then()` i synkron `it()` (kandidat för AST-spärr i `alibiInspector.ts`); (2) `filterTypeCheckTargetFiles` skalar inledande `/` (kantfall mot absolut nyckel i `inMemoryTypeCheck`).
 * **HARVEST/PRUNE (2026-12-26):** `+1` in i `TCK-067` (`TESTBUGG_ATEROPPNA_PROVNINGSPORT`); `+1` in i `TCK-066` (strukturerad JSON + kontrakts-citat i `metaReflection.ts`, ersätter fri rösttext).
+* **Empiriskt 2-stegs Fas 3-prov (`scripts/lib/fas3Review.ts`, 104/104 filer, 391/391 tester):** Villkorligt 2-stegs Fas 3 (Steg 1 smalt -> Steg 2 med 1-baserad radnumrerad `codeContext` + omvänd bevisbörda) klarade 2/3 skarpa Git-facit på `gemini-4-live` `MINIMAL` — sållade bort falsklarm med radbevis (`a5e4d33`) och bekräftade oavvaktad `.then()` på rad 42 (`d59c9d8`), medan subtil flerstegs-fusklogik (`5d69462`) visade `MINIMAL`-taket -> `TCK-066` använder samma 2-stegsmönster med `HIGH` på `gemini-live-1`, och `TCK-067` stoppar testbuggen redan i Fas 2.
 * **Nästa steg — Brosteg C (i ny chatt):** `TCK-081` (`pathRunner.ts` + `runtimeAdapter.ts`) -> `TCK-066` -> `TCK-067` -> `TCK-082`.
 
 <!-- KANDIDATLISTA_STEG2 -->

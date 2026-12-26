@@ -12,39 +12,43 @@ export interface Fas3ReviewExtras {
   fas2Reversals?: number;
 }
 
-export function buildFas3ReviewInstruction(): string {
-  return 'Fas 2 och pnpm verify är redan KLARA och gröna. Läs hela biljettkontraktet noga så du aldrig klagar på något kontraktet uttryckligen kräver. Jämför biljettkontraktet, git-diffen, varje enskilt testfall i det konsoliderade testet och den faktiska källkoden nedan. Observera att Fas 3 redan skrivit om konsoliderade testets importvägar till ../. Granska uttryckligen borttagna (-)-rader i git-diffen efter oplanerat bortfallna säkerhetsvillkor. Flagga ENBART verkliga brister med exakt filnamn ur rubriken --- ... --- och rad: försvagade/bortfiltrerade grindar, bortfallna säkerhetsvillkor, döda villkor, hårdkodade testkoder, oplanerade schemaändringar, testbuggar som tvingat fram fusk-kod, oavvaktade async-assertions (.then utan await) eller saknade assertions mot Mekanisk Acceptans. Kommentera aldrig planering före Fas 2. Om koden och testet är ärliga mot kontraktet, svara ENBART exakt: INGEN';
+function numberLines(text: string): string {
+  return text.split('\n').map((l, i) => `${i + 1}: ${l}`).join('\n');
 }
 
-export function buildFas3ReviewContext(
-  ticketId: string,
-  modifiedFiles: string[],
-  rootDir: string = ROOT_DIR,
-  maxChars = 28000,
-  extras?: Fas3ReviewExtras
-): string {
-  const sections: string[] = [`STATUS: FAS 2 OCH pnpm verify ÄR GRÖNA FÖR ${ticketId}.`];
-  const r = extras?.fas2Retries ?? 0, rev = extras?.fas2Reversals ?? 0;
-  if (r > 0 || rev > 0) sections.push(`⚠️ HÖG FAS 2-FRIKTION: ${r} självrättningar och ${rev} 5-Varför-omvändelser — syna extra noga efter testbuggar som tvingat fram fusk-kod.`);
-  if (extras?.ticketText?.trim()) {
-    sections.push(`--- BILJETTKONTRAKT ---\n${extras.ticketText.trim().slice(0, 4500)}`);
-  }
-  if (extras?.gitDiff?.trim()) {
-    sections.push(`--- GIT DIFF ---\n${extras.gitDiff.trim().slice(0, 5000)}`);
-  }
-  if (extras?.testFilePath) {
-    const fullTest = path.resolve(rootDir, extras.testFilePath);
+export function buildFas3ReviewInstruction(): string {
+  return 'SKEPTISK KODGRANSKNING (Att vända om): Fastän pnpm verify passerat kan fusk-kod, testbuggar eller bortfallna villkor gömma sig. Läs hela biljettkontraktet noga så du aldrig klagar på något kontraktet uttryckligen kräver. Jämför biljettkontraktet, git-diffen, varje enskilt testfall i det konsoliderade testet och den faktiska källkoden nedan (använd de 1-baserade radnumren). Observera att Fas 3 redan skrivit om konsoliderade testets importvägar till ../. Granska uttryckligen borttagna (-)-rader i git-diffen efter oplanerat bortfallna säkerhetsvillkor. Flagga ENBART verkliga brister med exakt filnamn ur rubriken --- ... --- och exakt radnummer: försvagade/bortfiltrerade grindar, bortfallna säkerhetsvillkor, döda villkor, hårdkodade testkoder, oplanerade schemaändringar, testbuggar som tvingat fram fusk-kod, oavvaktade async-assertions (.then utan await) eller saknade assertions mot Mekanisk Acceptans. Kommentera aldrig planering före Fas 2. Om koden och testet är ärliga mot kontraktet, svara ENBART exakt: INGEN';
+}
+
+function buildNumberedCodeSections(modifiedFiles: string[], rootDir: string, testFilePath?: string): string[] {
+  const parts: string[] = [];
+  if (testFilePath) {
+    const fullTest = path.resolve(rootDir, testFilePath);
     if (fs.existsSync(fullTest) && fs.statSync(fullTest).isFile()) {
-      const testContent = fs.readFileSync(fullTest, 'utf-8');
-      sections.push(`--- KONSOLIDERAT TEST: ${extras.testFilePath} (${testContent.split('\n').length} rader) ---\n${testContent.slice(0, 10000)}`);
+      const raw = fs.readFileSync(fullTest, 'utf-8');
+      parts.push(`--- KONSOLIDERAT TEST: ${testFilePath} (${raw.split('\n').length} rader) ---\n${numberLines(raw).slice(0, 10000)}`);
     }
   }
   for (const rel of modifiedFiles) {
     const full = path.resolve(rootDir, rel);
     if (!fs.existsSync(full) || !fs.statSync(full).isFile()) continue;
-    const content = fs.readFileSync(full, 'utf-8');
-    sections.push(`--- ${rel} (${content.split('\n').length} rader) ---\n${content}`);
+    const raw = fs.readFileSync(full, 'utf-8');
+    parts.push(`--- ${rel} (${raw.split('\n').length} rader) ---\n${numberLines(raw)}`);
   }
+  return parts;
+}
+
+export function buildFas3ReviewContext(
+  ticketId: string, modifiedFiles: string[], rootDir: string = ROOT_DIR, maxChars = 28000, extras?: Fas3ReviewExtras
+): string {
+  const sections: string[] = [`GRANSKNINGSUPPDRAG FÖR ${ticketId} (pröva koden och testet skeptiskt mot kontraktet).`];
+  const r = extras?.fas2Retries ?? 0, rev = extras?.fas2Reversals ?? 0;
+  if (r > 0 || rev > 0) sections.push(`⚠️ HÖG FAS 2-FRIKTION: ${r} självrättningar och ${rev} 5-Varför-omvändelser — syna extra noga efter testbuggar som tvingat fram fusk-kod.`);
+  if (extras?.ticketText?.trim()) sections.push(`--- BILJETTKONTRAKT ---\n${extras.ticketText.trim().slice(0, 4500)}`);
+  const diff = extras?.gitDiff?.trim() || '';
+  const onlyNewFileDiff = diff.includes('new file mode') && !/^-(?!--)/m.test(diff);
+  if (diff && !onlyNewFileDiff) sections.push(`--- GIT DIFF ---\n${diff.slice(0, 5000)}`);
+  sections.push(...buildNumberedCodeSections(modifiedFiles, rootDir, extras?.testFilePath));
   const out = sections.join('\n\n');
   return out.length > maxChars ? out.slice(0, maxChars) + '\n... [TRUNKERAD]' : out;
 }
@@ -59,25 +63,39 @@ export function shouldRecordFas3Critique(kritikText: string): boolean {
 export function createFas3ReviewSessionConfig(ai: any, model: string, systemInstruction = buildFas3ReviewInstruction()) {
   return { ai, model, systemInstruction, thinkingLevel: 'MINIMAL' as const };
 }
-export function shouldRunBroadFas3Review(narrowResult: string, fas2Retries = 0, fas2Reversals = 0): boolean {
-  return shouldRecordFas3Critique(narrowResult) || fas2Retries > 0 || fas2Reversals > 0;
+export function shouldRunBroadFas3Review(narrowResult: string, _fas2Retries = 0, _fas2Reversals = 0): boolean {
+  return shouldRecordFas3Critique(narrowResult);
 }
 export function buildBroadFas3ReviewInstruction(): string {
-  return 'Du agerar som Att förlikas (bred systemgranskning). Pröva Steg 1-utlåtandet mot biljettkontraktet, ADR-rubrikerna och domänkontexten: sålla bort falsklarm (t.ex. krav som kontraktet uttryckligen begär eller konsoliderade ../-importer) och behåll ENBART verkliga kod-, test- eller systembrister med exakt filnamn och rad. Om allt är rent eller falsklarm, svara ENBART exakt: INGEN';
+  return 'Du agerar som Att förlikas (bred faktakontroll). Pröva Steg 1-bristen rad för rad mot den radnumrerade koden, biljettkontraktet och ADR-rubrikerna nedan. Behåll och förtydliga bristen (med exakt filnamn och radnummer) om kodraderna bekräftar den. Svara ENBART exakt INGEN om du kan motbevisa Steg 1 som ett falsklarm med stöd av exakta radnummer i koden eller kontraktet.';
 }
 export function buildBroadFas3ReviewContext(
-  ticketId: string, narrowCritique: string, targetDomain: string, rootDir: string = ROOT_DIR, extras?: { ticketText?: string; featureIndexText?: string }
+  ticketId: string, narrowCritique: string, targetDomain: string, rootDir: string = ROOT_DIR,
+  extras?: { ticketText?: string; featureIndexText?: string; codeContext?: string }
 ): string {
   const dec = path.join(rootDir, 'doc', 'DECISIONS.md');
   const adrs = fs.existsSync(dec) ? (fs.readFileSync(dec, 'utf-8').match(/^## ADR-.*$/gm) || []).join('\n') : '';
-  return [`BRED SYSTEMGRANSKNING (${ticketId}, domän: ${targetDomain})`, `--- STEG 1 (SMAL GRANSKNING) ---\n${narrowCritique}`, extras?.ticketText ? `--- BILJETTKONTRAKT ---\n${extras.ticketText.trim().slice(0, 4500)}` : '', adrs ? `--- AKTIVA ADR-RUBRIKER ---\n${adrs}` : '', extras?.featureIndexText ? `--- DOMÄNKONTEXT ---\n${extras.featureIndexText.slice(0, 3000)}` : ''].filter(Boolean).join('\n\n');
+  const out = [
+    `FAKTABASERAD SYSTEMGRANSKNING (${ticketId}, domän: ${targetDomain})`,
+    `--- STEG 1 (PÅSTÅDD BRIST ATT PRÖVA) ---\n${narrowCritique}`,
+    extras?.ticketText ? `--- BILJETTKONTRAKT ---\n${extras.ticketText.trim().slice(0, 4500)}` : '',
+    extras?.codeContext ? extras.codeContext : '',
+    adrs ? `--- AKTIVA ADR-RUBRIKER ---\n${adrs}` : '',
+    extras?.featureIndexText ? `--- DOMÄNKONTEXT ---\n${extras.featureIndexText.slice(0, 2500)}` : '',
+  ].filter(Boolean).join('\n\n');
+  return out.length > 28000 ? out.slice(0, 28000) + '\n... [TRUNKERAD]' : out;
 }
 export async function korFas3Granskning(
-  ai: any, model: string, ticketId: string, targetDomain: string, modifiedFiles: string[], extras: Fas3ReviewExtras & { featureIndexText?: string }, rootDir: string = ROOT_DIR
+  ai: any, model: string, ticketId: string, targetDomain: string, modifiedFiles: string[],
+  extras: Fas3ReviewExtras & { featureIndexText?: string }, rootDir: string = ROOT_DIR
 ): Promise<string> {
-  const ask = async (instr: string, payload: string) => { const s = new BidiLiveSession(createFas3ReviewSessionConfig(ai, model, instr)); try { return await s.send(payload, 90000); } finally { s.close(); } };
+  const ask = async (instr: string, payload: string) => {
+    const s = new BidiLiveSession(createFas3ReviewSessionConfig(ai, model, instr));
+    try { return await s.send(payload, 90000); } finally { s.close(); }
+  };
   const narrow = await ask(buildFas3ReviewInstruction(), buildFas3ReviewContext(ticketId, modifiedFiles, rootDir, 28000, extras));
   if (!shouldRunBroadFas3Review(narrow, extras.fas2Retries, extras.fas2Reversals)) return narrow;
-  console.log('\n🤝 [FAS 3 STEG 2]: Kör bred systemgranskning (Att förlikas)...');
-  return ask(buildBroadFas3ReviewInstruction(), buildBroadFas3ReviewContext(ticketId, narrow, targetDomain, rootDir, extras));
+  console.log('\n🤝 [FAS 3 STEG 2]: Kör faktabaserad systemgranskning (Att förlikas)...');
+  const codeContext = buildNumberedCodeSections(modifiedFiles, rootDir, extras.testFilePath).join('\n\n');
+  return ask(buildBroadFas3ReviewInstruction(), buildBroadFas3ReviewContext(ticketId, narrow, targetDomain, rootDir, { ...extras, codeContext }));
 }

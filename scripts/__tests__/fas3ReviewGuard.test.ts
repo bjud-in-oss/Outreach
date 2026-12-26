@@ -40,7 +40,9 @@ describe('Factory TDD: Fas 3 komplett granskningskontext', () => {
       expect(ctx).toContain('KONSOLIDERAT TEST');
       expect(ctx).toContain("it('kontrollerar', () => {});");
       expect(ctx).toContain('src/features/path/engine/demo.ts (3 rader)');
-      expect(ctx).toContain('const alpha = 1;');
+      expect(ctx).toContain('1: const alpha = 1;');
+      expect(ctx).toContain('2: const beta = 2;');
+      expect(ctx).not.toContain('ÄR GRÖNA');
       expect(ctx).not.toContain('borta.test.ts');
 
       const shortCtx = buildFas3ReviewContext('TCK-999', [rel], tmp, 40);
@@ -89,6 +91,7 @@ describe('Factory TDD: Fas 3 komplett granskningskontext', () => {
         fas2Reversals: 1,
       });
       expect(ctx).toContain('TEST_4_SEN_RAD');
+      expect(ctx).not.toContain('ÄR GRÖNA');
       expect(ctx).toContain('HÖG FAS 2-FRIKTION');
       expect(ctx).toContain('4 självrättningar');
       expect(ctx).toContain('1 5-Varför');
@@ -114,15 +117,15 @@ describe('Factory TDD: Fas 3 komplett granskningskontext', () => {
     expect(cfg.systemInstruction).not.toContain('TILLGÄNGLIGA PAKET');
   });
 
-  it('utlöser Steg 2 (bred systemgranskning) enbart vid BRIST eller Fas 2-friktion och packar ADR + domänkontext', () => {
+  it('utlöser Steg 2 enbart vid faktisk BRIST, kräver radbevis för INGEN och skickar med radnumrerad kod', () => {
     expect(shouldRunBroadFas3Review('INGEN', 0, 0)).toBe(false);
+    expect(shouldRunBroadFas3Review('INGEN', 2, 1)).toBe(false);
     expect(shouldRunBroadFas3Review('BRIST: rad 41 oavvaktad .then', 0, 0)).toBe(true);
-    expect(shouldRunBroadFas3Review('INGEN', 1, 0)).toBe(true);
-    expect(shouldRunBroadFas3Review('INGEN', 0, 1)).toBe(true);
 
     const broadInstr = buildBroadFas3ReviewInstruction();
     expect(broadInstr).toContain('Att förlikas');
-    expect(broadInstr).toMatch(/falsklarm/i);
+    expect(broadInstr).toMatch(/motbevisa/i);
+    expect(broadInstr).toMatch(/radnummer/i);
     expect(broadInstr).toContain('INGEN');
 
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'fas3-broad-'));
@@ -132,11 +135,11 @@ describe('Factory TDD: Fas 3 komplett granskningskontext', () => {
       const ctx = buildBroadFas3ReviewContext('TCK-999', 'BRIST: rad 41', 'path', tmp, {
         ticketText: 'Kontrakt: .js ska filtreras bort.',
         featureIndexText: '{"path":{"files":["engine/konstruktionsport.ts"]}}',
+        codeContext: '--- KONSOLIDERAT TEST ---\n41: jsPort({}).then(res => expect(res.oppnad).toBe(true));',
       });
       expect(ctx).toContain('BRIST: rad 41');
       expect(ctx).toContain('## ADR-019: Testskydd');
-      expect(ctx).toContain('## ADR-035: Factory TDD');
-      expect(ctx).toContain('Kontrakt: .js ska filtreras bort.');
+      expect(ctx).toContain('41: jsPort({}).then');
       expect(ctx).toContain('konstruktionsport.ts');
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
