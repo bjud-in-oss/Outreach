@@ -152,6 +152,7 @@
 - [ ] **TCK-066** (READY): Koppla 1-stegs kritikiteration och avvisade-historik i pathOrchestrator.ts (Del 2/2) -> Se `doc/.TICKETS/TCK-066.md`
 - [x] **TCK-065** (VERIFIED): Harmonisera classicRecipe.ts och dubblettfri barrel-export i src/features/path/index.ts (Del 2/2) -> Se `doc/.TICKETS/TCK-065.md`
 - [x] **TCK-064** (VERIFIED): Harmonisera Zod-scheman och re-exporterade typer i src/features/path/ (Del 1/2) -> Se `doc/.TICKETS/TCK-064.md`
+- [x] **TCK-063B2-KONSTRUKTIONSPORT** (VERIFIED): Synkron Zod-validering, RAM AST-inspektion och domänscopad typkontroll i Konstruktionsporten (Del 2/2) -> Se `doc/.TICKETS/TCK-063B2-KONSTRUKTIONSPORT.md`
 - [x] **TCK-063B1** (VERIFIED): Webbläsarren AST- och policyinspektör för Konstruktionsporten (Del 1/2) -> Se `doc/.TICKETS/TCK-063B1.md`
 - [x] **TCK-063A4** (VERIFIED): Dubbelriktad sticky 1011-modellväxling och kvot-fallback vid maxReconnectAttempts: 0 -> Se `doc/.TICKETS/TCK-063A4.md`
 - [x] **TCK-063A3** (VERIFIED): Tillförlitlig strömtystnad, bevarad IDLE-text och toppnivå-IDLE i Live-turen -> Se `doc/.TICKETS/TCK-063A3.md`

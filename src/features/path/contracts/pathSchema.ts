@@ -51,6 +51,12 @@ export const KonstruktionsportOptionsSchema = z.object({
   matris: z.array(FilKravSchema),
   inspekterare: CallableFnSchema,
   barrelVag: z.string().optional(),
+  virtualFiles: z.record(z.string(), z.string()).optional(),
+  targetFiles: z.array(z.string()).optional(),
+  allowedFiles: z.array(z.string()).optional(),
+  isMaint: z.boolean().optional(),
+  allowedMissingModules: z.array(z.string()).optional(),
+  checkUnusedLocals: z.boolean().optional(),
 });
 
 export const BesiktningsportOptionsSchema = z.object({
