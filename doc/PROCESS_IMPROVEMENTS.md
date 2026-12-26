@@ -62,6 +62,7 @@ Detta dokument är motorns aktiva liggare för processlärdomar, identifierad fr
 
 ## 2. Köade Batch-förbättringar
 
+* src/features/path/__tests__/tck-063b3-konstruktionsport.test.tsx:41 - Fusk-kod och brott mot Mekanisk Acceptans. Testfallet förväntar sig att porten öppnar (oppnad: true) för en ".js"-fil, trots att exakta kontrakt 1
 ## 3. Avvisade & Vederlagda Förslag
 * [AVVISAD_FELAKTIG 2026-12-26] Spekulativt Fas 3-larm i TCK-080C3 om monolitiskt "trestegsfilter i RAM" i provningsport.ts (före Fas 3-diffkontexten): filtret är redan modulärt uppdelat i inMemoryTypeCheck.ts + alibiInspector.ts (132/250 rader i provningsport.ts).
 * [AVVISAD_FELAKTIG 2026-12-25] Fas 3-larm i TCK-078 om saknad Zod-validering av lokal_adr: PromptCompileInputSchema.parse() körs redan på rad 5 i promptCompiler.ts.

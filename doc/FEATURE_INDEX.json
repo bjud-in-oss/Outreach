@@ -637,6 +637,7 @@
         "extractCompactErrorSignature",
         "extractPublicExportSignatures",
         "extractTextFromServerContent",
+        "filterTypeCheckTargetFiles",
         "genereraKonstruktivKritik",
         "getEffectiveLiveModel",
         "hasControlTokenInToolCall",

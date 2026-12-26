@@ -7,6 +7,30 @@ import { KonstruktionsportOptionsSchema } from '../contracts/pathSchema';
 import { inspectConstructionFiles } from './constructionInspector';
 import { runInMemoryTypeCheck, normalizeVirtualPath } from './inMemoryTypeCheck';
 
+export function filterTypeCheckTargetFiles(
+  virtualFiles: Record<string, string>,
+  targetFiles?: string[]
+): string[] {
+  const targetList = targetFiles && targetFiles.length > 0 
+    ? targetFiles 
+    : Object.keys(virtualFiles);
+
+  const testRegex = /(^|\/)__tests__\/|\.(test|spec|legacy)\.[tj]sx?$/i;
+
+  return Array.from(new Set(targetList.map(p => {
+    let norm = normalizeVirtualPath(p);
+    if (!norm) return '';
+    while (norm.startsWith('/')) {
+      norm = norm.slice(1);
+    }
+    return norm;
+  }))).filter(path => {
+    const isTsOrTsx = /\.(ts|tsx)$/i.test(path);
+    const isNotTest = !testRegex.test(path);
+    return Boolean(path) && isTsOrTsx && isNotTest;
+  });
+}
+
 export function skapaKonstruktionsport(options: KonstruktionsportOptions): Port {
   KonstruktionsportOptionsSchema.parse(options);
 
@@ -62,19 +86,7 @@ export function skapaKonstruktionsport(options: KonstruktionsportOptions): Port 
         return { oppnad: false, orsak, omvandelseKrav };
       }
 
-      const allFiles = Object.keys(options.virtualFiles);
-      const targetList = options.targetFiles && options.targetFiles.length > 0 
-        ? options.targetFiles 
-        : allFiles;
-
-      const testRegex = /(^|\/)__tests__\/|\.(test|spec|legacy)\.[tj]sx?$/i;
-      const tsTargetFiles = targetList
-        .map(p => normalizeVirtualPath(p))
-        .filter(path => {
-          const isTsOrTsx = /\.[tj]sx?$/i.test(path);
-          const isNotTest = !testRegex.test(path);
-          return isTsOrTsx && isNotTest;
-        });
+      const tsTargetFiles = filterTypeCheckTargetFiles(options.virtualFiles, options.targetFiles);
 
       if (tsTargetFiles.length > 0) {
         const typeResult = runInMemoryTypeCheck(options.virtualFiles, {
