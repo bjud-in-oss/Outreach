@@ -372,6 +372,13 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 * **Empiriskt 2-stegs Fas 3-prov (`scripts/lib/fas3Review.ts`, 104/104 filer, 391/391 tester):** Villkorligt 2-stegs Fas 3 (Steg 1 smalt -> Steg 2 med 1-baserad radnumrerad `codeContext` + omvänd bevisbörda) klarade 2/3 skarpa Git-facit på `gemini-4-live` `MINIMAL` — sållade bort falsklarm med radbevis (`a5e4d33`) och bekräftade oavvaktad `.then()` på rad 42 (`d59c9d8`), medan subtil flerstegs-fusklogik (`5d69462`) visade `MINIMAL`-taket -> `TCK-066` använder samma 2-stegsmönster med `HIGH` på `gemini-live-1`, och `TCK-067` stoppar testbuggen redan i Fas 2.
 * **Nästa steg — Brosteg C (i ny chatt):** `TCK-081` (`pathRunner.ts` + `runtimeAdapter.ts`) -> `TCK-066` -> `TCK-067` -> `TCK-082`.
 
+<!-- SYNC_2026_12_27_HYBRID_RAG_BYOK -->
+
+###### Läges- & arkitekturbeslut 2026-12-27 (TCK-081 VERIFIED, Hybrid-RAG & BYOK-ramar)
+- **Grön baslinje (`c896595`):** `TCK-081` VERIFIED (105/105 testfiler, 402/402 tester, 120 FSD-filer). `TCK-066` klyvs i `TCK-066A` (`metaReflection.ts`) -> `TCK-066B` (`processMemoryParser.ts`) efter att `TESTBUGG_ABORT` stoppade Steg 3a-testbugg.
+- **Hybrid-RAG från start i `TCK-082` (ej Levenshtein):** Ren webbläsarsäker **BM25 i RAM** (0 nya paket, 0 `node:fs`, exakta ID/symbol-träffar, offline-/429-fallback) kombinerad via RRF med injicerbar **`EmbeddingProvider`-port för `gemini-embedding-2`** (8 192 tokens/chunk, 768 dim MRL, SHA-256 delta-caching i RAM/IndexedDB så enbart ändrade chunks bäddas in på nytt; gratis på AI Studio Free Tier). Täcker `DECISIONS.md`, `PROCESS_IMPROVEMENTS.md`, `TICKETS.md`, `FEATURE_INDEX.json`, `AGENTS.md`, `package.json` samt skivad `FARDPLAN.md` (enbart i Mellancykel-utkastmakaren/5-Varför Kanal 2, ej i Fas 2).
+- **BYOK, 18+ & Drive-ramar (inför Etapp 3 / `ADR-026`-notis):** Byggverkstaden hålls admin-/18+-skyddad med **lokal VFS (IndexedDB + mapp/ZIP)** som primärt spår och valfri Google Drive enbart via `drive.file` (undviker restricted scopes/CASA). Slutanvändarappar (t.ex. Mötesbryggan) förblir 100 % AI- och medlemsdatafria (alla åldrar); eventuell översättning med Gemini API hålls strikt 18+ (vanliga Google Translate-appen rekommenderas för blandade möten).
+
 <!-- KANDIDATLISTA_STEG2 -->
 ###### Kandidatlista inför nästa etappgallring (Steg 1 -> Steg 2)
 * *(Tom efter gallringen 2026-12-24 efter TCK-072B3 — lägg nya skördade motorbrister här som 1 rad med [+1] vid upprepning.)*
