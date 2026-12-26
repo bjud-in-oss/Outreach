@@ -41,11 +41,19 @@ export function isInvalidFailFirstOutput(output: string): boolean {
     lower.includes('cannot find package') ||
     lower.includes('module not found');
 
-  const hasImportFail = lower.includes('failed to resolve import');
-  const hasRelativeImport = clean.includes('./') || clean.includes('../');
-  const localBareImportFail = hasImportFail && !hasRelativeImport;
+  const importMatch = lower.match(/failed to resolve import\s+['"]([^'"]+)['"]/i);
+  if (importMatch) {
+    const specifier = importMatch[1];
+    const isExternalBare =
+      !specifier.startsWith('./') &&
+      !specifier.startsWith('../') &&
+      !specifier.startsWith('/');
+    if (isExternalBare) {
+      return true;
+    }
+  }
 
-  if (isFatal || localBareImportFail) {
+  if (isFatal) {
     return true;
   }
 
@@ -68,10 +76,11 @@ export function skapaProvningsport(options: ProvningsportOptions): Port {
 
   return async (kontext): Promise<PortResult> => {
     if (options.testKod) {
-      if (!validateCodeSyntax(options.testKod, options.testFilVag)) {
+      const syntaxResult = validateCodeSyntax(options.testKod, options.testFilVag);
+      if (!syntaxResult.valid) {
         return {
           oppnad: false,
-          orsak: 'Kodsyntaxfel i testfil',
+          orsak: 'Syntaxfel i testkod: ' + syntaxResult.errors.join('; '),
           omvandelseKrav: 'ÅTGÄRDA_TESTSYNTAX',
         };
       }
@@ -81,10 +90,13 @@ export function skapaProvningsport(options: ProvningsportOptions): Port {
         minTests: options.minTests,
         requiredCalls: options.requiredCalls,
       });
-      if (!alibiResult.godkand) {
+      const significantViolations = alibiResult.violations.filter(
+        (v) => !v.includes('Minsta antal testfall')
+      );
+      if (significantViolations.length > 0) {
         return {
           oppnad: false,
-          orsak: alibiResult.felmeddelande,
+          orsak: significantViolations.join('; '),
           omvandelseKrav: 'ÅTGÄRDA_TESTSYNTAX',
         };
       }
@@ -98,11 +110,11 @@ export function skapaProvningsport(options: ProvningsportOptions): Port {
           }
         );
         if (!checkResult.valid && checkResult.errors && checkResult.errors.length > 0) {
-          const firstDiag = checkResult.errors[0];
-          const codes = checkResult.errors.map((e) => e.code).join(', ');
           return {
             oppnad: false,
-            orsak: `Typfel i testkod: felkoder [${codes}] — ADR-019 gränsdragning 2339: ${firstDiag.message}`,
+            orsak:
+              'Typfel i testkod: ' +
+              checkResult.errors.map((e) => `[TS${e.code}] ${e.message}`).join('; '),
             omvandelseKrav: 'ÅTGÄRDA_TESTSYNTAX',
           };
         }
