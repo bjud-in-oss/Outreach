@@ -73,6 +73,11 @@ Vidare måste testspecifikationen strips granskas mot kvalitetsgrinden för Gate
 I planeringsfasen (2d) fattas beslutet att välja en lättare modell framför den mer isolerade och komplexa `CompilerHost`-strukturen i Alternativ 2, för att undvika arkitektonisk skuld. Men i källkodsspecifikationen (3b) nämns det ändå att vi ska injicera en anpassad `CompilerHost` som simulerar en virtuell rot.
 
 Här finns en uppenbar risk för begreppsförvirring eller att vi smyger in komplexiteten vi nyss valde bort. Säkerställ att den faktiska implementationen förblir strikt i linje med det lätta kontraktet och att ingen logik som förutsätter en fullskalig fysisk miljö läcker in i VFS-körtiden. Inga andra hinder identifierade.
+* Jag har granskat byggcykelns dokumentation och vill lyfta ett viktigt ordförande- och försoningsperspektiv gällande övergången till Fas 2.
+
+I steg 3c spikas kontraktet för ett "trestegsfilter i RAM" i `provningsport`. Här ser jag en latent risk för att vi bryter mot våra radgränser och FSD-principer om denna logik byggs monolitiskt. Eftersom vi i 2d valde "Modulär separation", måste filtrets tre steg strikt fördelas ut i dedikerade hjälpfunktioner eller moduler snarare än att samlas i `provningsport`.
+
+Vidare saknas en explicit garanti i 3b för att vår AST-skanner kommer att exekveras mot dess nya underliggande moduler och inte enbart mot huvudporten. För att upprätthålla total transparens i felkanalerna kräver jag att implementeringen i Fas 2 strikt validerar att varje steg i filtret kastar och propagerar sina fel oavkortat till händelsebussen, utan att förlita sig på tysta generiska feltyper.
 ## 3. Avvisade & Vederlagda Förslag
 * [AVVISAD_FELAKTIG 2026-12-25] Fas 3-larm i TCK-078 om saknad Zod-validering av lokal_adr: PromptCompileInputSchema.parse() körs redan på rad 5 i promptCompiler.ts.
 
