@@ -362,15 +362,6 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 *   **Skörd (+1 in i Brosteg C):** `+1` in i `TCK-067` (`TESTBUGG_ATEROPPNA_PROVNINGSPORT` & cykelbunden städning vid Steg 3a-miss under ADR-019); `+1` in i `TCK-082` (skydd #6: bevara Vitest-diffdetaljer för objekt-arrayer före trunkering). Skyddsregel 12 förtydligad med `endast i positiva fall`.
 *   **Kvar i Brosteg B:** `TCK-080A2` (`runInMemoryTypeCheck` i `inMemoryTypeCheck.ts`) -> `TCK-080B` (AST `alibiInspector.ts`) -> `TCK-080C-PROVNINGSPORT` (`pathSchema.ts` + `provningsport.ts`) -> `TCK-063B` (`konstruktionsport.ts`).
 
-<!-- SYNC_2026_12_26_TCK080_KLAR -->
-
-###### Lägesuppdatering 2026-12-26 (TCK-080A2/B2/C3/C5 VERIFIED, cd46d6f -> TCK-063B)
-* **Grön baslinje (cd46d6f):** 101/101 testfiler (374/374 tester), 119 FSD-filer. Hela `TCK-080`-paketet (`inMemoryTypeCheck.ts`, AST `alibiInspector.ts`, `provningsport.ts` 132/250 rader + `pathSchema.ts`) är verifierat utan fusk.
-* **Hygien & Fas 3-testbänk i `scripts/`:** Skyddsregel 12 (`WAYFINDER_PROMPT.md` + `outreach-wayfinder`) kräver exakt kast-assertion. `scripts/lib/fas3Consolidation.ts` + `run-planera-live.ts` matar nu Fas 3 med biljettkontrakt, `git diff`, konsoliderat test och ändrad källkod (Factory TDD i `fas3ReviewGuard.test.ts`) — eliminerade falsklarm (`INGEN`).
-* **Bifynd-notis (`provningsport.ts` i `cd46d6f`, även testfall för Fas 3-förfining i nästa session):** `isInvalidFailFirstOutput` tappade `lower.includes('transform failed') ||` i `isFatal` vid `apply_patch` och har tidig `return false` för relativ import före `if (isFatal)` (samt ignorera `Expected:`/`Received:`-rader i Fail-First). Lagas vid nästa beröring av `provningsport.ts`.
-* **HARVEST/PRUNE (2026-12-26):** `+1` in i `TCK-067` (`TESTBUGG_ATEROPPNA_PROVNINGSPORT`); `+1` + nytt krav in i `TCK-066` (`metaReflection.ts`) och fortsatt testbänksförfining i `scripts/lib/fas3Consolidation.ts`: granska uttryckligen borttagna `-`-rader i `git diff` efter oplanerat bortfallna säkerhetsvillkor (som `transform failed` ovan).
-* **Kvar i Brosteg B (1 biljett):** `TCK-063B` (`konstruktionsport.ts` + `pathSchema.ts`).
-
 <!-- KANDIDATLISTA_STEG2 -->
 ###### Kandidatlista inför nästa etappgallring (Steg 1 -> Steg 2)
 * *(Tom efter gallringen 2026-12-24 efter TCK-072B3 — lägg nya skördade motorbrister här som 1 rad med [+1] vid upprepning.)*
