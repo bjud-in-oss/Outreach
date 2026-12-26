@@ -62,20 +62,6 @@ Detta dokument är motorns aktiva liggare för processlärdomar, identifierad fr
 
 ## 2. Köade Batch-förbättringar
 
-* Efter granskning av byggcykeln noterar jag att strategin för biljettparsning följer uppsatta arkitekturprinciper och ADR-034 för webbläsarren exekvering. Uppdelningen i sektionsbaserad tokenisering och riktade RegEx balanserar precision väl mot
-* Granskningen av byggkontraktet för `ticketParser.ts` blottlägger en potentiell risk. Att samla all logik, inklusive tillståndsmaskin och utökad exportextrahering, i en enda fil riskerar att bryta mot våra strikta radgränser och förhindra den modulära expansion vi eftersträvar.
-
-För att garantera resiliens och respektera FSD-isolering bör ni utvärdera om delar av logiken kan brytas ut till separata hjälpfiler.
-
-Vidare måste testspecifikationen strips granskas mot kvalitetsgrinden för Gate 3a: säkerställ att inga syntetiska spioner används i minnestesterna och att faktiska körtidsankare aktiveras för att verifiera asynkrona kontrakt i körtid.
-* Det här är en väl genomförd reflektion och planering, men jag vill ändå flagga för en viktig punkt att bära med in i Fas 2.
-
-I planeringsfasen (2d) fattas beslutet att välja en lättare modell framför den mer isolerade och komplexa `CompilerHost`-strukturen i Alternativ 2, för att undvika arkitektonisk skuld. Men i källkodsspecifikationen (3b) nämns det ändå att vi ska injicera en anpassad `CompilerHost` som simulerar en virtuell rot.
-
-Här finns en uppenbar risk för begreppsförvirring eller att vi smyger in komplexiteten vi nyss valde bort. Säkerställ att den faktiska implementationen förblir strikt i linje med det lätta kontraktet och att ingen logik som förutsätter en fullskalig fysisk miljö läcker in i VFS-körtiden. Inga andra hinder identifierade.
-* SRC/FEATURES/PATH/__TESTS__/CONSTRUCTIONINSPECTOR.TEST.TSX: Row 124: Testfallet (c) i test grupp 4 hävdar felaktigt att 'a.ts' plus 'index.ts' borde ge ett SCOPE_VIOLATION när 'isMaint' är true, trots att filerna finns i 'allowedFiles'. Eftersom 'isMaint' är true, upphör barrel-undantaget att gälla, och 'index.ts' flaggas korrekt som en SCOPE_VIOLATION. Koden och testerna är i sin helhet ärliga mot kontraktet.
-
-INGEN
 ## 3. Avvisade & Vederlagda Förslag
 * [AVVISAD_FELAKTIG 2026-12-26] Spekulativt Fas 3-larm i TCK-080C3 om monolitiskt "trestegsfilter i RAM" i provningsport.ts (före Fas 3-diffkontexten): filtret är redan modulärt uppdelat i inMemoryTypeCheck.ts + alibiInspector.ts (132/250 rader i provningsport.ts).
 * [AVVISAD_FELAKTIG 2026-12-25] Fas 3-larm i TCK-078 om saknad Zod-validering av lokal_adr: PromptCompileInputSchema.parse() körs redan på rad 5 i promptCompiler.ts.

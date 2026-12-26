@@ -62,6 +62,10 @@ describe('Factory TDD: Fas 3 komplett granskningskontext', () => {
     expect(shouldRecordFas3Critique('  Status: INGEN. ')).toBe(false);
     expect(shouldRecordFas3Critique('Ingen konstruktiv kritik.')).toBe(false);
     expect(shouldRecordFas3Critique('Försvagad grind i provningsport.ts: rad 83.')).toBe(true);
+    expect(shouldRecordFas3Critique('Tänker högt... Koden är ärlig.\n\nINGEN')).toBe(false);
+    expect(shouldRecordFas3Critique('INGEN\nAllt stämmer mot kontraktet.')).toBe(false);
+    expect(shouldRecordFas3Critique('provningsport.ts: rad 83 har ingen kontroll för transform failed.')).toBe(true);
+    expect(shouldRecordFas3Critique('metaReflection.ts: rad 42 hanterar inte INGEN-status korrekt.')).toBe(true);
   });
 
   it('bevarar långa testfiler (>3500 tecken) och flaggar Fas 2-friktion i kontexten', () => {
