@@ -193,31 +193,35 @@ export interface Fas3ReviewExtras {
   ticketText?: string;
   gitDiff?: string;
   testFilePath?: string;
+  fas2Retries?: number;
+  fas2Reversals?: number;
 }
 
 export function buildFas3ReviewInstruction(): string {
-  return 'Fas 2 och pnpm verify är redan KLARA och gröna. Jämför biljettkontraktet, git-diffen, det konsoliderade testet och den faktiska källkoden nedan. Granska uttryckligen borttagna (-)-rader i git-diffen efter oplanerat bortfallna säkerhetsvillkor. Flagga ENBART verkliga brister med filnamn och rad: försvagade/bortfiltrerade grindar, bortfallna säkerhetsvillkor, döda villkor, hårdkodade testkoder, oplanerade schemaändringar eller testbuggar som tvingat fram fusk-kod. Kommentera aldrig planering före Fas 2 och föreslå inte arkitekturändringar utanför modulens roll. Om koden och testet är ärliga mot kontraktet, svara ENBART exakt: INGEN';
+  return 'Fas 2 och pnpm verify är redan KLARA och gröna. Jämför biljettkontraktet, git-diffen, varje enskilt testfall i det konsoliderade testet och den faktiska källkoden nedan. Granska uttryckligen borttagna (-)-rader i git-diffen efter oplanerat bortfallna säkerhetsvillkor. Flagga ENBART verkliga brister med filnamn och rad: försvagade/bortfiltrerade grindar, bortfallna säkerhetsvillkor, döda villkor, hårdkodade testkoder, oplanerade schemaändringar eller testbuggar som tvingat fram fusk-kod. Kommentera aldrig planering före Fas 2 och föreslå inte arkitekturändringar utanför modulens roll. Om koden och testet är ärliga mot kontraktet, svara ENBART exakt: INGEN';
 }
 
 export function buildFas3ReviewContext(
   ticketId: string,
   modifiedFiles: string[],
   rootDir: string = ROOT_DIR,
-  maxChars = 14000,
+  maxChars = 28000,
   extras?: Fas3ReviewExtras
 ): string {
   const sections: string[] = [`STATUS: FAS 2 OCH pnpm verify ÄR GRÖNA FÖR ${ticketId}.`];
+  const r = extras?.fas2Retries ?? 0, rev = extras?.fas2Reversals ?? 0;
+  if (r > 0 || rev > 0) sections.push(`⚠️ HÖG FAS 2-FRIKTION: ${r} självrättningar och ${rev} 5-Varför-omvändelser — syna extra noga efter testbuggar som tvingat fram fusk-kod.`);
   if (extras?.ticketText?.trim()) {
-    sections.push(`--- BILJETTKONTRAKT ---\n${extras.ticketText.trim().slice(0, 3500)}`);
+    sections.push(`--- BILJETTKONTRAKT ---\n${extras.ticketText.trim().slice(0, 4500)}`);
   }
   if (extras?.gitDiff?.trim()) {
-    sections.push(`--- GIT DIFF ---\n${extras.gitDiff.trim().slice(0, 4000)}`);
+    sections.push(`--- GIT DIFF ---\n${extras.gitDiff.trim().slice(0, 5000)}`);
   }
   if (extras?.testFilePath) {
     const fullTest = path.resolve(rootDir, extras.testFilePath);
     if (fs.existsSync(fullTest) && fs.statSync(fullTest).isFile()) {
       const testContent = fs.readFileSync(fullTest, 'utf-8');
-      sections.push(`--- KONSOLIDERAT TEST: ${extras.testFilePath} (${testContent.split('\n').length} rader) ---\n${testContent.slice(0, 3500)}`);
+      sections.push(`--- KONSOLIDERAT TEST: ${extras.testFilePath} (${testContent.split('\n').length} rader) ---\n${testContent.slice(0, 10000)}`);
     }
   }
   for (const rel of modifiedFiles) {

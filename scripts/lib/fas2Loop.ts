@@ -93,7 +93,8 @@ export async function korFas2Loop(
   transientTestFile: string,
   transientTestFullPath: string,
   syncDomainBarrel: () => void,
-  modifiedFiles: string[]
+  modifiedFiles: string[],
+  fas2Metrics?: { retries: number; reversals: number }
 ): Promise<string> {
   const existingTargetFiles = getRequiredFiles(startAnchor, isMaint, targetDomain)
     .filter((f) => fs.existsSync(path.resolve(process.cwd(), f)));
@@ -210,15 +211,17 @@ export async function korFas2Loop(
         assertScopedTypeCheck(modifiedFiles);
         execCaptured(`npx vitest run ${transientTestFile}`);
         if (shouldRunDomainRegression(process.cwd(), targetDomain)) {
-          execCaptured(`npx vitest run src/features/${targetDomain}/__tests__/`);
+          execCaptured(`npx vitest run --reporter=dot --silent=passed-only src/features/${targetDomain}/__tests__/`);
         } else {
           console.log(`ℹ️ [FAS 2]: Hoppar över domänregression för grönfältsdomän (src/features/${targetDomain}/__tests__/ saknas ännu).`);
         }
         state.reversals = 0;
         green = true;
       } catch (err: any) {
+        const prevRev = state.reversals;
         tracker.resetRound();
         await hanteraFas2TestFel(ai, modelName, targetDomain, startAnchor, systemInstruction, codegenTools, tracker.wrappedExecuteTool, transientTestFile, modifiedFiles, state, err?.message || String(err));
+        if (fas2Metrics) { fas2Metrics.retries++; if (state.reversals > prevRev) fas2Metrics.reversals += state.reversals - prevRev; }
         tracker.assertNoDeadlock();
       }
     }

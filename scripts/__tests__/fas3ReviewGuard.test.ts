@@ -54,6 +54,7 @@ describe('Factory TDD: Fas 3 komplett granskningskontext', () => {
     expect(instr).toContain('git-diff');
     expect(instr).toMatch(/borttagna.*-/i);
     expect(instr).toMatch(/säkerhetsvillkor/i);
+    expect(instr).toMatch(/enskilt testfall/i);
     expect(instr).toContain('testbuggar');
     expect(instr).toContain('INGEN');
 
@@ -61,5 +62,33 @@ describe('Factory TDD: Fas 3 komplett granskningskontext', () => {
     expect(shouldRecordFas3Critique('  Status: INGEN. ')).toBe(false);
     expect(shouldRecordFas3Critique('Ingen konstruktiv kritik.')).toBe(false);
     expect(shouldRecordFas3Critique('Försvagad grind i provningsport.ts: rad 83.')).toBe(true);
+  });
+
+  it('bevarar långa testfiler (>3500 tecken) och flaggar Fas 2-friktion i kontexten', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'fas3-long-'));
+    try {
+      const testRel = 'src/features/path/__tests__/long.test.ts';
+      const fullTest = path.join(tmp, testRel);
+      fs.mkdirSync(path.dirname(fullTest), { recursive: true });
+      fs.writeFileSync(fullTest, 'a'.repeat(5000) + '\nTEST_4_SEN_RAD\n', 'utf8');
+
+      const ctx = buildFas3ReviewContext('TCK-999', [], tmp, undefined, {
+        testFilePath: testRel,
+        fas2Retries: 4,
+        fas2Reversals: 1,
+      });
+      expect(ctx).toContain('TEST_4_SEN_RAD');
+      expect(ctx).toContain('HÖG FAS 2-FRIKTION');
+      expect(ctx).toContain('4 självrättningar');
+      expect(ctx).toContain('1 5-Varför');
+
+      const cleanCtx = buildFas3ReviewContext('TCK-999', [], tmp, undefined, {
+        fas2Retries: 0,
+        fas2Reversals: 0,
+      });
+      expect(cleanCtx).not.toContain('HÖG FAS 2-FRIKTION');
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
   });
 });

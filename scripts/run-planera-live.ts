@@ -127,6 +127,7 @@ async function main() {
   const codeSaved = { value: false };
   const modifiedFiles: string[] = [];
   const createdModules: string[] = [];
+  const fas2Metrics = { retries: 0, reversals: 0 };
   const executeFas2Tools = createFas2ToolExecutor(isMaint, targetDomain, modifiedFiles, createdModules, codeSaved, ticketPrompt, ticketPath);
   const fas2Prompt = `FAS 2 (ENBART KÄLLKOD): Transienta testet finns redan och konsolideras automatiskt av Fas 3 — skriv eller patcha ALDRIG testfiler i Fas 2 (ADR-019). Genomför samtliga källkodsändringar med 'apply_patch' på befintliga filer och 'save_code' endast för nya filer.\nBYGGKONTRAKT:\n${planContract}`;
 
@@ -145,7 +146,8 @@ async function main() {
     transientTestFile,
     transientTestFullPath,
     syncDomainBarrel,
-    modifiedFiles
+    modifiedFiles,
+    fas2Metrics
   );
 
   let consolidatedTestFile: string | undefined;
@@ -162,11 +164,13 @@ async function main() {
 
   if (!process.argv.includes('--kritik-iter')) {
     let reviewDiff = '';
-    try { reviewDiff = execSync('git diff -- src/ scripts/', { encoding: 'utf-8', cwd: ROOT_DIR }); } catch (e: any) { console.warn('⚠️ [FAS 3 DIFF]:', e?.message || e); }
-    const reviewCtx = buildFas3ReviewContext(ticketId, modifiedFiles, ROOT_DIR, 14000, {
+    try { execSync('git add -N -- src/ scripts/ 2>/dev/null || true', { cwd: ROOT_DIR }); reviewDiff = execSync('git diff -- src/ scripts/', { encoding: 'utf-8', cwd: ROOT_DIR }); execSync('git reset -q HEAD -- src/ scripts/ 2>/dev/null || true', { cwd: ROOT_DIR }); } catch (e: any) { console.warn('⚠️ [FAS 3 DIFF]:', e?.message || e); }
+    const reviewCtx = buildFas3ReviewContext(ticketId, modifiedFiles, ROOT_DIR, 28000, {
       ticketText: ticketPrompt,
       gitDiff: reviewDiff,
       testFilePath: consolidatedTestFile,
+      fas2Retries: fas2Metrics.retries,
+      fas2Reversals: fas2Metrics.reversals,
     });
     const kritikText = await runMicroChannel(ai, CHAT_MODEL, 'Att vända om', buildFas3ReviewInstruction(), reviewCtx, systemInstruction);
     if (shouldRecordFas3Critique(kritikText)) {
