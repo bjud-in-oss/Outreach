@@ -35,17 +35,21 @@ export function isInvalidFailFirstOutput(output: string): boolean {
   const lower = clean.toLowerCase();
 
   const isFatal =
-    lower.includes('transform failed') ||
     lower.includes('syntaxerror:') ||
     lower.includes('referenceerror:') ||
     lower.includes('cannot find package') ||
     lower.includes('module not found');
 
-  const hasImportFail = lower.includes('failed to resolve import');
-  const hasRelativeImport = clean.includes('./') || clean.includes('../');
-  const localBareImportFail = hasImportFail && !hasRelativeImport;
+  const importMatch = clean.match(/failed to resolve import\s+['"]([^'"]+)['"]/i);
+  if (importMatch) {
+    const specifier = importMatch[1];
+    if (!specifier.startsWith('./') && !specifier.startsWith('../') && !specifier.startsWith('/')) {
+      return true;
+    }
+    return false;
+  }
 
-  if (isFatal || localBareImportFail) {
+  if (isFatal) {
     return true;
   }
 
@@ -68,10 +72,11 @@ export function skapaProvningsport(options: ProvningsportOptions): Port {
 
   return async (kontext): Promise<PortResult> => {
     if (options.testKod) {
-      if (!validateCodeSyntax(options.testKod, options.testFilVag)) {
+      const syntaxResult = validateCodeSyntax(options.testKod, options.testFilVag);
+      if (!syntaxResult.valid) {
         return {
           oppnad: false,
-          orsak: 'Kodsyntaxfel i testfil',
+          orsak: 'Syntaxfel i testkod: ' + syntaxResult.errors.join('; '),
           omvandelseKrav: 'ÅTGÄRDA_TESTSYNTAX',
         };
       }
@@ -98,11 +103,9 @@ export function skapaProvningsport(options: ProvningsportOptions): Port {
           }
         );
         if (!checkResult.valid && checkResult.errors && checkResult.errors.length > 0) {
-          const firstDiag = checkResult.errors[0];
-          const codes = checkResult.errors.map((e) => e.code).join(', ');
           return {
             oppnad: false,
-            orsak: `Typfel i testkod: felkoder [${codes}] — ADR-019 gränsdragning 2339: ${firstDiag.message}`,
+            orsak: 'Typfel i testkod: ' + checkResult.errors.map((e) => '[TS' + e.code + '] ' + e.message).join('; '),
             omvandelseKrav: 'ÅTGÄRDA_TESTSYNTAX',
           };
         }
