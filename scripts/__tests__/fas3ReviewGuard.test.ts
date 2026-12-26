@@ -6,6 +6,10 @@ import {
   buildFas3ReviewContext,
   buildFas3ReviewInstruction,
   shouldRecordFas3Critique,
+  createFas3ReviewSessionConfig,
+  shouldRunBroadFas3Review,
+  buildBroadFas3ReviewInstruction,
+  buildBroadFas3ReviewContext,
 } from '../lib/fas3Consolidation.js';
 
 describe('Factory TDD: Fas 3 komplett granskningskontext', () => {
@@ -56,6 +60,8 @@ describe('Factory TDD: Fas 3 komplett granskningskontext', () => {
     expect(instr).toMatch(/säkerhetsvillkor/i);
     expect(instr).toMatch(/enskilt testfall/i);
     expect(instr).toMatch(/saknade assertions.*Mekanisk Acceptans/i);
+    expect(instr).toMatch(/oavvaktad|\.then/i);
+    expect(instr).toMatch(/\.\.\//);
     expect(instr).toContain('testbuggar');
     expect(instr).toContain('INGEN');
 
@@ -92,6 +98,46 @@ describe('Factory TDD: Fas 3 komplett granskningskontext', () => {
         fas2Reversals: 0,
       });
       expect(cleanCtx).not.toContain('HÖG FAS 2-FRIKTION');
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it('bygger brusfri Fas 3-session utan SI/REPOTOPOGRAFI-brus i MINIMAL-läge', () => {
+    const fakeAi = { live: {} };
+    const cfg = createFas3ReviewSessionConfig(fakeAi, 'gemini-4-live');
+    expect(cfg.ai).toBe(fakeAi);
+    expect(cfg.model).toBe('gemini-4-live');
+    expect(cfg.thinkingLevel).toBe('MINIMAL');
+    expect(cfg.systemInstruction).toBe(buildFas3ReviewInstruction());
+    expect(cfg.systemInstruction).not.toContain('REPOTOPOGRAFI');
+    expect(cfg.systemInstruction).not.toContain('TILLGÄNGLIGA PAKET');
+  });
+
+  it('utlöser Steg 2 (bred systemgranskning) enbart vid BRIST eller Fas 2-friktion och packar ADR + domänkontext', () => {
+    expect(shouldRunBroadFas3Review('INGEN', 0, 0)).toBe(false);
+    expect(shouldRunBroadFas3Review('BRIST: rad 41 oavvaktad .then', 0, 0)).toBe(true);
+    expect(shouldRunBroadFas3Review('INGEN', 1, 0)).toBe(true);
+    expect(shouldRunBroadFas3Review('INGEN', 0, 1)).toBe(true);
+
+    const broadInstr = buildBroadFas3ReviewInstruction();
+    expect(broadInstr).toContain('Att förlikas');
+    expect(broadInstr).toMatch(/falsklarm/i);
+    expect(broadInstr).toContain('INGEN');
+
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'fas3-broad-'));
+    try {
+      fs.mkdirSync(path.join(tmp, 'doc'), { recursive: true });
+      fs.writeFileSync(path.join(tmp, 'doc', 'DECISIONS.md'), '## ADR-019: Testskydd\nText\n## ADR-035: Factory TDD\n', 'utf8');
+      const ctx = buildBroadFas3ReviewContext('TCK-999', 'BRIST: rad 41', 'path', tmp, {
+        ticketText: 'Kontrakt: .js ska filtreras bort.',
+        featureIndexText: '{"path":{"files":["engine/konstruktionsport.ts"]}}',
+      });
+      expect(ctx).toContain('BRIST: rad 41');
+      expect(ctx).toContain('## ADR-019: Testskydd');
+      expect(ctx).toContain('## ADR-035: Factory TDD');
+      expect(ctx).toContain('Kontrakt: .js ska filtreras bort.');
+      expect(ctx).toContain('konstruktionsport.ts');
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }

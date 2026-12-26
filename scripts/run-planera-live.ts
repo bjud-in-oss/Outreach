@@ -3,13 +3,13 @@ import * as path from 'path';
 import { execSync } from 'child_process';
 import { GoogleGenAI } from '@google/genai';
 import { dumpCrashDiff, restoreScriptsBackup, createVerifiedScriptsBackup } from './lib/shellAndBackup.js';
-import { getFeatureIndexText, appendCycleLog, runMicroChannel } from './lib/channelRunner.js';
+import { getFeatureIndexText, appendCycleLog } from './lib/channelRunner.js';
 import { hanteraKonstruktivKritik } from './lib/critiqueTriage.js';
 import { exekveraFas1Sweep } from './lib/fas1Sweep.js';
 import { korFas2Loop } from './lib/fas2Loop.js';
 import { resolvePhaseModel } from './lib/liveModelPolicy.js';
 import { codegenTools, createFas2ToolExecutor, isFas2Complete, getFas2FollowupPrompt } from './lib/fas2Tooling.js';
-import { konsolideraTest, synkaDomanBarrel, uppdateraFeatureIndex, uppdateraBiljettstatus, hanteraTrepunktsbesiktning, genomforGitCommitPush, saneraSkordadLegacy, buildFas3ReviewContext, buildFas3ReviewInstruction, shouldRecordFas3Critique } from './lib/fas3Consolidation.js';
+import { konsolideraTest, synkaDomanBarrel, uppdateraFeatureIndex, uppdateraBiljettstatus, hanteraTrepunktsbesiktning, genomforGitCommitPush, saneraSkordadLegacy, korFas3Granskning, shouldRecordFas3Critique } from './lib/fas3Consolidation.js';
 import { getCompactTicketWindow, validateTicketScope } from './lib/ticketAndAnchor.js';
 
 const ROOT_DIR = process.cwd();
@@ -165,14 +165,14 @@ async function main() {
   if (!process.argv.includes('--kritik-iter')) {
     let reviewDiff = '';
     try { execSync('git add -N -- src/ scripts/ 2>/dev/null || true', { cwd: ROOT_DIR }); reviewDiff = execSync('git diff -- src/ scripts/', { encoding: 'utf-8', cwd: ROOT_DIR }); execSync('git reset -q HEAD -- src/ scripts/ 2>/dev/null || true', { cwd: ROOT_DIR }); } catch (e: any) { console.warn('⚠️ [FAS 3 DIFF]:', e?.message || e); }
-    const reviewCtx = buildFas3ReviewContext(ticketId, modifiedFiles, ROOT_DIR, 28000, {
+    const kritikText = await korFas3Granskning(ai, CHAT_MODEL, ticketId, targetDomain, modifiedFiles, {
       ticketText: ticketPrompt,
       gitDiff: reviewDiff,
       testFilePath: consolidatedTestFile,
       fas2Retries: fas2Metrics.retries,
       fas2Reversals: fas2Metrics.reversals,
-    });
-    const kritikText = await runMicroChannel(ai, CHAT_MODEL, 'Att vända om', buildFas3ReviewInstruction(), reviewCtx, systemInstruction);
+      featureIndexText: getFeatureIndexText(targetDomain),
+    }, ROOT_DIR);
     if (shouldRecordFas3Critique(kritikText)) {
       hanteraKonstruktivKritik(kritikText, IMPROVEMENTS_PATH);
     }
