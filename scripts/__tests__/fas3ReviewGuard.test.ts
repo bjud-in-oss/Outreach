@@ -55,6 +55,7 @@ describe('Factory TDD: Fas 3 komplett granskningskontext', () => {
     expect(instr).toMatch(/borttagna.*-/i);
     expect(instr).toMatch(/säkerhetsvillkor/i);
     expect(instr).toMatch(/enskilt testfall/i);
+    expect(instr).toMatch(/saknade assertions.*Mekanisk Acceptans/i);
     expect(instr).toContain('testbuggar');
     expect(instr).toContain('INGEN');
 

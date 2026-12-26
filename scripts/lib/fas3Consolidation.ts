@@ -198,7 +198,7 @@ export interface Fas3ReviewExtras {
 }
 
 export function buildFas3ReviewInstruction(): string {
-  return 'Fas 2 och pnpm verify är redan KLARA och gröna. Jämför biljettkontraktet, git-diffen, varje enskilt testfall i det konsoliderade testet och den faktiska källkoden nedan. Granska uttryckligen borttagna (-)-rader i git-diffen efter oplanerat bortfallna säkerhetsvillkor. Flagga ENBART verkliga brister med filnamn och rad: försvagade/bortfiltrerade grindar, bortfallna säkerhetsvillkor, döda villkor, hårdkodade testkoder, oplanerade schemaändringar eller testbuggar som tvingat fram fusk-kod. Kommentera aldrig planering före Fas 2 och föreslå inte arkitekturändringar utanför modulens roll. Om koden och testet är ärliga mot kontraktet, svara ENBART exakt: INGEN';
+  return 'Fas 2 och pnpm verify är redan KLARA och gröna. Jämför biljettkontraktet, git-diffen, varje enskilt testfall i det konsoliderade testet och den faktiska källkoden nedan. Granska uttryckligen borttagna (-)-rader i git-diffen efter oplanerat bortfallna säkerhetsvillkor. Flagga ENBART verkliga brister med filnamn och rad: försvagade/bortfiltrerade grindar, bortfallna säkerhetsvillkor, döda villkor, hårdkodade testkoder, oplanerade schemaändringar testbuggar som tvingat fram fusk-kod eller saknade assertions mot Mekanisk Acceptans. Kommentera aldrig planering före Fas 2 och föreslå inte arkitekturändringar utanför modulens roll. Om koden och testet är ärliga mot kontraktet, svara ENBART exakt: INGEN';
 }
 
 export function buildFas3ReviewContext(
