@@ -73,6 +73,7 @@ Vidare måste testspecifikationen strips granskas mot kvalitetsgrinden för Gate
 I planeringsfasen (2d) fattas beslutet att välja en lättare modell framför den mer isolerade och komplexa `CompilerHost`-strukturen i Alternativ 2, för att undvika arkitektonisk skuld. Men i källkodsspecifikationen (3b) nämns det ändå att vi ska injicera en anpassad `CompilerHost` som simulerar en virtuell rot.
 
 Här finns en uppenbar risk för begreppsförvirring eller att vi smyger in komplexiteten vi nyss valde bort. Säkerställ att den faktiska implementationen förblir strikt i linje med det lätta kontraktet och att ingen logik som förutsätter en fullskalig fysisk miljö läcker in i VFS-körtiden. Inga andra hinder identifierade.
+* Jag ser att ni landar i STATUS: GODKÄND_MED_SKULD. Kritiken här ligger i risken att den strikta RAM-förkontrollen skapar en falsk trygghet. Om AST-granskaren i minnet inte är hundraprocentigt synkroniserad med körtidsmiljöns faktiska beteende, riskerar vi att filtrera bort falska alibin men missa latenta körfel. Att låsa fast sig vid noll Node-importer i hjälplyckor kan också begränsa framtida utökningsbehov. Se till att hålla gränssnittet mellan RAM-kontroll och exekvering stenhårt.
 ## 3. Avvisade & Vederlagda Förslag
 * [AVVISAD_FELAKTIG 2026-12-25] Fas 3-larm i TCK-078 om saknad Zod-validering av lokal_adr: PromptCompileInputSchema.parse() körs redan på rad 5 i promptCompiler.ts.
 
