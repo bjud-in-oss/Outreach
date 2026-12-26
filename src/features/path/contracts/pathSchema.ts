@@ -4,9 +4,10 @@ export type CallableFn = (...args: any[]) => any;
 export function isCallableFn(val: unknown): val is CallableFn {
   return typeof val === 'function';
 }
-export const CallableFnSchema = z.function().refine(isCallableFn, {
-  message: 'Förväntade en anropsbar funktion',
-});
+export const CallableFnSchema = z.custom<CallableFn>(
+  isCallableFn,
+  'Förväntade en anropsbar funktion'
+);
 
 export const PathContextSchema = z.object({
   biljettDatum: z.string().datetime().optional(),
@@ -34,10 +35,6 @@ export const ProvningsportOptionsSchema = z.object({
   forvantatFel: z.string(),
   testExekverare: CallableFnSchema,
   testKod: z.string().optional(),
-  virtualFiles: z.record(z.string(), z.string()).optional(),
-  allowedMissingModules: z.array(z.string()).optional(),
-  minTests: z.number().int().min(1).optional(),
-  requiredCalls: z.array(z.string()).optional(),
 });
 
 export const FilKravSchema = z.object({

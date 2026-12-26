@@ -99,7 +99,6 @@
 - [ ] **TCK-MAINT-003** (READY): Infrastrukturhärdning, Domänisolerad Typbesiktning och Kontraktsspeglare -> Se `doc/.TICKETS/TCK-MAINT-003.md`
 - [ ] **TCK-MAINT-002** (READY): Tillfredsställ Gate 2c i bidiLiveRunner.ts -> Se `doc/.TICKETS/TCK-MAINT-002.md`
 - [ ] **TCK-TEST-001** (READY): Verifiera v10.4 Livscykeln -> Se `doc/.TICKETS/TCK-TEST-001.md`
-- [x] **TCK-080C-PROVNINGSPORT** (VERIFIED): Trestegs RAM-förkontroll och skärpt Fail-First i Prövningsporten -> Se `doc/.TICKETS/TCK-080C-PROVNINGSPORT.md`
 - [x] **TCK-080B2** (VERIFIED): Webbläsarren AST-uppgradering av alibiInspector.ts (hård 0-test-spärr och anti-skuggning) -> Se `doc/.TICKETS/TCK-080B2.md`
 - [x] **TCK-080A2** (VERIFIED): Webbläsarren in-memory typkontroll (runInMemoryTypeCheck i inMemoryTypeCheck.ts, Del 2/2) -> Se `doc/.TICKETS/TCK-080A2.md`
 - [x] **TCK-080A1** (VERIFIED): Webbläsarren virtuell sökvägsnormalisering och syntaxkontroll (inMemoryTypeCheck.ts, Del 1/2) -> Se `doc/.TICKETS/TCK-080A1.md`
