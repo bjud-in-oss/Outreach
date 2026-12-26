@@ -362,6 +362,15 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 *   **Skörd (+1 in i Brosteg C):** `+1` in i `TCK-067` (`TESTBUGG_ATEROPPNA_PROVNINGSPORT` & cykelbunden städning vid Steg 3a-miss under ADR-019); `+1` in i `TCK-082` (skydd #6: bevara Vitest-diffdetaljer för objekt-arrayer före trunkering). Skyddsregel 12 förtydligad med `endast i positiva fall`.
 *   **Kvar i Brosteg B:** `TCK-080A2` (`runInMemoryTypeCheck` i `inMemoryTypeCheck.ts`) -> `TCK-080B` (AST `alibiInspector.ts`) -> `TCK-080C-PROVNINGSPORT` (`pathSchema.ts` + `provningsport.ts`) -> `TCK-063B` (`konstruktionsport.ts`).
 
+<!-- SYNC_2026_12_26_BROSTEG_B_KLAR -->
+
+###### Lägesuppdatering 2026-12-26 (Brosteg B 100 % KLART: TCK-063B1/B2/B3 VERIFIED, d59c9d8 -> Brosteg C)
+* **Grön baslinje (d59c9d8):** 104/104 testfiler (389/389 tester), 120 FSD-filer. Hela Brosteg B är verifierat utan fusk: `constructionInspector.ts` (113/250 rader), `konstruktionsport.ts` (113/250 rader med `filterTypeCheckTargetFiles`, synkron Zod, RAM-AST & domänscopad `runInMemoryTypeCheck`) och utökad `pathSchema.ts` (181/250 rader).
+* **Testbänk & loggbesparing i scripts/:** Tysta gröna tester (`--reporter=dot --silent=passed-only`) halverade `korning.md` (~12–15K tokens); 28K Fas 3-fönster, friktionssignal och fristående `INGEN`-filter införda (Factory TDD i `fas3ReviewGuard.test.ts`). Fler `scripts/`-patchar avstås (ADR-034).
+* **Bifynd (noterade för nästa beröring):** (1) `tck-063b3-konstruktionsport.test.tsx:41` har oavvaktad `.then()` i synkron `it()` (kandidat för AST-spärr i `alibiInspector.ts`); (2) `filterTypeCheckTargetFiles` skalar inledande `/` (kantfall mot absolut nyckel i `inMemoryTypeCheck`).
+* **HARVEST/PRUNE (2026-12-26):** `+1` in i `TCK-067` (`TESTBUGG_ATEROPPNA_PROVNINGSPORT`); `+1` in i `TCK-066` (strukturerad JSON + kontrakts-citat i `metaReflection.ts`, ersätter fri rösttext).
+* **Nästa steg — Brosteg C (i ny chatt):** `TCK-081` (`pathRunner.ts` + `runtimeAdapter.ts`) -> `TCK-066` -> `TCK-067` -> `TCK-082`.
+
 <!-- KANDIDATLISTA_STEG2 -->
 ###### Kandidatlista inför nästa etappgallring (Steg 1 -> Steg 2)
 * *(Tom efter gallringen 2026-12-24 efter TCK-072B3 — lägg nya skördade motorbrister här som 1 rad med [+1] vid upprepning.)*
