@@ -62,7 +62,9 @@ Detta dokument är motorns aktiva liggare för processlärdomar, identifierad fr
 
 ## 2. Köade Batch-förbättringar
 
-* Ingen brist. Granskningen bekräftar att implementationen i koden och testerna i TCK-081 följer kontraktet exakt.
+* src/features/path/__tests__/tck-066a.test.js:85: Varning för otillåten typ för fältet steg2Kord genom förväntat värde 0 i stället för det booleska värdet false.
+
+src/features/path/engine/metaReflection.ts:147: Fusk-kod och brott mot kontraktet som tilldelar 0 as any till steg2Kord i stället för att returnera false.
 ## 3. Avvisade & Vederlagda Förslag
 * [AVVISAD_FELAKTIG 2026-12-26] Avklippt Fas 3-larm i TCK-063B3 mot tck-063b3-konstruktionsport.test.tsx:41 om oppnad: true för .js-fil: kontraktet krävde uttryckligen att .js exkluderas ur runInMemoryTypeCheck och öppnar porten (verkligt litet bifynd på samma rad var oavvaktad .then()-Promise i synkron it()).
 * [AVVISAD_FELAKTIG 2026-12-26] Spekulativt Fas 3-larm i TCK-080C3 om monolitiskt "trestegsfilter i RAM" i provningsport.ts (före Fas 3-diffkontexten): filtret är redan modulärt uppdelat i inMemoryTypeCheck.ts + alibiInspector.ts (132/250 rader i provningsport.ts).
