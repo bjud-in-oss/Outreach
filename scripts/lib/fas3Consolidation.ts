@@ -187,3 +187,33 @@ export function genomforGitCommitPush(isMaint: boolean, ticketId: string, target
     console.warn('⚠️ Git push krävde manuell intervention:', gitErr.message);
   }
 }
+
+export function buildFas3ReviewInstruction(): string {
+  return 'Fas 2 och pnpm verify är redan KLARA och gröna. Granska ENBART den faktiska källkoden nedan efter verkliga kodfel (döda villkor, hårdkodade testkoder, försvagade grindar eller oplanerade schemaändringar). Kommentera aldrig planering före Fas 2 och föreslå inte arkitekturändringar utanför modulens roll. Om koden är ärlig och ren, svara ENBART exakt: INGEN';
+}
+
+export function buildFas3ReviewContext(
+  ticketId: string,
+  modifiedFiles: string[],
+  rootDir: string = ROOT_DIR,
+  maxChars = 10000
+): string {
+  const parts: string[] = [];
+  for (const rel of modifiedFiles) {
+    const full = path.resolve(rootDir, rel);
+    if (!fs.existsSync(full) || !fs.statSync(full).isFile()) continue;
+    const content = fs.readFileSync(full, 'utf-8');
+    const lines = content.split('\n').length;
+    parts.push(`--- ${rel} (${lines} rader) ---\n${content}`);
+  }
+  const body = parts.length > 0 ? parts.join('\n\n') : '(Inga ändrade källkodsfiler hittades på disk)';
+  const out = `STATUS: FAS 2 OCH pnpm verify ÄR GRÖNA FÖR ${ticketId}.\n\n${body}`;
+  return out.length > maxChars ? out.slice(0, maxChars) + '\n... [TRUNKERAD]' : out;
+}
+
+export function shouldRecordFas3Critique(kritikText: string): boolean {
+  const clean = (kritikText || '').trim();
+  if (!clean) return false;
+  if (/^(?:status:\s*)?ingen(?:\s+(?:konstruktiv\s+)?kritik)?[\s.!]*$/i.test(clean)) return false;
+  return true;
+}

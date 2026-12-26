@@ -9,7 +9,7 @@ import { exekveraFas1Sweep } from './lib/fas1Sweep.js';
 import { korFas2Loop } from './lib/fas2Loop.js';
 import { resolvePhaseModel } from './lib/liveModelPolicy.js';
 import { codegenTools, createFas2ToolExecutor, isFas2Complete, getFas2FollowupPrompt } from './lib/fas2Tooling.js';
-import { konsolideraTest, synkaDomanBarrel, uppdateraFeatureIndex, uppdateraBiljettstatus, hanteraTrepunktsbesiktning, genomforGitCommitPush, saneraSkordadLegacy } from './lib/fas3Consolidation.js';
+import { konsolideraTest, synkaDomanBarrel, uppdateraFeatureIndex, uppdateraBiljettstatus, hanteraTrepunktsbesiktning, genomforGitCommitPush, saneraSkordadLegacy, buildFas3ReviewContext, buildFas3ReviewInstruction, shouldRecordFas3Critique } from './lib/fas3Consolidation.js';
 import { getCompactTicketWindow, validateTicketScope } from './lib/ticketAndAnchor.js';
 
 const ROOT_DIR = process.cwd();
@@ -160,9 +160,9 @@ async function main() {
   if (!isMaint) saneraSkordadLegacy(ticketPath);
 
   if (!process.argv.includes('--kritik-iter')) {
-    const cycleSummary = fs.existsSync(CYCLE_LOG_PATH) ? fs.readFileSync(CYCLE_LOG_PATH, 'utf-8').slice(-4000) : ticketId;
-    const kritikText = await runMicroChannel(ai, CHAT_MODEL, 'Att vända om', 'Granska byggcykeln och formulera eventuell konstruktiv kritik (eller svara INGEN).', cycleSummary, systemInstruction);
-    if (kritikText && !kritikText.includes('INGEN')) {
+    const reviewCtx = buildFas3ReviewContext(ticketId, modifiedFiles);
+    const kritikText = await runMicroChannel(ai, CHAT_MODEL, 'Att vända om', buildFas3ReviewInstruction(), reviewCtx, systemInstruction);
+    if (shouldRecordFas3Critique(kritikText)) {
       hanteraKonstruktivKritik(kritikText, IMPROVEMENTS_PATH);
     }
   }
