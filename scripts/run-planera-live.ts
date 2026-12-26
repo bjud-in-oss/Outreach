@@ -148,9 +148,10 @@ async function main() {
     modifiedFiles
   );
 
+  let consolidatedTestFile: string | undefined;
   if (!isMaint) {
     execSync(`node scripts/drivers/ts.js --check-alibi --file ${transientTestFile}`, { stdio: 'inherit', cwd: ROOT_DIR });
-    konsolideraTest(targetDomain, ticketId, testExt, createdModules, transientTestFullPath);
+    consolidatedTestFile = konsolideraTest(targetDomain, ticketId, testExt, createdModules, transientTestFullPath);
     synkaDomanBarrel(targetDomain, createdModules);
     uppdateraFeatureIndex(targetDomain, createdModules);
   }
@@ -160,7 +161,13 @@ async function main() {
   if (!isMaint) saneraSkordadLegacy(ticketPath);
 
   if (!process.argv.includes('--kritik-iter')) {
-    const reviewCtx = buildFas3ReviewContext(ticketId, modifiedFiles);
+    let reviewDiff = '';
+    try { reviewDiff = execSync('git diff -- src/ scripts/', { encoding: 'utf-8', cwd: ROOT_DIR }); } catch (e: any) { console.warn('⚠️ [FAS 3 DIFF]:', e?.message || e); }
+    const reviewCtx = buildFas3ReviewContext(ticketId, modifiedFiles, ROOT_DIR, 14000, {
+      ticketText: ticketPrompt,
+      gitDiff: reviewDiff,
+      testFilePath: consolidatedTestFile,
+    });
     const kritikText = await runMicroChannel(ai, CHAT_MODEL, 'Att vända om', buildFas3ReviewInstruction(), reviewCtx, systemInstruction);
     if (shouldRecordFas3Critique(kritikText)) {
       hanteraKonstruktivKritik(kritikText, IMPROVEMENTS_PATH);

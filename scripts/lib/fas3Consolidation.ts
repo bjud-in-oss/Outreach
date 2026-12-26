@@ -54,6 +54,7 @@ export function konsolideraTest(
 
   fs.writeFileSync(permanentTestPath, transientTestContent, 'utf-8');
   fs.unlinkSync(transientTestFullPath);
+  return path.relative(ROOT_DIR, permanentTestPath).replace(/\\/g, '/');
 }
 
 export function synkaDomanBarrel(targetDomain: string, createdModules: string[]) {
@@ -188,26 +189,44 @@ export function genomforGitCommitPush(isMaint: boolean, ticketId: string, target
   }
 }
 
+export interface Fas3ReviewExtras {
+  ticketText?: string;
+  gitDiff?: string;
+  testFilePath?: string;
+}
+
 export function buildFas3ReviewInstruction(): string {
-  return 'Fas 2 och pnpm verify är redan KLARA och gröna. Granska ENBART den faktiska källkoden nedan efter verkliga kodfel (döda villkor, hårdkodade testkoder, försvagade grindar eller oplanerade schemaändringar). Kommentera aldrig planering före Fas 2 och föreslå inte arkitekturändringar utanför modulens roll. Om koden är ärlig och ren, svara ENBART exakt: INGEN';
+  return 'Fas 2 och pnpm verify är redan KLARA och gröna. Jämför biljettkontraktet, git-diffen, det konsoliderade testet och den faktiska källkoden nedan. Flagga ENBART verkliga brister med filnamn och rad: försvagade/bortfiltrerade grindar, döda villkor, hårdkodade testkoder, oplanerade schemaändringar eller testbuggar som tvingat fram fusk-kod. Kommentera aldrig planering före Fas 2 och föreslå inte arkitekturändringar utanför modulens roll. Om koden och testet är ärliga mot kontraktet, svara ENBART exakt: INGEN';
 }
 
 export function buildFas3ReviewContext(
   ticketId: string,
   modifiedFiles: string[],
   rootDir: string = ROOT_DIR,
-  maxChars = 10000
+  maxChars = 14000,
+  extras?: Fas3ReviewExtras
 ): string {
-  const parts: string[] = [];
+  const sections: string[] = [`STATUS: FAS 2 OCH pnpm verify ÄR GRÖNA FÖR ${ticketId}.`];
+  if (extras?.ticketText?.trim()) {
+    sections.push(`--- BILJETTKONTRAKT ---\n${extras.ticketText.trim().slice(0, 3500)}`);
+  }
+  if (extras?.gitDiff?.trim()) {
+    sections.push(`--- GIT DIFF ---\n${extras.gitDiff.trim().slice(0, 4000)}`);
+  }
+  if (extras?.testFilePath) {
+    const fullTest = path.resolve(rootDir, extras.testFilePath);
+    if (fs.existsSync(fullTest) && fs.statSync(fullTest).isFile()) {
+      const testContent = fs.readFileSync(fullTest, 'utf-8');
+      sections.push(`--- KONSOLIDERAT TEST: ${extras.testFilePath} (${testContent.split('\n').length} rader) ---\n${testContent.slice(0, 3500)}`);
+    }
+  }
   for (const rel of modifiedFiles) {
     const full = path.resolve(rootDir, rel);
     if (!fs.existsSync(full) || !fs.statSync(full).isFile()) continue;
     const content = fs.readFileSync(full, 'utf-8');
-    const lines = content.split('\n').length;
-    parts.push(`--- ${rel} (${lines} rader) ---\n${content}`);
+    sections.push(`--- ${rel} (${content.split('\n').length} rader) ---\n${content}`);
   }
-  const body = parts.length > 0 ? parts.join('\n\n') : '(Inga ändrade källkodsfiler hittades på disk)';
-  const out = `STATUS: FAS 2 OCH pnpm verify ÄR GRÖNA FÖR ${ticketId}.\n\n${body}`;
+  const out = sections.join('\n\n');
   return out.length > maxChars ? out.slice(0, maxChars) + '\n... [TRUNKERAD]' : out;
 }
 
