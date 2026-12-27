@@ -379,6 +379,8 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 - **Hybrid-RAG från start i `TCK-082` (ej Levenshtein):** Ren webbläsarsäker **BM25 i RAM** (0 nya paket, 0 `node:fs`, exakta ID/symbol-träffar, offline-/429-fallback) kombinerad via RRF med injicerbar **`EmbeddingProvider`-port för `gemini-embedding-2`** (8 192 tokens/chunk, 768 dim MRL, SHA-256 delta-caching i RAM/IndexedDB så enbart ändrade chunks bäddas in på nytt; gratis på AI Studio Free Tier). Täcker `DECISIONS.md`, `PROCESS_IMPROVEMENTS.md`, `TICKETS.md`, `FEATURE_INDEX.json`, `AGENTS.md`, `package.json` samt skivad `FARDPLAN.md` (enbart i Mellancykel-utkastmakaren/5-Varför Kanal 2, ej i Fas 2).
 - **BYOK, 18+ & Drive-ramar (inför Etapp 3 / `ADR-026`-notis):** Byggverkstaden hålls admin-/18+-skyddad med **lokal VFS (IndexedDB + mapp/ZIP)** som primärt spår och valfri Google Drive enbart via `drive.file` (undviker restricted scopes/CASA). Slutanvändarappar (t.ex. Mötesbryggan) förblir 100 % AI- och medlemsdatafria (alla åldrar); eventuell översättning med Gemini API hålls strikt 18+ (vanliga Google Translate-appen rekommenderas för blandade möten).
 
+- **Brosteg C delstatus (2026-12-27):** `TCK-081`, `TCK-066A` & `TCK-066B` VERIFIED (107/107 testfiler, 411/411 tester, 121 FSD-filer). Nästa: `TCK-067` -> `TCK-082` (3-vals besiktningsport + Mellancykel-utkastmakare med Hybrid-RAG BM25 + `gemini-embedding-2`).
+
 <!-- KANDIDATLISTA_STEG2 -->
 ###### Kandidatlista inför nästa etappgallring (Steg 1 -> Steg 2)
 * *(Tom efter gallringen 2026-12-24 efter TCK-072B3 — lägg nya skördade motorbrister här som 1 rad med [+1] vid upprepning.)*
