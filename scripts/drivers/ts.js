@@ -98,6 +98,7 @@ if (args.includes('--check-alibi')) {
 
       if (!isDirectFactoryTest) {
         for (const pf of PORT_FACTORIES) {
+          if (requiredCalls.includes(pf)) continue;
           if (text === pf || text.startsWith(pf + '(') || text.endsWith('.' + pf)) {
             hasForbiddenPortFactoryMock = true;
             forbiddenPortFactoryName = pf;

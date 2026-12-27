@@ -59,8 +59,16 @@ export const KonstruktionsportOptionsSchema = z.object({
   checkUnusedLocals: z.boolean().optional(),
 });
 
+export const BesiktningsValSchema = z.enum(['godkann', 'justera', 'angra']);
+export type BesiktningsVal = z.infer<typeof BesiktningsValSchema>;
+
 export const BesiktningsportOptionsSchema = z.object({
   inspekterare: CallableFnSchema,
+  bevisGranskare: CallableFnSchema.optional(),
+  prompter: CallableFnSchema.optional(),
+  fragaOmDiff: CallableFnSchema.optional(),
+  biljettText: z.string().optional(),
+  extraFiler: z.array(z.string()).optional(),
 });
 
 export const LeanReceptOptionsSchema = z.object({
