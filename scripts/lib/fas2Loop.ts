@@ -79,6 +79,15 @@ export function countAcceptanceItems(ticketText: string): number {
 }
 
 
+export function buildTestStageAnchor(startAnchor: string, prepackedBody: string): string {
+  if (!prepackedBody) return startAnchor;
+  return `${startAnchor}\n\nBEFINTLIGA MÅLFILER (SKRIVSKYDDAD REFERENS — RÖR ALDRIG FÖRE FAIL-FIRST):\n${prepackedBody}`;
+}
+
+export function buildGate3aRecoveryPrompt(transientTestFile: string, errMessage: string): string {
+  return `Gate 3a underkände testet!\nFELLOGG:\n${errMessage}\nADR-019: Rör ALDRIG filer under src/features/ här! Åtgärda ENBART '${transientTestFile}' utan vi.fn()/vi.spyOn() eller tautologier.`;
+}
+
 export async function korFas2Loop(
   ai: any,
   modelName: string,
@@ -99,18 +108,19 @@ export async function korFas2Loop(
 ): Promise<string> {
   const existingTargetFiles = getRequiredFiles(startAnchor, isMaint, targetDomain)
     .filter((f) => fs.existsSync(path.resolve(process.cwd(), f)));
-  let prepackedTargets = '';
+  let prepackedBody = '';
   if (existingTargetFiles.length > 0) {
     const batchPlan = planContextBatches(existingTargetFiles, '', 24000);
     const packedPass1 = batchPlan.pass1
       .map((entry) => `\n--- ${entry.path} (${entry.lineCount} rader) ---\n${entry.content}`)
       .join('\n');
     const pass2Notice = batchPlan.pass2.length > 0
-      ? `\n\n⚠️ Följande målfiler rymdes inte i första 24K-fönstret och måste läsas med 'read_file' före 'apply_patch': ${batchPlan.pass2.map((e) => e.path).join(', ')}`
+      ? `\n\n⚠️ Följande målfiler rymdes inte i första 24K-fönstret och måste läsas med 'read_file' vid behov: ${batchPlan.pass2.map((e) => e.path).join(', ')}`
       : '';
-    prepackedTargets = `\n\nBEFINTLIGA MÅLFILER (FÖRBEREDDA FÖR KIRURGISK apply_patch):\n${packedPass1}${pass2Notice}`;
+    prepackedBody = `${packedPass1}${pass2Notice}`;
   }
-  const enrichedFas2Anchor = `${startAnchor}${prepackedTargets}`;
+  const testStageAnchor = buildTestStageAnchor(startAnchor, prepackedBody);
+  const enrichedFas2Anchor = prepackedBody ? `${startAnchor}\n\nBEFINTLIGA MÅLFILER (FÖRBEREDDA FÖR KIRURGISK apply_patch):\n${prepackedBody}` : startAnchor;
 
   const executeTestOnlyTools = (name: string, args: any): string => {
     if ((name === 'save_code' || name === 'apply_patch') && args?.file_path !== transientTestFile) {
@@ -131,7 +141,7 @@ export async function korFas2Loop(
     if (!fs.existsSync(transientTestFullPath)) {
       console.log(`📝 Skapar transient testfil: ${transientTestFile}...`);
       const initTestPrompt = `STEG 3a (ENBART TESTFIL): Skapa ett hermetiskt Vitest-test (utan vi.fn()/vi.spyOn()) och spara ENBART till '${transientTestFile}' med 'save_code'. Rör ALDRIG källkod under src/features/ i detta steg (ADR-019). Importera från '../features/${targetDomain}/...'.`;
-      await runMicroChannel(ai, modelName, 'Att följa', initTestPrompt, enrichedFas2Anchor, systemInstruction, codegenTools, executeTestOnlyTools, {
+      await runMicroChannel(ai, modelName, 'Att följa', initTestPrompt, testStageAnchor, systemInstruction, codegenTools, executeTestOnlyTools, {
         requireMutation: true,
         maxTurns: 5,
         onMutationCheck: () => fs.existsSync(transientTestFullPath),
@@ -152,8 +162,8 @@ export async function korFas2Loop(
           console.error('❌ Gate 3a underkändes 3 gånger i rad.');
           process.exit(1);
         }
-        const recoveryStartAnchor = `${enrichedFas2Anchor}\n\nBEFINTLIGT TEST:\n${fs.existsSync(transientTestFullPath) ? fs.readFileSync(transientTestFullPath, 'utf-8') : ''}`;
-        const recoveryPrompt = `Gate 3a underkände testet!\nFELLOGG:\n${err.message || String(err)}\nÅtgärda och spara till '${transientTestFile}' utan vi.fn()/vi.spyOn() eller tautologier.`;
+        const recoveryStartAnchor = `${testStageAnchor}\n\nBEFINTLIGT TEST:\n${fs.existsSync(transientTestFullPath) ? fs.readFileSync(transientTestFullPath, 'utf-8') : ''}`;
+        const recoveryPrompt = buildGate3aRecoveryPrompt(transientTestFile, err.message || String(err));
         await runMicroChannel(ai, modelName, 'Att vända om', recoveryPrompt, recoveryStartAnchor, systemInstruction, codegenTools, executeTestOnlyTools, {
           requireMutation: true,
           maxTurns: 5,
@@ -162,7 +172,7 @@ export async function korFas2Loop(
       }
     }
 
-    await granskaOchLagaTransientTest({ ai, startAnchor: enrichedFas2Anchor, systemInstruction, codegenTools, executeTestOnlyTools, transientTestFile, transientTestFullPath, requiredFiles: getRequiredFiles(startAnchor, isMaint, targetDomain), reqCallsFlag, minTestsFlag });
+    await granskaOchLagaTransientTest({ ai, startAnchor: testStageAnchor, systemInstruction, codegenTools, executeTestOnlyTools, transientTestFile, transientTestFullPath, requiredFiles: getRequiredFiles(startAnchor, isMaint, targetDomain), reqCallsFlag, minTestsFlag });
     console.log('\n🔴 Gate 3a Fail-First: Verifierar att testet fallerar rött (exit 1)...');
     let testFailedAsExpected = false;
     let failFirstOutput = '';

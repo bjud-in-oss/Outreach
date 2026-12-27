@@ -226,13 +226,16 @@ export function getFas2FollowupPrompt(
   targetDomain: string,
   modifiedFiles: string[]
 ): string {
+  const required = getRequiredFiles(ticketPath, isMaint, targetDomain);
+  const done = required.filter(f => modifiedFiles.includes(f));
+  const doneNote = done.length > 0 ? `\n✅ Redan uppdaterade (patcha EJ igen): ${done.join(', ')}` : '';
   const missing = getMissingFiles(ticketPath, isMaint, targetDomain);
   if (missing.length > 0) {
-    return `⚠️ Följande källkodsfiler från kontraktet saknas fortfarande på disk:\n${missing.map(f => `- ${f}`).join('\n')}\nDu MÅSTE använda 'save_code' för att skapa och spara dessa filer innan bygget kan gå vidare!`;
+    return `⚠️ Följande källkodsfiler från kontraktet saknas fortfarande på disk:\n${missing.map(f => `- ${f}`).join('\n')}${doneNote}\nDu MÅSTE använda 'save_code' för att skapa och spara dessa filer innan bygget kan gå vidare!`;
   }
-  const untouched = getRequiredFiles(ticketPath, isMaint, targetDomain).filter(f => !modifiedFiles.includes(f));
+  const untouched = required.filter(f => !modifiedFiles.includes(f));
   if (untouched.length > 0) {
-     return `⚠️ Följande källkodsfiler från kontraktet har inte ändrats:\n${untouched.map(f => `- ${f}`).join('\n')}\nDu MÅSTE använda 'apply_patch' eller 'save_code' för att uppdatera dessa filer!`;
+    return `⚠️ Följande källkodsfiler från kontraktet har inte ändrats:\n${untouched.map(f => `- ${f}`).join('\n')}${doneNote}\nDu MÅSTE använda 'apply_patch' eller 'save_code' för att uppdatera enbart de återstående filerna!`;
   }
   return `Du har genomfört inspektion. Slutför nu uppdraget omedelbart! Använd 'apply_patch' för att uppdatera befintliga filer, eller 'save_code' om du skapar en helt ny fil.`;
 }
