@@ -674,6 +674,7 @@
         "runInMemoryTypeCheck",
         "runLiveSessionTurn",
         "shouldResetIdleTimer",
+        "skapaAdr019DodlagesVakt",
         "skapaAvsiktsport",
         "skapaBesiktningsport",
         "skapaBidiLiveAdapter",
@@ -685,7 +686,8 @@
         "skapaProvningsport",
         "skapaStegExekverare",
         "uppdateraStagnationsVakt",
-        "validateCodeSyntax"
+        "validateCodeSyntax",
+        "valideraCykelRollback"
       ],
       "types": [
         "AlibiInspectOptions",
@@ -705,6 +707,7 @@
         "ConstructionInspectResult",
         "ConstructionViolation",
         "ConstructionViolationRule",
+        "CykelRollbackPort",
         "FilInspekterare",
         "FilInspektion",
         "FilKrav",
@@ -739,7 +742,8 @@
         "TestExekverare",
         "TestKorselResultat",
         "ThinkingLevel",
-        "TypeCheckDiagnostic"
+        "TypeCheckDiagnostic",
+        "YttreOmvandelseOptions"
       ]
     },
     "telemetry": {
