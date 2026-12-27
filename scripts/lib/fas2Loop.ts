@@ -6,6 +6,7 @@ import { execCaptured } from './shellAndBackup.js';
 import { getRequiredFiles, extractErrorSignature } from './ticketAndAnchor.js';
 import { planContextBatches } from './contextBatcher.js';
 import { hanteraFas2TestFel, RecoveryState, korMaintValidering } from './fas2Recovery.js';
+import { granskaOchLagaTransientTest } from './fas2TestReview.js';
 
 export function createAdr019DeadlockTracker(executeTool: (name: string, args: any) => string) {
   let adr019Rejected = false;
@@ -161,6 +162,7 @@ export async function korFas2Loop(
       }
     }
 
+    await granskaOchLagaTransientTest({ ai, startAnchor: enrichedFas2Anchor, systemInstruction, codegenTools, executeTestOnlyTools, transientTestFile, transientTestFullPath, requiredFiles: getRequiredFiles(startAnchor, isMaint, targetDomain), reqCallsFlag, minTestsFlag });
     console.log('\n🔴 Gate 3a Fail-First: Verifierar att testet fallerar rött (exit 1)...');
     let testFailedAsExpected = false;
     let failFirstOutput = '';
