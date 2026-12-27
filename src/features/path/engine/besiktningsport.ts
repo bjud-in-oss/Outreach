@@ -24,130 +24,140 @@ export function tolkaBesiktningsVal(raaSvar: string): { val: BesiktningsVal | 'F
   return { val: 'FRAGA', raaText: raaSvar };
 }
 
+function truncateResult(text: string, maxTecken: number): string {
+  if (text.length <= maxTecken) return text;
+  const suffix = '... [TRUNKERAD]';
+  const tillgangligt = Math.max(0, maxTecken - suffix.length);
+  return text.substring(0, tillgangligt) + suffix;
+}
+
 export function extraheraBesiktningsFelrubriker(rawLog: string, maxTecken = 1600): string {
   if (!rawLog) return '';
 
-  const linjer = rawLog.split('\n');
-  const godkandaPrefix = ['✓', '✔', 'PASS ', 'PASS:'];
+  const ansRegex = /\x1b\[[0-9;]*[a-zA-Z]/g;
+  const linjer = rawLog.split('\n').map(l => l.replace(ansRegex, ''));
 
-  // Matchar felrubriker
   const felMarkorer = [
     'FAIL', 'AssertionError', 'TestingLibraryElementError', 
     'Unable to find', 'Expected:', 'Received:', 'TypeError:', 
     'SyntaxError:', 'ReferenceError:', 'error TS', '❯'
   ];
 
+  const hasErrorMarker = linjer.some(rad => {
+    const trimmed = rad.trim();
+    return felMarkorer.some(m => trimmed.includes(m));
+  });
+
   const bevaradeLinjer: string[] = [];
 
-  for (let i = 0; i < linjer.length; i++) {
-    const rad = linjer[i];
-    const strippad = rad.replace(/\u001b\[[0-9]{1,2}(;[0-9]{1,2})?m/g, '').trim();
+  if (hasErrorMarker) {
+    let prevWasDomTrigger = false;
+    for (const rad of linjer) {
+      const trimmed = rad.trim();
+      const arFel = felMarkorer.some(m => trimmed.includes(m));
 
-    if (!strippad) {
-      bevaradeLinjer.push(rad);
-      continue;
-    }
-
-    // Filtrera bort godkända rader
-    if (godkandaPrefix.some(p => strippad.startsWith(p))) {
-      continue;
-    }
-
-    // Kolla om rad är felrubrik / felmarkör
-    const arFel = felMarkorer.some(m => strippad.includes(m));
-    if (arFel) {
-      bevaradeLinjer.push(rad);
-      continue;
-    }
-
-    // Bevara även första korta HTML/DOM-raden (<...>, max 160 tecken) direkt efter TestingLibraryElementError/Unable to find
-    if (i > 0) {
-      const foregaendeRad = linjer[i - 1].replace(/\u001b\[[0-9]{1,2}(;[0-9]{1,2})?m/g, '').trim();
-      if ((foregaendeRad.includes('TestingLibraryElementError') || foregaendeRad.includes('Unable to find')) && 
-          strippad.startsWith('<') && strippad.endsWith('>') && strippad.length <= 160) {
+      if (arFel) {
         bevaradeLinjer.push(rad);
+        prevWasDomTrigger = trimmed.includes('TestingLibraryElementError') || trimmed.includes('Unable to find');
         continue;
       }
-    }
 
-    // Om inga felrubriker finns (eller raden inte klassats som fel), bevara oklassificerad text
-    bevaradeLinjer.push(rad);
+      if (prevWasDomTrigger && trimmed.startsWith('<') && trimmed.endsWith('>') && trimmed.length <= 160) {
+        bevaradeLinjer.push(rad);
+        prevWasDomTrigger = false;
+        continue;
+      }
+
+      prevWasDomTrigger = false;
+    }
+  } else {
+    return truncateResult(linjer.join('\n'), maxTecken);
   }
 
   const resultatStr = bevaradeLinjer.join('\n');
-  if (resultatStr.length <= maxTecken) {
-    return resultatStr;
-  }
-
-  const suffix = '... [TRUNKERAD]';
-  const tillgangligt = maxTecken - suffix.length;
-  return resultatStr.substring(0, tillgangligt) + suffix;
+  return truncateResult(resultatStr, maxTecken);
 }
 
 export function harledDiffOchCommitFiler(biljettText: string, extraFiler?: string[]): string[] {
+  const basFiler = ['doc/TICKETS.md'];
   if (!biljettText) {
-    const bas = ['doc/TICKETS.md'];
-    return extraFiler ? Array.from(new Set([...extraFiler, ...bas])) : bas;
+    return extraFiler ? Array.from(new Set([...extraFiler, ...basFiler])) : basFiler;
   }
 
+  const validExts = ['js', 'ts', 'html', 'css', 'json', 'webmanifest', 'svg', 'md', 'jsx', 'tsx'];
   const rader = biljettText.split('\n');
   const hittadeFiler: string[] = [];
   let iMalfilerSeccion = false;
 
-  const forbidden = ['.git', '.env', 'node_modules'];
-  const regexFilEndelse = /\b[a-zA-Z0-9_\-/]+\.(js|ts|html|css|json|webmanifest|svg|md|jsx|tsx)\b/gi;
+  function parseLineTokens(lineStr: string): string[] {
+    const rawTokens = lineStr.split(/[\s,;]+/).filter(Boolean);
+    const valid: string[] = [];
 
-  for (let rad of rader) {
+    for (const raw of rawTokens) {
+      let cleaned = raw.replace(/^[-*`'"]+|[-*`'"]+$/g, '').replace(/[\.,;:`'"]+$/, '');
+      cleaned = cleaned.replace(/\\/g, '/').replace(/^\.\//, '');
+
+      if (
+        cleaned.includes('..') || 
+        cleaned.startsWith('/') || 
+        cleaned.includes('.git') || 
+        cleaned.includes('.env') || 
+        cleaned.includes('node_modules')
+      ) {
+        continue;
+      }
+
+      if (validExts.some(ext => cleaned.toLowerCase().endsWith('.' + ext))) {
+        valid.push(cleaned);
+      }
+    }
+    return valid;
+  }
+
+  for (let i = 0; i < rader.length; i++) {
+    const rad = rader[i];
     const trimmed = rad.trim();
 
-    if (trimmed.includes('Målfiler')) {
-      iMalfilerSeccion = true;
-      continue;
-    }
+    if (!iMalfilerSeccion) {
+      const idx = trimmed.indexOf('Målfiler');
+      if (idx !== -1) {
+        const afterMålfiler = rad.substring(idx + 8);
+        const tokens = parseLineTokens(afterMålfiler);
 
-    if (iMalfilerSeccion) {
-      // "avbryt vid tomrad/##/**"
+        if (tokens.length > 0) {
+          for (const tk of tokens) {
+            if (!hittadeFiler.includes(tk)) hittadeFiler.push(tk);
+          }
+          break;
+        } else {
+          iMalfilerSeccion = true;
+        }
+      }
+    } else {
       if (!trimmed || trimmed.startsWith('##') || trimmed.startsWith('**')) {
         break;
       }
-
-      const matchningar = trimmed.match(regexFilEndelse);
-      if (matchningar) {
-        for (let match of matchningar) {
-          // Normalisera \ och inledande ./
-          let normaliserad = match.replace(/\\/g, '/').replace(/^\.\//, '');
-
-          // spärra .., absoluta sökvägar, .git, .env och node_modules
-          if (normaliserad.startsWith('..') || normaliserad.startsWith('/') || forbidden.some(f => normaliserad.includes(f))) {
-            continue;
-          }
-
-          if (normaliserad.length > 0 && !hittadeFiler.includes(normaliserad)) {
-            hittadeFiler.push(normaliserad);
-          }
-        }
+      const tokens = parseLineTokens(rad);
+      for (const tk of tokens) {
+        if (!hittadeFiler.includes(tk)) hittadeFiler.push(tk);
       }
     }
   }
 
-  const basFiler = ['doc/TICKETS.md'];
-  const allaFilkandidater = [...hittadeFiler, ...(extraFiler || []), ...basFiler];
-
-  // Dedup behåller ordning och filtrerar bort otillåtna
-  const filtreradUnik = Array.from(new Set(allaFilkandidater)).filter(f => 
-    !f.startsWith('..') && 
+  const alla = [...hittadeFiler, ...(extraFiler || []), ...basFiler];
+  return Array.from(new Set(alla)).filter(f => 
+    !f.includes('..') && 
     !f.startsWith('/') && 
-    !forbidden.some(forb => f.includes(forb))
+    !f.includes('.git') && 
+    !f.includes('.env') && 
+    !f.includes('node_modules')
   );
-
-  return filtreradUnik;
 }
 
 export function skapaBesiktningsport(options: BesiktningsportOptions): Port {
   BesiktningsportOptionsSchema.parse(options);
 
   return async (kontext: PathContext): Promise<PortResult> => {
-    // (1) await options.inspekterare(kontext)
     const resultat = await options.inspekterare(kontext);
     
     if (!resultat.godkand) {
@@ -158,23 +168,21 @@ export function skapaBesiktningsport(options: BesiktningsportOptions): Port {
       };
     }
 
-    // (2) Om options.bevisGranskare finns
     if (options.bevisGranskare) {
       const bevisResultat = await options.bevisGranskare(kontext);
       if (bevisResultat.harBrist === true) {
-        // anropa ALDRIG prompter
         const kritikFil = bevisResultat.filnamn ? ` fil ${bevisResultat.filnamn}` : '';
-        const kritikRad = bevisResultat.radnummer ? `:rad ${bevisResultat.radnummer}` : '';
-        const kritikText = (bevisResultat.slutligKritik && bevisResultat.slutligKritik.kritikText) ? ` (${bevisResultat.slutligKritik.kritikText})` : '';
+        const kritikRad = bevisResultat.radnummer !== undefined ? `:rad ${bevisResultat.radnummer}` : '';
+        const kritikTextVal = bevisResultat.slutligKritik?.kritikText || bevisResultat.kritikText;
+        const kritikTextStr = kritikTextVal ? ` (${kritikTextVal})` : '';
         return { 
           oppnad: false, 
           omvandelseKrav: 'FAS3_BRIST_STOPP', 
-          orsak: `Fas 3 Brist hittad i${kritikFil}${kritikRad}${kritikText}` 
+          orsak: `Fas 3 Brist hittad i${kritikFil}${kritikRad}${kritikTextStr}` 
         };
       }
     }
 
-    // (3) Om options.prompter finns
     if (options.prompter) {
       const diffFiler = harledDiffOchCommitFiler(options.biljettText || '', options.extraFiler);
       const diffBeskrivning = diffFiler.length > 0 ? `\nHärledda diff-kriterier och commit-filer: ${diffFiler.join(', ')}` : '';
@@ -205,13 +213,11 @@ export function skapaBesiktningsport(options: BesiktningsportOptions): Port {
             rundor++;
             continue;
           } else {
-            // Om ingen fragaOmDiff finns, tolka fritext som osäkert och kräv justering
             return { oppnad: false, omvandelseKrav: 'JUSTERA_BESIKTNING' };
           }
         }
       }
 
-      // Om max rundor nås utan godkännande
       return { oppnad: false, omvandelseKrav: 'JUSTERA_BESIKTNING' };
     }
 
