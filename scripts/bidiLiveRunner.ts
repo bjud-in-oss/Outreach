@@ -5,6 +5,7 @@ import {
   isQuota1011Close,
   shouldResetIdleTimer,
   shouldResetReconnectAttempts,
+  stripLiveControlTags,
 } from './lib/liveModelPolicy.js';
 
 export interface BidiRunnerConfig {
@@ -136,12 +137,12 @@ export class BidiLiveSession {
 
               if (isBackgroundReasoning) {
                 clearTimeout(this.idleTimer);
-              } else if (shouldResetIdleTimer(msg, delta) && this.accumulatedText.trim().length > 0 && this.currentResolver) {
+              } else if (shouldResetIdleTimer(msg, delta) && stripLiveControlTags(this.accumulatedText).trim().length > 0 && this.currentResolver) {
                 clearTimeout(this.idleTimer);
                 this.idleTimer = setTimeout(() => {
                   if (this.currentResolver) {
                     console.log('\n   🏁 [VÄNDA SLUTFÖRD VIA STRÖMTYSTNAD]');
-                    const r = this.currentResolver, o = this.accumulatedText.trim();
+                    const r = this.currentResolver, o = stripLiveControlTags(this.accumulatedText).trim();
                     this.currentResolver = null; this.currentRejecter = null; this.pendingText = null; this.accumulatedText = ''; r(o);
                   }
                 }, msg.serverContent?.generationComplete ? 3000 : 12000);
@@ -177,7 +178,7 @@ export class BidiLiveSession {
 
               if (turnIsDone && this.currentResolver) {
                 console.log('\n   🏁 [VÄNDA SLUTFÖRD]');
-                const res = this.currentResolver, text = this.accumulatedText.trim();
+                const res = this.currentResolver, text = stripLiveControlTags(this.accumulatedText).trim();
                 this.currentResolver = null; this.currentRejecter = null; this.pendingText = null; this.accumulatedText = '';
                 res(text);
               }

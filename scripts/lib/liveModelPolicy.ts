@@ -57,3 +57,7 @@ export function shouldResetReconnectAttempts(msg: any, delta = ''): boolean {
   if (Boolean(msg?.toolCall?.functionCalls?.length)) return true;
   return false;
 }
+
+export function stripLiveControlTags(text: string): string {
+  return (text || '').replace(/<\/?s>|<ctrl\d+>/gi, '');
+}

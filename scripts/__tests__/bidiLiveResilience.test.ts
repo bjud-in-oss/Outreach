@@ -5,6 +5,7 @@ import {
   shouldResetIdleTimer,
   shouldResetReconnectAttempts,
   resetLiveModelFallback,
+  stripLiveControlTags,
 } from '../lib/liveModelPolicy.js';
 import { BidiLiveSession } from '../bidiLiveRunner.js';
 
@@ -162,10 +163,11 @@ describe('BidiLiveResilience', () => {
         onMsg = callbacks.onmessage;
         setTimeout(() => callbacks.onopen?.(), 5);
         return { sendClientContent: () => setTimeout(() => onMsg({
-          serverContent: { outputTranscription: { text: 'Hej' }, turnComplete: true },
+          serverContent: { outputTranscription: { text: 'Hej</s>' }, turnComplete: true },
         }), 5), close: () => {} };
       } } };
       const s = new BidiLiveSession({ ai: mockAi as any, model: 'gemini-live-1', systemInstruction: 't' });
+      expect(stripLiveControlTags('INGEN</s><ctrl46>')).toBe('INGEN');
       expect(await s.send('ping')).toBe('Hej');
       s.close();
     });

@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { BidiLiveSession } from '../bidiLiveRunner.js';
+import { stripLiveControlTags } from './liveModelPolicy.js';
 
 const ROOT_DIR = process.cwd();
 
@@ -54,7 +55,7 @@ export function buildFas3ReviewContext(
 }
 
 export function shouldRecordFas3Critique(kritikText: string): boolean {
-  const clean = (kritikText || '').trim();
+  const clean = stripLiveControlTags(kritikText || '').trim();
   if (!clean) return false;
   if (/^\s*(?:status:\s*)?ingen(?:\s+(?:konstruktiv\s+)?kritik)?[\s.!]*$/im.test(clean)) return false;
   if (/^\s*(?:status:\s*)?ingen(?:\s+(?:konstruktiv\s+)?kritik)?[.!]+(?:\s|$)/i.test(clean)) return false;
