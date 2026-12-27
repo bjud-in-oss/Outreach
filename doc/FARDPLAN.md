@@ -384,3 +384,6 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 <!-- KANDIDATLISTA_STEG2 -->
 ###### Kandidatlista inför nästa etappgallring (Steg 1 -> Steg 2)
 * *(Tom efter gallringen 2026-12-24 efter TCK-072B3 — lägg nya skördade motorbrister här som 1 rad med [+1] vid upprepning.)*
+- **[2026-12-27 | TCK-082] Bekräftad Fas 3-brist stoppar försegling:** När `korBevisbaseradGranskning` returnerar `harBrist: true` ska `besiktningsport.ts` stänga porten före `VERIFIED`/commit (bevisat i `ce6b233`; negativt Factory TDD-test).
+- **[2026-12-27 | kandidat] Diff-scopad `as any`-spärr i produktionskod:** Förhindra nya `as any`-fuskpatchar i `constructionInspector.ts` utan falsklarm på historiska brownfield-rader (bevisat i `ce6b233` `metaReflection.ts:147`).
+- **[+1 2026-12-27]** `+1` på `TCK-067` (`TESTBUGG_ATEROPPNA_PROVNINGSPORT`, bevisat i `TCK-066` & `ce6b233`) och `+1` på Brosteg D (`provningsport.ts` in-memory typkoll i Steg 3a).
