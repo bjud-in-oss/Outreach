@@ -57,6 +57,7 @@ export function shouldRecordFas3Critique(kritikText: string): boolean {
   const clean = (kritikText || '').trim();
   if (!clean) return false;
   if (/^\s*(?:status:\s*)?ingen(?:\s+(?:konstruktiv\s+)?kritik)?[\s.!]*$/im.test(clean)) return false;
+  if (/^\s*(?:status:\s*)?ingen(?:\s+(?:konstruktiv\s+)?kritik)?[.!]+(?:\s|$)/i.test(clean)) return false;
   return true;
 }
 
