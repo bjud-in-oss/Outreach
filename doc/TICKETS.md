@@ -149,6 +149,7 @@
 - [x] **TCK-069A2** (VERIFIED): Slutför Zod SSOT-typer, import/re-export i types.ts och nodvalidering i PathRecipeSchema -> Se `doc/.TICKETS/TCK-069A2.md`
 - [x] **TCK-069A** (VERIFIED): Enhetlig Zod SSOT och anropsbara funktionskontrakt i pathSchema.ts och types.ts -> Se `doc/.TICKETS/TCK-069A.md`
 - [x] **TCK-068** (VERIFIED): Uppgradera z.record till två argument (Zod v4-kompatibilitet) i a2uiSchema.ts -> Se `doc/.TICKETS/TCK-068.md`
+- [x] **TCK-067A** (VERIFIED): 2-sessioners 5-Varför-tratt, TESTBUGG-vakt och retry-ankare i outerReconciliation.ts -> Se `doc/.TICKETS/TCK-067A.md`
 - [ ] **TCK-067** (READY): Delad 2-prompts 5-Varför-tratt i outerReconciliation.ts och MAINT-besiktning i pathOrchestrator.ts (Del 2/2) -> Se `doc/.TICKETS/TCK-067.md`
 - [x] **TCK-066B** (VERIFIED): Webbläsarren PROCESS_IMPROVEMENTS-läsare och 3-vägs triagerare -> Se `doc/.TICKETS/TCK-066B.md`
 - [x] **TCK-066A** (VERIFIED): Tömd papperskorg och 2-stegs bevisbaserad granskning i metaReflection.ts -> Se `doc/.TICKETS/TCK-066A.md`

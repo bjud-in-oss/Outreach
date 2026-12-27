@@ -63,6 +63,9 @@ Detta dokument är motorns aktiva liggare för processlärdomar, identifierad fr
 ## 2. Köade Batch-förbättringar
 
 
+* Kodraderna i `outerReconciliation.ts` bekräftar bristen. I filen `src/features/path/engine/outerReconciliation.ts` på rad 112 och 113 kontrollerar funktionen `uppdateraStagnationsVakt` bara om felloggen innehåller "ms" för att öka `stagnantCount`, i stället för att jämföra om den normaliserade signaturen är identisk med `lastErrorSig`.
+
+Detta bryter mot kontraktets krav på att nollställa räknaren vid ny felsignatur och sätta `stagnant: true` först på den tredje identiska signaturen i rad.
 ## 3. Avvisade & Vederlagda Förslag
 * [AVVISAD_FELAKTIG 2026-12-26] Avklippt Fas 3-larm i TCK-063B3 mot tck-063b3-konstruktionsport.test.tsx:41 om oppnad: true för .js-fil: kontraktet krävde uttryckligen att .js exkluderas ur runInMemoryTypeCheck och öppnar porten (verkligt litet bifynd på samma rad var oavvaktad .then()-Promise i synkron it()).
 * [AVVISAD_FELAKTIG 2026-12-26] Spekulativt Fas 3-larm i TCK-080C3 om monolitiskt "trestegsfilter i RAM" i provningsport.ts (före Fas 3-diffkontexten): filtret är redan modulärt uppdelat i inMemoryTypeCheck.ts + alibiInspector.ts (132/250 rader i provningsport.ts).
