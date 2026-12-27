@@ -19,3 +19,4 @@ export * from './engine/bidiLiveModelPolicy';
 export * from './engine/ticketParser';
 export * from './engine/inMemoryTypeCheck';
 export * from './engine/constructionInspector';
+export * from './engine/processMemoryParser';
