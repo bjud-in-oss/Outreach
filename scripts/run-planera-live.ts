@@ -9,7 +9,7 @@ import { exekveraFas1Sweep } from './lib/fas1Sweep.js';
 import { korFas2Loop } from './lib/fas2Loop.js';
 import { resolvePhaseModel } from './lib/liveModelPolicy.js';
 import { codegenTools, createFas2ToolExecutor, isFas2Complete, getFas2FollowupPrompt } from './lib/fas2Tooling.js';
-import { konsolideraTest, synkaDomanBarrel, uppdateraFeatureIndex, uppdateraBiljettstatus, hanteraTrepunktsbesiktning, genomforGitCommitPush, saneraSkordadLegacy, korFas3Granskning, shouldRecordFas3Critique } from './lib/fas3Consolidation.js';
+import { konsolideraTest, synkaDomanBarrel, uppdateraFeatureIndex, uppdateraBiljettstatus, hanteraTrepunktsbesiktning, genomforGitCommitPush, saneraSkordadLegacy, korFas3Granskning, exekveraForseglingsGrind } from './lib/fas3Consolidation.js';
 import { getCompactTicketWindow, validateTicketScope } from './lib/ticketAndAnchor.js';
 
 const ROOT_DIR = process.cwd();
@@ -159,13 +159,13 @@ async function main() {
   }
 
   execSync('pnpm verify', { stdio: 'inherit', cwd: ROOT_DIR });
-  uppdateraBiljettstatus(ticketId);
   if (!isMaint) saneraSkordadLegacy(ticketPath);
 
+  let kritikText = '';
   if (!process.argv.includes('--kritik-iter')) {
     let reviewDiff = '';
     try { execSync('git add -N -- src/ scripts/ 2>/dev/null || true', { cwd: ROOT_DIR }); reviewDiff = execSync('git diff -- src/ scripts/', { encoding: 'utf-8', cwd: ROOT_DIR }); execSync('git reset -q HEAD -- src/ scripts/ 2>/dev/null || true', { cwd: ROOT_DIR }); } catch (e: any) { console.warn('⚠️ [FAS 3 DIFF]:', e?.message || e); }
-    const kritikText = await korFas3Granskning(ai, CHAT_MODEL, ticketId, targetDomain, modifiedFiles, {
+    kritikText = await korFas3Granskning(ai, CHAT_MODEL, ticketId, targetDomain, modifiedFiles, {
       ticketText: ticketPrompt,
       gitDiff: reviewDiff,
       testFilePath: consolidatedTestFile,
@@ -173,16 +173,17 @@ async function main() {
       fas2Reversals: fas2Metrics.reversals,
       featureIndexText: getFeatureIndexText(targetDomain),
     }, ROOT_DIR);
-    if (shouldRecordFas3Critique(kritikText)) {
-      hanteraKonstruktivKritik(kritikText, IMPROVEMENTS_PATH);
-    }
   }
 
-  if (isMaint) {
-    await hanteraTrepunktsbesiktning(ticketId, ai, systemInstruction);
-  }
-
-  genomforGitCommitPush(isMaint, ticketId, targetDomain);
+  await exekveraForseglingsGrind({
+    ticketId,
+    kritikText,
+    isMaint,
+    recordCritique: (k) => hanteraKonstruktivKritik(k, IMPROVEMENTS_PATH),
+    runMaintInspection: () => hanteraTrepunktsbesiktning(ticketId, ai, systemInstruction),
+    markVerified: uppdateraBiljettstatus,
+    commitAndPush: () => genomforGitCommitPush(isMaint, ticketId, targetDomain),
+  });
   try { execSync('node scripts/export-repomix.js', { stdio: 'inherit', cwd: ROOT_DIR }); } catch (e: any) { console.warn('⚠️ [REPOMIX]:', e?.message || e); }
 }
 

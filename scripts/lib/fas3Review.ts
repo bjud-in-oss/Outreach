@@ -99,3 +99,30 @@ export async function korFas3Granskning(
   const codeContext = buildNumberedCodeSections(modifiedFiles, rootDir, extras.testFilePath).join('\n\n');
   return ask(buildBroadFas3ReviewInstruction(), buildBroadFas3ReviewContext(ticketId, narrow, targetDomain, rootDir, { ...extras, codeContext }));
 }
+
+export function assertFas3NoConfirmedDefect(kritikText: string, ticketId: string): void {
+  if (!shouldRecordFas3Critique(kritikText)) return;
+  throw new Error(
+    `FAS3_BRIST_STOPP (${ticketId}): Bekräftad Fas 3-brist stoppar VERIFIED och git push. Syna felet eller kör med --kritik-iter vid medvetet undantag:\n${kritikText.trim().slice(0, 600)}`
+  );
+}
+
+export async function exekveraForseglingsGrind(params: {
+  ticketId: string;
+  kritikText?: string;
+  isMaint: boolean;
+  recordCritique?: (kritik: string) => void;
+  runMaintInspection?: () => Promise<void>;
+  markVerified: (ticketId: string) => void;
+  commitAndPush: () => void;
+}): Promise<void> {
+  if (params.kritikText && shouldRecordFas3Critique(params.kritikText)) {
+    params.recordCritique?.(params.kritikText);
+    assertFas3NoConfirmedDefect(params.kritikText, params.ticketId);
+  }
+  if (params.isMaint && params.runMaintInspection) {
+    await params.runMaintInspection();
+  }
+  params.markVerified(params.ticketId);
+  params.commitAndPush();
+}

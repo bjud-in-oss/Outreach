@@ -190,4 +190,4 @@ export function genomforGitCommitPush(isMaint: boolean, ticketId: string, target
 }
 
 export type { Fas3ReviewExtras } from './fas3Review.js';
-export { buildFas3ReviewInstruction, buildFas3ReviewContext, shouldRecordFas3Critique, createFas3ReviewSessionConfig, shouldRunBroadFas3Review, buildBroadFas3ReviewInstruction, buildBroadFas3ReviewContext, korFas3Granskning } from './fas3Review.js';
+export { buildFas3ReviewInstruction, buildFas3ReviewContext, shouldRecordFas3Critique, createFas3ReviewSessionConfig, shouldRunBroadFas3Review, buildBroadFas3ReviewInstruction, buildBroadFas3ReviewContext, korFas3Granskning, assertFas3NoConfirmedDefect, exekveraForseglingsGrind } from './fas3Review.js';
