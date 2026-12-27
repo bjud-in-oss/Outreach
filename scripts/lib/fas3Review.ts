@@ -69,7 +69,7 @@ export function shouldRunBroadFas3Review(narrowResult: string, _fas2Retries = 0,
   return shouldRecordFas3Critique(narrowResult);
 }
 export function buildBroadFas3ReviewInstruction(): string {
-  return 'Du agerar som Att förlikas (bred faktakontroll). Pröva Steg 1-bristen rad för rad mot den radnumrerade koden, biljettkontraktet och ADR-rubrikerna nedan. Behåll och förtydliga bristen (med exakt filnamn och radnummer) om kodraderna bekräftar den. Svara ENBART exakt INGEN om du kan motbevisa Steg 1 som ett falsklarm med stöd av exakta radnummer i koden eller kontraktet.';
+  return 'Du agerar som Att förlikas (bred faktakontroll). Pröva Steg 1-bristen rad för rad mot den radnumrerade koden, biljettkontraktet och ADR-rubrikerna nedan. Spåra alltid anropade hjälpfunktioner (t.ex. loopar i flush/hjälpare) innan du bekräftar trunkering eller brist. Behåll och förtydliga bristen (med exakt filnamn och radnummer) om kodraderna bekräftar den. Svara ENBART exakt INGEN om du kan motbevisa Steg 1 som ett falsklarm med stöd av exakta radnummer i koden eller kontraktet.';
 }
 export function buildBroadFas3ReviewContext(
   ticketId: string, narrowCritique: string, targetDomain: string, rootDir: string = ROOT_DIR,

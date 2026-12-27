@@ -132,6 +132,7 @@ describe('Factory TDD: Fas 3 komplett granskningskontext', () => {
     expect(broadInstr).toMatch(/motbevisa/i);
     expect(broadInstr).toMatch(/radnummer/i);
     expect(broadInstr).toContain('INGEN');
+    expect(broadInstr).toMatch(/hjälpfunktion/i);
 
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'fas3-broad-'));
     try {

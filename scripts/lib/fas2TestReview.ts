@@ -68,7 +68,8 @@ export function buildPreFailFirstTestReviewInstruction(): string {
     '2. Testdata som strider mot kontraktet (t.ex. olika feltexter som förväntas ge identisk signatur).',
     '3. Bräckliga skiftlägeskänsliga .toContain()-kontroller på fri prosa som inte är ordagrant citerad i kontraktet (bör använda skiftlägesokänslig regex).',
     '4. Påhittade metoder/fält på orörda grannkontrakt.',
-    'Klaga ALDRIG på att nya målfiler, nya exporter eller nya delta-fält saknas ännu (avsiktligt Fail-First).',
+    '5. Saknad negativ/kontrast-assertion som uttryckligen krävs i Mekanisk Acceptans (t.ex. saknad .not.toContain() för filter/ANSI-strippning eller förbjuden sökväg lagd utanför testad sektion).',
+    'Klaga ALDRIG på stil, extra hjälpfall eller att nya målfiler, nya exporter eller nya delta-fält saknas ännu (avsiktligt Fail-First).',
     'Om testfilen är logiskt konsekvent mot kontraktet, svara ENBART exakt: INGEN',
   ].join(' ');
 }
@@ -87,6 +88,10 @@ export function buildPreFailFirstTestReviewContext(
     tsc.advisoryWarnings.length ? `--- TS-VARNINGAR (PRÖVA MOT BILJETTENS DELTA) ---\n${tsc.advisoryWarnings.slice(0, 15).join('\n')}` : '',
     `--- TRANSIENT TESTFIL: ${testFilePath} ---\n${numbered}`,
   ].filter(Boolean).join('\n\n');
+}
+
+export function buildPreFailFirstRepairPrompt(transientTestFile: string, findings: string): string {
+  return `ADR-019: Rör ALDRIG filer under src/features/ här! Laga ENBART följande testbrister i '${transientTestFile}' med apply_patch (behåll testet alibifritt utan vi.fn()/as any):\n\n${findings}`;
 }
 
 export async function granskaOchLagaTransientTest(params: {
@@ -136,7 +141,7 @@ export async function granskaOchLagaTransientTest(params: {
     if (name === 'apply_patch' || name === 'save_code') patched = true;
     return res;
   };
-  const repairPrompt = `Laga ENBART följande testbrister i '${params.transientTestFile}' med apply_patch (behåll testet alibifritt utan vi.fn()/as any):\n\n${findings}`;
+  const repairPrompt = buildPreFailFirstRepairPrompt(params.transientTestFile, findings);
   await runMicroChannel(params.ai, resolvePhaseModel('code'), 'Att vända om', repairPrompt, `${params.startAnchor}\n\nBEFINTLIGT TEST:\n${testCode}`, params.systemInstruction, params.codegenTools, trackedTools, {
     requireMutation: true, maxTurns: 4, onMutationCheck: () => patched,
     getFollowupPrompt: () => `Applicera nu korrigeringen på '${params.transientTestFile}' med apply_patch!`,

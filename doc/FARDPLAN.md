@@ -384,9 +384,7 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 <!-- KANDIDATLISTA_STEG2 -->
 ###### Kandidatlista inför nästa etappgallring (Steg 1 -> Steg 2)
 * *(Tom efter gallringen 2026-12-24 efter TCK-072B3 — lägg nya skördade motorbrister här som 1 rad med [+1] vid upprepning.)*
-- **[2026-12-27 | TCK-082] Bekräftad Fas 3-brist stoppar försegling:** När `korBevisbaseradGranskning` returnerar `harBrist: true` ska `besiktningsport.ts` stänga porten före `VERIFIED`/commit (bevisat i `ce6b233`; negativt Factory TDD-test).
 - **[2026-12-27 | kandidat] Diff-scopad `as any`-spärr i produktionskod:** Förhindra nya `as any`-fuskpatchar i `constructionInspector.ts` utan falsklarm på historiska brownfield-rader (bevisat i `ce6b233` `metaReflection.ts:147`).
-- **[+1 2026-12-27]** `+1` på `TCK-067` (`TESTBUGG_ATEROPPNA_PROVNINGSPORT`, bevisat i `TCK-066` & `ce6b233`) och `+1` på Brosteg D (`provningsport.ts` in-memory typkoll i Steg 3a).
 
 <!-- SYNC_2026_12_27_PRELOCK_TESTREVIEW -->
 #### Läges- & arkitekturbeslut 2026-12-27 (Förebyggande testgranskning före Fail-First)
@@ -403,3 +401,10 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
   3. **`TCK-082C`** (ny `cycleDraftMaker.ts`): Mellancykel-utkastmakare med 4-valsmeny före kodbygge kopplad till `hybridRag.ts` & `processMemoryParser.ts`.
   4. **`TCK-082D`** (`provningsport.ts` + `pathOrchestrator.ts`): Förebyggande semantisk testgranskning i Prövningsporten + terminalt `AVBRYT`/`OGILTIG_PORT`-snabbstopp i `korPathCykel`.
   5. **`TCK-083`–`TCK-084`** (efter Repomix): Cykelbunden VFS-snapshot-garanti (`skapaSnapshot` före rollback) i `shared/` + `google_drive_sync/` samt verktygsbrygga i `mcp_bridge/`.
+
+<!-- SYNC_2026_12_27_TCK082AB_KLAR -->
+
+###### Lägesuppdatering 2026-12-27 (TCK-082A/A2 & TCK-082B/B2 VERIFIED -> TCK-082C)
+- **Grön baslinje:** 117/117 testfiler (472/472 tester), 123 FSD-filer. `TCK-082A-BESIKTNINGSPORT` + `TCK-082A2-BESIKTNINGSPORT` (`pathSchema.ts` + `besiktningsport.ts`) och `TCK-082B` + `TCK-082B2` (`hybridRag.ts`) är 100 % genuina, VERIFIED och pushade.
+- **Kirurgiska `scripts/`-förfiningar (Factory TDD, ADR-034 hålls nu fryst till Brosteg D):** `gate3aPortFactoryGuard` (`ts.js`), skrivskyddsrubrik före Fail-First + followup-minne (`fas2Loop.ts`, `fas2Tooling.ts`), `Ingen.`-frikännande (`fas3Review.ts`) samt `stripLiveControlTags` mot `</s>`/`<ctrlN>` (`liveModelPolicy.ts`, `bidiLiveRunner.ts`).
+- **Gallrad körordning kvar i Brosteg C (PRUNE 2026-12-27, 0 nya ADR:er):** `TCK-082C` (ny `cycleDraftMaker.ts`) -> `TCK-082D-PROVNINGSPORT` (`provningsport.ts` med skrivskyddsrubrik + punkt 5 negativ täckning, samt `pathOrchestrator.ts` med `AVBRYT`/`OGILTIG_PORT`-snabbstopp) -> `TCK-082E` (`bidiLiveSessionHelper.ts` `stripLiveControlTags` mot `</s>`/`<ctrlN>` + `bidiLiveTurnRunner.ts` `isThinkingActive`-vakt) -> `TCK-083`–`TCK-084` (VFS-snapshot + MCP-brygga efter Repomix).

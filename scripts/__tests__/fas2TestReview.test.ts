@@ -3,6 +3,7 @@ import {
   filterTestTscDiagnostics,
   buildPreFailFirstTestReviewInstruction,
   buildPreFailFirstTestReviewContext,
+  buildPreFailFirstRepairPrompt,
 } from '../lib/fas2TestReview.js';
 
 describe('Factory TDD: Pre-Fail-First testgranskning (fas2TestReview)', () => {
@@ -61,5 +62,14 @@ describe('Factory TDD: Pre-Fail-First testgranskning (fas2TestReview)', () => {
     expect(ctx).toContain('1: it(\'a\', () => {');
     expect(ctx).toContain('2:   expect(x).toBe(1);');
     expect(ctx).toContain('error TS2353');
+  });
+
+  it('4. Punkt 5 fångar saknad negativ täckning utan stil-falsklarm och repairPrompt spärrar src/features/', () => {
+    const instr = buildPreFailFirstTestReviewInstruction();
+    expect(instr).toMatch(/5\..*negativ.*Mekanisk Acceptans/i);
+    expect(instr).toMatch(/Klaga ALDRIG på stil/i);
+    const repair = buildPreFailFirstRepairPrompt('src/__tests__/transient_X.test.ts', 'saknar .not.toContain');
+    expect(repair).toContain('ADR-019');
+    expect(repair).toContain('src/features/');
   });
 });
