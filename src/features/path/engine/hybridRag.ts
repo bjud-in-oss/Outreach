@@ -40,33 +40,45 @@ export function skivaMarkdownTillChunks(s: string, mk: string, maxTecken = 2400)
   const lines = mk.split('\n');
   const chunks: RagChunkInput[] = [];
   let heading: string | undefined;
-  let linesBuf: string[] = [];
+  let textBuf: string = '';
   let idx = 0;
 
-  const flush = () => {
-    if (linesBuf.length === 0) return;
-    const full = linesBuf.join('\n').trim();
-    if (full) {
+  const flush = (content: string) => {
+    const trimmed = content.trimEnd();
+    if (!trimmed) return;
+    let remaining = trimmed;
+    while (remaining.length > 0) {
+      const chunkText = remaining.slice(0, maxTecken);
+      remaining = remaining.slice(maxTecken);
       chunks.push({
         id: `${s}#${idx++}`,
         source: s,
-        text: (full.length > maxTecken ? full.slice(0, maxTecken) : full).trimEnd(),
+        text: chunkText,
         ...(heading ? { heading } : {}),
       });
     }
-    linesBuf = [];
   };
 
   for (const line of lines) {
     const t = line.trim();
-    if (t.startsWith('### ')) { flush(); heading = t.slice(4).trim(); }
-    else if (t.startsWith('## ')) { flush(); heading = t.slice(3).trim(); }
-    else {
-      linesBuf.push(line);
-      if (linesBuf.join('\n').length >= maxTecken) flush();
+    if (t.startsWith('### ')) {
+      if (textBuf) { flush(textBuf); textBuf = ''; }
+      heading = t.slice(4).trim();
+    } else if (t.startsWith('## ')) {
+      if (textBuf) { flush(textBuf); textBuf = ''; }
+      heading = t.slice(3).trim();
+    } else {
+      if (textBuf.length > 0) textBuf += '\n';
+      textBuf += line;
+      if (textBuf.length >= maxTecken) {
+        flush(textBuf);
+        textBuf = '';
+      }
     }
   }
-  flush();
+  if (textBuf) {
+    flush(textBuf);
+  }
   return chunks;
 }
 
@@ -131,13 +143,19 @@ export function skapaHybridRagIndex(opt?: { embeddingProvider?: EmbeddingProvide
   const model = opt?.model || 'gemini-embedding-2', outputDimensionality = opt?.outputDimensionality || 768;
   const provider = opt?.embeddingProvider, cache = opt?.cache || new Map();
   let stored: RagChunkInput[] = [];
+  let senasteSynkFel: string | undefined;
 
   const synkaChunks = async (chunks: RagChunkInput[]) => {
     try { chunks.forEach((c) => RagChunkInputSchema.parse(c)); } catch (err) {
-      return { indexerade: 0, nyBaddade: 0, cacheTraffar: 0, offlineFallback: true, felOrsak: err instanceof Error ? err.message : 'Invalid schema' };
+      const msg = err instanceof Error ? err.message : 'Invalid schema';
+      senasteSynkFel = msg;
+      return { indexerade: 0, nyBaddade: 0, cacheTraffar: 0, offlineFallback: true, felOrsak: msg };
     }
     stored = [...chunks];
-    if (!provider) return { indexerade: chunks.length, nyBaddade: 0, cacheTraffar: 0, offlineFallback: true, felOrsak: 'No provider' };
+    if (!provider) {
+      senasteSynkFel = 'No provider';
+      return { indexerade: chunks.length, nyBaddade: 0, cacheTraffar: 0, offlineFallback: true, felOrsak: 'No provider' };
+    }
     const hashes = await Promise.all(chunks.map((c) => beraknaSha256Hex(c.text)));
     const toEmbedIdx: number[] = [], cacheTraffar = chunks.reduce((acc, _, i) => {
       const e = cache.get(hashes[i]);
@@ -146,7 +164,10 @@ export function skapaHybridRagIndex(opt?: { embeddingProvider?: EmbeddingProvide
       return acc;
     }, 0);
 
-    if (toEmbedIdx.length === 0) return { indexerade: chunks.length, nyBaddade: 0, cacheTraffar, offlineFallback: false };
+    if (toEmbedIdx.length === 0) {
+      senasteSynkFel = undefined;
+      return { indexerade: chunks.length, nyBaddade: 0, cacheTraffar, offlineFallback: false };
+    }
     try {
       const embs = await provider({ model, outputDimensionality, taskType: 'RETRIEVAL_DOCUMENT', texts: toEmbedIdx.map((i) => chunks[i].text) });
       if (embs.length !== toEmbedIdx.length) throw new Error('Mismatched count');
@@ -154,23 +175,38 @@ export function skapaHybridRagIndex(opt?: { embeddingProvider?: EmbeddingProvide
         if (eb.length !== outputDimensionality) throw new Error('Dimension mismatch');
         cache.set(hashes[toEmbedIdx[idx]], { hash: hashes[toEmbedIdx[idx]], embedding: eb, model, outputDimensionality });
       });
+      senasteSynkFel = undefined;
       return { indexerade: chunks.length, nyBaddade: toEmbedIdx.length, cacheTraffar, offlineFallback: false };
     } catch (err: any) {
       const msg = err?.message || String(err);
-      return { indexerade: chunks.length, nyBaddade: 0, cacheTraffar, offlineFallback: true, felOrsak: msg.includes('429') ? '429 Resource exhausted: ' + msg : msg };
+      senasteSynkFel = msg.includes('429') ? '429 Resource exhausted: ' + msg : msg;
+      return { indexerade: chunks.length, nyBaddade: 0, cacheTraffar, offlineFallback: true, felOrsak: senasteSynkFel };
     }
   };
 
   const sok = async (query: string, topK = 5) => {
     const bm25 = sokBm25(stored, query, topK);
+    const hashes = await Promise.all(stored.map((c) => beraknaSha256Hex(c.text)));
+    const validVectorIndices: number[] = [];
+    stored.forEach((_, i) => {
+      const e = cache.get(hashes[i]);
+      if (e && e.model === model && e.outputDimensionality === outputDimensionality && e.embedding.length === outputDimensionality) {
+        validVectorIndices.push(i);
+      }
+    });
+
+    if (validVectorIndices.length === 0) {
+      return { traffar: bm25, lage: 'bm25_fallback' as const, felOrsak: senasteSynkFel || 'Inga cachade vektorer' };
+    }
+
     if (!provider) return { traffar: bm25, lage: 'bm25_fallback' as const, felOrsak: 'Missing provider' };
     try {
       const qEmbs = await provider({ model, outputDimensionality, taskType: 'RETRIEVAL_QUERY', texts: [query] });
       if (!qEmbs || qEmbs.length === 0) return { traffar: bm25, lage: 'bm25_fallback' as const, felOrsak: 'Empty query embeddings' };
       const qVec = qEmbs[0], vek: RagSearchResult[] = [];
-      for (let i = 0; i < stored.length; i++) {
-        const c = stored[i], h = await beraknaSha256Hex(c.text), e = cache.get(h);
-        if (e && e.model === model && e.outputDimensionality === outputDimensionality && e.embedding.length === outputDimensionality) {
+      for (const i of validVectorIndices) {
+        const c = stored[i], e = cache.get(hashes[i]);
+        if (e) {
           const sim = cosine(qVec, e.embedding);
           if (sim > 0) vek.push({ id: c.id, source: c.source, text: c.text, heading: c.heading, score: sim, bm25Score: 0, vectorScore: sim });
         }
