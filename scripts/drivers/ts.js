@@ -40,22 +40,13 @@ if (args.includes('--check-alibi')) {
     console.error(syntaxResult.errors.join('\n'));
     process.exit(1);
   }
+  const gate3aErrors = [];
   const unawaited = findUnawaitedAsyncAssertionLines(content, targetFile);
-  if (unawaited.length > 0) {
-    console.error(`❌ GATE 3a BROTT (OAVVAKTAD ASYNC-ASSERTION) i ${targetFile}: rad ${unawaited.join(', ')} saknar await före .rejects/.resolves/.then(). Lägg till async () => och await!`);
-    process.exit(1);
-  }
+  if (unawaited.length > 0) gate3aErrors.push(`OAVVAKTAD ASYNC-ASSERTION: rad ${unawaited.join(', ')} saknar await före .rejects/.resolves/.then().`);
   const globMut = findGlobalMutationLines(content, targetFile);
-  if (globMut.length > 0) {
-    console.error(`❌ GATE 3a BROTT (GLOBAL KAPNING) i ${targetFile}: rad ${globMut.join(', ')} muterar console/window/globalThis. Injicera callback/env i stället!`);
-    process.exit(1);
-  }
+  if (globMut.length > 0) gate3aErrors.push(`GLOBAL KAPNING: rad ${globMut.join(', ')} muterar console/window/globalThis.`);
   const anyCasts = findTypeCheatIssues(content, targetFile).filter((m) => m.startsWith('as any'));
-  if (anyCasts.length > 0) {
-    console.error(`❌ GATE 3a BROTT (AS ANY I TEST) i ${targetFile}: ${anyCasts.join(', ')}. Använd 'as never' eller 'unknown'!`);
-    process.exit(1);
-  }
-
+  if (anyCasts.length > 0) gate3aErrors.push(`AS ANY I TEST: ${anyCasts.join(', ')}. Använd 'as never' eller 'unknown'!`);
   const sf = ts.createSourceFile(fullPath, content, ts.ScriptTarget.Latest, true);
 
   let hasSpies = false;
@@ -172,48 +163,18 @@ if (args.includes('--check-alibi')) {
 
   inspectTestNode(sf);
 
-  if (hasTautologyAssertion) { console.error(`❌ GATE 3a BROTT i ${targetFile}: Tautologisk alibi-assertion (t.ex. expect(true).toBe(true)) är förbjuden!`); process.exit(1); }
-  if (hasIllegalFsRead) {
-    console.error(`❌ GATE 3a BROTT i ${targetFile}:`);
-    console.error(`   Testet anropar fs.readFileSync! Tester ska testa funktionellt i minnet, inte läsa filer.`);
-    process.exit(1);
-  }
-
-  if (hasSourceTextAssertion && (hasToStringCall || hasIllegalFsRead)) {
-    console.error(`❌ GATE 3a BROTT i ${targetFile}:`);
-    console.error(`   Testet assertar på rå källkodstext ('export function' etc.) i stället för exekverbar logik!`);
-    process.exit(1);
-  }
-
-  if (hasForbiddenPortFactoryMock) {
-    console.error(`❌ GATE 3a BROTT i ${targetFile}:`);
-    console.error(`   Testet anropar '${forbiddenPortFactoryName}' som mock! Använd rena asynkrona lambdas (async () => ({ oppnad: true })) vid testning av recept/runners.`);
-    process.exit(1);
-  }
-
-  if (hasSpies && !hasRuntimeAnchor) {
-    console.error(`❌ GATE 3a BROTT i ${targetFile}:`);
-    console.error(`   Testet använder syntetiska spioner (vi.fn/vi.spyOn) utan fysiskt körtidsankare!`);
-    console.error(`   MÖNSTERSPÄRR: Ersätt vi.fn() med explicita AST-primitiver för att bryta låsningen.`);
-    console.error(`   FULLSTÄNDIGT TYPISCRIPT-KODEXEMPEL SOM SKALL ANVÄNDAS:`);
-    console.error(`   let anropad = false;`);
-    console.error(`   const fn = () => { anropad = true; };`);
-    console.error(`   // Använd 'fn' i din logik i stället för vi.fn()`);
-    process.exit(1);
-  }
-
+  if (hasTautologyAssertion) gate3aErrors.push('Tautologisk alibi-assertion (t.ex. expect(true).toBe(true)) är förbjuden!');
+  if (hasIllegalFsRead) gate3aErrors.push('Testet anropar fs.readFileSync! Testa funktionellt i minnet.');
+  if (hasSourceTextAssertion && (hasToStringCall || hasIllegalFsRead)) gate3aErrors.push('Testet assertar på rå källkodstext i stället för exekverbar logik!');
+  if (hasForbiddenPortFactoryMock) gate3aErrors.push(`Testet anropar '${forbiddenPortFactoryName}' som mock! Använd rena async-lambdas.`);
+  if (hasSpies && !hasRuntimeAnchor) gate3aErrors.push('Syntetiska spioner (vi.fn/vi.spyOn) utan körtidsankare! Använd vanlig variabel + callback.');
   const missingCalls = requiredCalls.filter(fn => !calledFns.has(fn));
-  if (missingCalls.length > 0) {
-    console.error(`❌ GATE 3a BROTT i ${targetFile}: Utlovade funktioner anropas inte i testet: ${missingCalls.join(', ')}`);
-    process.exit(1);
-  }
+  if (missingCalls.length > 0) gate3aErrors.push(`Utlovade funktioner anropas inte i testet: ${missingCalls.join(', ')}`);
   const shadowedCalls = findShadowedRequiredCalls(content, requiredCalls, targetFile);
-  if (shadowedCalls.length > 0) {
-    console.error(`❌ GATE 3a BROTT (LOKAL SKUGGNING) i ${targetFile}: ${shadowedCalls.join(', ')} definieras lokalt i testfilen. Ta bort lokala kopior och importera från källkoden!`);
-    process.exit(1);
-  }
-  if (minTests > 0 && testCaseCount < minTests) {
-    console.error(`❌ GATE 3a BROTT i ${targetFile}: För få testfall (${testCaseCount} < ${minTests} krav i Mekanisk Acceptans). Skriv ett separat it()/test()-fall per krav!`);
+  if (shadowedCalls.length > 0) gate3aErrors.push(`LOKAL SKUGGNING: ${shadowedCalls.join(', ')} definieras lokalt. Ta bort lokala kopior och importera från källkoden!`);
+  if (minTests > 0 && testCaseCount < minTests) gate3aErrors.push(`För få testfall (${testCaseCount} < ${minTests} krav i Mekanisk Acceptans). Skriv ett separat it()/test()-fall per krav!`);
+  if (gate3aErrors.length > 0) {
+    console.error(`❌ GATE 3a BROTT i ${targetFile} (${gate3aErrors.length} fel):\n` + gate3aErrors.map((e, i) => `  ${i + 1}. ${e}`).join('\n'));
     process.exit(1);
   }
   console.log('✅ Gate 3a godkänd: Testet är fritt från alibin och förankrat mot körtid.');

@@ -142,7 +142,7 @@ export async function korFas2Loop(
     const minTestsFlag = minTests > 0 ? ` --min-tests ${minTests}` : '';
     if (!fs.existsSync(transientTestFullPath)) {
       console.log(`📝 Skapar transient testfil: ${transientTestFile}...`);
-      const initTestPrompt = `STEG 3a (ENBART TESTFIL): Skapa ett hermetiskt Vitest-test (utan vi.fn()/vi.spyOn()) och spara ENBART till '${transientTestFile}' med 'save_code'. Rör ALDRIG källkod under src/features/ i detta steg (ADR-019). Importera från '../features/${targetDomain}/...'.`;
+      const initTestPrompt = `STEG 3a (ENBART TESTFIL): Skapa ett hermetiskt Vitest-test (utan vi.fn()/vi.spyOn() eller as any) och spara ENBART till '${transientTestFile}' med 'save_code'.${minTests > 0 ? ` Skriv minst ${minTests} separata it()-fall som täcker samtliga krav i Mekanisk Acceptans.` : ''} Rör ALDRIG källkod under src/features/ i detta steg (ADR-019). Importera från '../features/${targetDomain}/...'.`;
       await runMicroChannel(ai, modelName, 'Att följa', initTestPrompt, testStageAnchor, systemInstruction, codegenTools, executeTestOnlyTools, {
         requireMutation: true,
         maxTurns: 5,
