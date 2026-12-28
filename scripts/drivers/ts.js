@@ -10,7 +10,7 @@ import fs from 'fs';
 import path from 'path';
 import ts from 'typescript';
 import { runGate2cCheck } from '../lib/gate2cGuard.js';
-import { validateTestFileSyntax } from '../lib/gate3aSyntaxGuard.js';
+import { validateTestFileSyntax, findUnawaitedAsyncAssertionLines } from '../lib/gate3aSyntaxGuard.js';
 
 const ROOT_DIR = process.cwd();
 const args = process.argv.slice(2);
@@ -38,6 +38,11 @@ if (args.includes('--check-alibi')) {
   if (!syntaxResult.valid) {
     console.error(`❌ GATE 3a BROTT (SYNTAXFEL) i ${targetFile}:`);
     console.error(syntaxResult.errors.join('\n'));
+    process.exit(1);
+  }
+  const unawaited = findUnawaitedAsyncAssertionLines(content, targetFile);
+  if (unawaited.length > 0) {
+    console.error(`❌ GATE 3a BROTT (OAVVAKTAD ASYNC-ASSERTION) i ${targetFile}: rad ${unawaited.join(', ')} saknar await före .rejects/.resolves/.then(). Lägg till async () => och await!`);
     process.exit(1);
   }
 

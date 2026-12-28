@@ -29,9 +29,9 @@ export function assertProgressOrAbort(state: RecoveryState, currentSig: string):
 export function assertNoTestBugOrAbort(diagnosis: string): void {
   for (const raw of diagnosis.split('\n')) {
     const line = raw.replace(/[*_`]/g, '');
-    if (!/\bTESTBUGG\b/i.test(line)) continue;
-    if (/\b(ingen|inte|ej|utan|uteslut\w*|avvis\w*|sakna\w*)\b[^.\n]{0,30}\bTESTBUGG\b/i.test(line)) continue;
-    if (/\bTESTBUGG\b[^.\n]{0,25}\b(uteslut\w*|avvis\w*|föreligger inte|ej bevisad|saknas)\b/i.test(line)) continue;
+    if (!/\bTESTBUGG(?:AR|EN|ARNA)?\b/i.test(line)) continue;
+    if (/\b(ing(?:en|a)|inte|ej|utan|uteslut\w*|avvis\w*|sakna\w*)\b[^.\n]{0,30}\bTESTBUGG(?:AR|EN|ARNA)?\b/i.test(line)) continue;
+    if (/\bTESTBUGG(?:AR|EN|ARNA)?\b[^.\n]{0,25}\b(uteslut\w*|avvis\w*|föreligger inte|ej bevisad\w*|saknas)\b/i.test(line)) continue;
     throw new Error('TESTBUGG_ABORT: 5-Varför Kanal 2 bedömde att roten sitter i det transienta testet. Avbryter Fas 2 för att undvika fusk-kod mot ADR-019.');
   }
 }

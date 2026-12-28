@@ -41,3 +41,55 @@ export function findEmptyCatchLines(code, filePath = 'file.ts') {
   walk(sf);
   return bad;
 }
+
+function unwrapParens(node) {
+  let cur = node;
+  while (ts.isParenthesizedExpression(cur)) cur = cur.expression;
+  return cur;
+}
+
+export function findTypeCheatIssues(code, filePath = 'file.ts') {
+  const isJsx = filePath.endsWith('.tsx') || filePath.endsWith('.jsx');
+  const sf = ts.createSourceFile(filePath, code, ts.ScriptTarget.ES2022, true, isJsx ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const issues = [];
+  const eqOps = new Set([ts.SyntaxKind.EqualsEqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsEqualsToken, ts.SyntaxKind.EqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsToken]);
+  const isCast = (n) => ts.isAsExpression(n) || ts.isTypeAssertionExpression(n);
+  const walk = (n) => {
+    if (isCast(n) && n.type.kind === ts.SyntaxKind.AnyKeyword) {
+      issues.push(`as any (rad ${sf.getLineAndCharacterOfPosition(n.getStart()).line + 1})`);
+    } else if (ts.isBinaryExpression(n) && eqOps.has(n.operatorToken.kind) && isCast(unwrapParens(n.left)) && isCast(unwrapParens(n.right))) {
+      issues.push(`dubbelsidig typ-cast vid jämförelse (rad ${sf.getLineAndCharacterOfPosition(n.getStart()).line + 1})`);
+    }
+    ts.forEachChild(n, walk);
+  };
+  walk(sf);
+  return issues;
+}
+
+export function findUnawaitedAsyncAssertionLines(code, filePath = 'test.test.ts') {
+  const isJsx = filePath.endsWith('.tsx') || filePath.endsWith('.jsx');
+  const sf = ts.createSourceFile(filePath, code, ts.ScriptTarget.ES2022, true, isJsx ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const bad = [];
+  const hasPromiseMatcherChain = (expr) => {
+    let cur = unwrapParens(expr);
+    while (ts.isCallExpression(cur) || ts.isPropertyAccessExpression(cur)) {
+      if (ts.isPropertyAccessExpression(cur) && (cur.name.text === 'rejects' || cur.name.text === 'resolves')) return true;
+      cur = unwrapParens(cur.expression);
+    }
+    return false;
+  };
+  const walk = (n) => {
+    if (ts.isExpressionStatement(n)) {
+      const expr = unwrapParens(n.expression);
+      if (!ts.isAwaitExpression(expr)) {
+        const isThen = ts.isCallExpression(expr) && ts.isPropertyAccessExpression(expr.expression) && expr.expression.name.text === 'then';
+        if (isThen || hasPromiseMatcherChain(expr)) {
+          bad.push(sf.getLineAndCharacterOfPosition(n.getStart()).line + 1);
+        }
+      }
+    }
+    ts.forEachChild(n, walk);
+  };
+  walk(sf);
+  return bad;
+}

@@ -21,5 +21,11 @@ describe('Factory TDD: 5-Varför Kanal 2 & TESTBUGG_ABORT', () => {
     expect(() =>
       assertNoTestBugOrAbort('TESTBUGG utesluts eftersom testet följer kontraktet.')
     ).not.toThrow();
+    expect(() =>
+      assertNoTestBugOrAbort('Hypotes ett och två är båda TESTBUGGAR i testet.')
+    ).toThrow(/TESTBUGG_ABORT/);
+    expect(() =>
+      assertNoTestBugOrAbort('Inga TESTBUGGAR hittades i testfilen.')
+    ).not.toThrow();
   });
 });
