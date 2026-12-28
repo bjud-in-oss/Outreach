@@ -176,3 +176,33 @@ export function findModuleMockAndAmbientLines(code, filePath = 'test.test.ts') {
   walk(sf);
   return bad;
 }
+
+export function extractTestFixtureFacts(code, filePath = 'test.test.ts', maxChars = 2500) {
+  const isJsx = filePath.endsWith('.tsx') || filePath.endsWith('.jsx');
+  const sf = ts.createSourceFile(filePath, code, ts.ScriptTarget.ES2022, true, isJsx ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const rows = [];
+  const readVal = (init) => {
+    if (!init) return null;
+    if (ts.isStringLiteral(init) || ts.isNoSubstitutionTemplateLiteral(init)) return init.text;
+    if (ts.isCallExpression(init) && ts.isPropertyAccessExpression(init.expression) && init.expression.name.text === 'join' && ts.isArrayLiteralExpression(init.expression.expression)) {
+      const sep = init.arguments[0] && ts.isStringLiteral(init.arguments[0]) ? init.arguments[0].text : ',';
+      const parts = init.expression.expression.elements.map((e) => (ts.isStringLiteral(e) || ts.isNoSubstitutionTemplateLiteral(e) ? e.text : null));
+      if (parts.every((x) => x !== null)) return parts.join(sep);
+    }
+    return null;
+  };
+  const walk = (n) => {
+    if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer) {
+      const val = readVal(n.initializer);
+      if (val !== null && (val.includes('\n') || val.length >= 40)) {
+        const lines = val.split('\n');
+        const head = `• ${n.name.text}: ${val.length} tecken, ${lines.length} rader`;
+        const detail = lines.length > 1 ? '\n  ' + lines.slice(0, 25).map((l, i) => `${i + 1}:${l.trim() ? l.trim().slice(0, 60) : '<TOM>'}`).join(' | ') : '';
+        rows.push(head + detail);
+      }
+    }
+    ts.forEachChild(n, walk);
+  };
+  walk(sf);
+  return rows.join('\n').slice(0, maxChars);
+}

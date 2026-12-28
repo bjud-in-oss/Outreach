@@ -6,6 +6,7 @@ import { resolvePhaseModel } from './liveModelPolicy.js';
 import { shouldRecordFas3Critique } from './fas3Review.js';
 import { runMicroChannel } from './fas1Sweep.js';
 import { execCaptured } from './shellAndBackup.js';
+import { extractTestFixtureFacts } from './gate3aSyntaxGuard.js';
 
 export interface TestTscFilterResult {
   hardErrors: string[];
@@ -127,12 +128,14 @@ export function buildPreFailFirstTestReviewContext(
   const nbPart = ticketAnchor.includes('\n\nGRANNKONTRAKT') ? ticketAnchor.split('\n\nGRANNKONTRAKT')[1].split('\n\nBEFINTLIGA MÅLFILER')[0].slice(0, 3500) : '';
   const exPart = ticketAnchor.includes('\n\nBEFINTLIGA MÅLFILER') ? ticketAnchor.split('\n\nBEFINTLIGA MÅLFILER')[1].slice(0, 3500) : '';
   const numbered = testCode.split('\n').map((l, i) => `${i + 1}: ${l}`).join('\n').slice(0, 12000);
+  const fixtureFacts = extractTestFixtureFacts(testCode, testFilePath);
   return [
     `--- BILJETTKONTRAKT ---\n${cleanTicket}`,
     nbPart ? `--- GRANNKONTRAKT${nbPart}` : '',
     exPart ? `--- BEFINTLIGA MÅLFILER${exPart}` : '',
     tsc.hardErrors.length ? `--- MEKANISKA TS-FEL I TESTET ---\n${tsc.hardErrors.slice(0, 15).join('\n')}` : '',
     tsc.advisoryWarnings.length ? `--- TS-VARNINGAR (PRÖVA MOT BILJETTENS DELTA) ---\n${tsc.advisoryWarnings.slice(0, 15).join('\n')}` : '',
+    fixtureFacts ? `--- FIXTURE-FAKTA (MEKANISKT BERÄKNADE LÄNGDER & INRE RADNUMMER) ---\n${fixtureFacts}` : '',
     `--- TRANSIENT TESTFIL: ${testFilePath} ---\n${numbered}`,
   ].filter(Boolean).join('\n\n');
 }
