@@ -234,7 +234,7 @@ export async function korFas2Loop(
       } catch (err: any) {
         const prevRev = state.reversals;
         tracker.resetRound();
-        const reopen = (diagnosis: string, errorLog: string) => ateroppnaTransientTestEnGang({ ai, startAnchor: testStageAnchor, systemInstruction, codegenTools, executeTestOnlyTools, transientTestFile, transientTestFullPath, requiredFiles: getRequiredFiles(startAnchor, isMaint, targetDomain), reqCallsFlag, minTestsFlag, diagnosis, errorLog });
+        const reopen = (diagnosis: string, errorLog: string) => ateroppnaTransientTestEnGang({ ai, startAnchor: testStageAnchor, systemInstruction, codegenTools, executeTestOnlyTools, transientTestFile, transientTestFullPath, requiredFiles: getRequiredFiles(startAnchor, isMaint, targetDomain), reqCallsFlag, minTestsFlag, diagnosis, errorLog, modifiedFiles, isInvalidFailFirst: isInvalidFailFirstOutput });
         await hanteraFas2TestFel(ai, modelName, targetDomain, startAnchor, systemInstruction, codegenTools, tracker.wrappedExecuteTool, transientTestFile, modifiedFiles, state, err?.message || String(err), reopen);
         if (fas2Metrics) { fas2Metrics.retries++; if (state.reversals > prevRev) fas2Metrics.reversals += state.reversals - prevRev; }
         tracker.assertNoDeadlock();

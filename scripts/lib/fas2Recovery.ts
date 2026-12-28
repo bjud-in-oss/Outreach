@@ -5,7 +5,7 @@ import { selectRelevantRetryFiles, extractErrorSignature, buildRetryAnchor, getR
 import { planContextBatches, buildCrashDumpPayload } from './contextBatcher.js';
 import { diagnostiseraRotOrsak } from './channelRunner.js';
 import { runMicroChannel } from './fas1Sweep.js';
-import { execCaptured } from './shellAndBackup.js';
+import { execCaptured, restoreProdFilesBeforeTestReopen, assertReopenedTestFailsFirst } from './shellAndBackup.js';
 import { verifyPostRepairTestTsc, buildPreFailFirstRepairPrompt } from './fas2TestReview.js';
 import { resolvePhaseModel } from './liveModelPolicy.js';
 
@@ -79,10 +79,11 @@ export async function ateroppnaTransientTestEnGang(p: {
   executeTestOnlyTools: (name: string, args: any) => string;
   transientTestFile: string; transientTestFullPath: string;
   requiredFiles: string[]; reqCallsFlag: string; minTestsFlag: string;
-  diagnosis: string; errorLog: string;
+  diagnosis: string; errorLog: string; modifiedFiles?: string[]; isInvalidFailFirst?: (o: string) => boolean; rootDir?: string;
 }): Promise<void> {
   if (!fs.existsSync(p.transientTestFullPath)) throw new Error('TESTBUGG_REOPEN_FAILED: Testfil saknas.');
   console.warn(`\n🔄 [PRÖVNINGSPORT ÅTERÖPPNAD 1/1]: 5-Varför bekräftade TESTBUGG — lagar '${p.transientTestFile}'...`);
+  if (p.modifiedFiles?.length) restoreProdFilesBeforeTestReopen(p.modifiedFiles, p.rootDir);
   const cur = fs.readFileSync(p.transientTestFullPath, 'utf-8');
   let patched = false;
   const tools = (n: string, a: any) => { const r = p.executeTestOnlyTools(n, a); if (n === 'apply_patch' || n === 'save_code') patched = true; return r; };
@@ -97,17 +98,13 @@ export async function ateroppnaTransientTestEnGang(p: {
   const cleanTck = p.startAnchor.split('\n\nGRANNKONTRAKT')[0].split('\n\nBEFINTLIGA MÅLFILER')[0];
   const post = verifyPostRepairTestTsc(tscOut, p.transientTestFile, p.requiredFiles, missing, cleanTck);
   if (!post.ok) throw new Error('TESTBUGG_REOPEN_TSC_ABORT:\n' + post.hardErrors.join('\n'));
+  assertReopenedTestFailsFirst(p.transientTestFile, p.isInvalidFailFirst);
 }
 
 
 export async function korMaintValidering(
-  ai: any,
-  modelName: string,
-  ticketPath: string,
-  systemInstruction: string,
-  codegenTools: any[],
-  executeFas2Tools: (name: string, args: any) => string,
-  isFas2Complete: () => boolean
+  ai: any, modelName: string, ticketPath: string, systemInstruction: string,
+  codegenTools: any[], executeFas2Tools: (name: string, args: any) => string, isFas2Complete: () => boolean
 ): Promise<void> {
   const ticketId = path.basename(ticketPath, '.md');
   let attempts = 0;

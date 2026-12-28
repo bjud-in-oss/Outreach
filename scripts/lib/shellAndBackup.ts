@@ -1,6 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { execSync } from 'child_process';
+import { execSync, execFileSync } from 'child_process';
 
 const ROOT_DIR = process.cwd();
 const CYCLE_LOG_DIR = path.join(ROOT_DIR, 'doc', 'LAST_CYCLE');
@@ -94,4 +94,34 @@ export function dumpCrashDiff(rootDir = ROOT_DIR) {
   } catch (err: any) {
     console.warn("⚠️ [KRASCH-DIFF]: Kunde inte spara diff:", err?.message || err);
   }
+}
+
+export function restoreProdFilesBeforeTestReopen(modifiedFiles: string[], rootDir = ROOT_DIR): { restored: string[]; removed: string[] } {
+  const restored: string[] = [];
+  const removed: string[] = [];
+  for (const rel of modifiedFiles) {
+    const norm = String(rel || '').replace(/\\/g, '/').replace(/^\.\//, '');
+    if (!norm || norm.startsWith('..') || path.isAbsolute(norm) || norm.includes('__tests__') || /\.(test|spec)\./.test(norm) || norm.startsWith('doc/')) continue;
+    const full = path.resolve(rootDir, norm);
+    let tracked = false;
+    try { execFileSync('git', ['ls-files', '--error-unmatch', '--', norm], { cwd: rootDir, stdio: 'pipe' }); tracked = true; } catch { tracked = false; }
+    if (tracked) { execFileSync('git', ['checkout', '--', norm], { cwd: rootDir, stdio: 'pipe' }); restored.push(norm); }
+    else if (fs.existsSync(full)) { fs.unlinkSync(full); removed.push(norm); }
+  }
+  return { restored, removed };
+}
+
+export function assertReopenedTestFailsFirst(
+  transientTestFile: string,
+  isInvalidFailFirst: (out: string) => boolean = () => false,
+  runTest?: (file: string) => { passed: boolean; output: string }
+): void {
+  let passed = false, output = '';
+  if (runTest) { const r = runTest(transientTestFile); passed = r.passed; output = r.output; }
+  else {
+    try { execFileSync('npx', ['vitest', 'run', transientTestFile], { cwd: ROOT_DIR, stdio: 'pipe', encoding: 'utf-8' }); passed = true; }
+    catch (err: any) { output = [err?.stdout, err?.stderr].filter(Boolean).join('\n'); }
+  }
+  if (passed) throw new Error(`TESTBUGG_REOPEN_FAILFIRST_ABORT: Återöppnat test '${transientTestFile}' passerade grönt mot orörd källkod.`);
+  if (isInvalidFailFirst(output)) throw new Error(`TESTBUGG_REOPEN_FAILFIRST_ABORT: Ogiltigt Fail-First-fel i återöppnat test:\n${output.slice(0, 600)}`);
 }
