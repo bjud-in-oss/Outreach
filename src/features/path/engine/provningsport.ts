@@ -1,7 +1,13 @@
 import { ProvningsportOptions, Port, PortResult } from '../model/types';
-import { ProvningsportOptionsSchema } from '../contracts/pathSchema';
+import { ProvningsportOptionsSchema, CallableFnSchema } from '../contracts/pathSchema';
 import { validateCodeSyntax, runInMemoryTypeCheck } from './inMemoryTypeCheck';
 import { inspectTestAlibis } from './alibiInspector';
+import {
+  PreFailFirstGranskare,
+  PreFailFirstReviewResultSchema,
+  findUnawaitedAsyncAssertionLines,
+  findGlobalMutationLines,
+} from './preFailFirstReview';
 
 export function extractCompactErrorSignature(log: string, maxLines = 15): string {
   const clean = log.replace(/\x1b\[[0-9;]*[a-zA-Z]/g, '');
@@ -67,8 +73,15 @@ export function isInvalidFailFirstOutput(output: string): boolean {
   return false;
 }
 
-export function skapaProvningsport(options: ProvningsportOptions): Port {
+export function skapaProvningsport(
+  options: ProvningsportOptions & { semantiskGranskare?: PreFailFirstGranskare },
+  semantiskGranskareParam?: PreFailFirstGranskare
+): Port {
+  const semantiskGranskare = semantiskGranskareParam ?? options.semantiskGranskare;
   ProvningsportOptionsSchema.parse(options);
+  if (semantiskGranskare !== undefined) {
+    CallableFnSchema.parse(semantiskGranskare);
+  }
 
   return async (kontext): Promise<PortResult> => {
     if (options.testKod) {
@@ -94,6 +107,24 @@ export function skapaProvningsport(options: ProvningsportOptions): Port {
         };
       }
 
+      const unawaitedLines = findUnawaitedAsyncAssertionLines(options.testKod, options.testFilVag);
+      if (unawaitedLines.length > 0) {
+        return {
+          oppnad: false,
+          orsak: `Oavvaktade async-anrop på rad: ${unawaitedLines.join(', ')}`,
+          omvandelseKrav: 'ÅTGÄRDA_TESTSYNTAX',
+        };
+      }
+
+      const mutLines = findGlobalMutationLines(options.testKod, options.testFilVag);
+      if (mutLines.length > 0) {
+        return {
+          oppnad: false,
+          orsak: `Global mutation detekterad på rad: ${mutLines.join(', ')}`,
+          omvandelseKrav: 'ÅTGÄRDA_TESTSYNTAX',
+        };
+      }
+
       if (options.virtualFiles) {
         const checkResult = runInMemoryTypeCheck(
           { ...options.virtualFiles, [options.testFilVag]: options.testKod },
@@ -106,6 +137,32 @@ export function skapaProvningsport(options: ProvningsportOptions): Port {
           return {
             oppnad: false,
             orsak: 'Typfel i testkod: ' + checkResult.errors.map((e) => '[TS' + e.code + '] ' + e.message).join('; '),
+            omvandelseKrav: 'ÅTGÄRDA_TESTSYNTAX',
+          };
+        }
+      }
+
+      if (semantiskGranskare) {
+        try {
+          const rawRes = await semantiskGranskare({
+            testFilVag: options.testFilVag,
+            testKod: options.testKod,
+            tsFel: [],
+          });
+          const res = PreFailFirstReviewResultSchema.parse(rawRes);
+          if (!res.godkand || (res.fynd && res.fynd.length > 0)) {
+            const kategori = res.fynd && res.fynd.length > 0 ? String(res.fynd[0].kategori) : 'UKÄNT_KATEGORIBROTT';
+            const radnummer = res.fynd && res.fynd.length > 0 ? res.fynd[0].radnummer : 0;
+            return {
+              oppnad: false,
+              orsak: `Semantisk granskning avböjd: ${kategori} på rad ${radnummer}`,
+              omvandelseKrav: 'ÅTGÄRDA_TESTSYNTAX',
+            };
+          }
+        } catch (err) {
+          return {
+            oppnad: false,
+            orsak: `Kritiskt fel i semantisk granskare: ${err instanceof Error ? err.message : String(err)}`,
             omvandelseKrav: 'ÅTGÄRDA_TESTSYNTAX',
           };
         }

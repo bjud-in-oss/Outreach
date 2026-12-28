@@ -1,0 +1,24 @@
+# TCK-082D2A-PROVNINGSPORT: AST-vakter & semantisk förgranskning i Prövningsporten
+
+**Måldomän:** `src/features/path`
+**Målfiler:** `src/features/path/engine/provningsport.ts`
+**Förutsättning:** `TCK-081` måste vara `VERIFIED` (bygger även på del 080C5, 082D1 och 082D1B).
+
+## Syfte & Avgränsning
+Koppla in befintliga AST-vakter mot oavvaktade async-assertions och global mutation samt valfri semantisk testgranskare i Prövningsporten före Fail-First. 100 % webbläsarren RAM-logik utan WebSocket, window eller filsystem; målfilen hålls strikt under 250 rader.
+
+## Exakta Kontrakt
+- Rör inte `pathSchema.ts` eller `preFailFirstReview.ts`. Utöka parametern i `skapaProvningsport` med valfri `semantiskGranskare?: PreFailFirstGranskare` (importera `PreFailFirstGranskare`, `PreFailFirstReviewResultSchema`, `findUnawaitedAsyncAssertionLines`, `findGlobalMutationLines` från `./preFailFirstReview` samt `CallableFnSchema` från `../contracts/pathSchema`).
+- Synkron validering vid skapande: kör `ProvningsportOptionsSchema.parse(options)` och vid angiven `semantiskGranskare` även `CallableFnSchema.parse(options.semantiskGranskare)`.
+- Strikt ordning när `options.testKod` finns: (1) syntax, (2) alibi, (3) `findUnawaitedAsyncAssertionLines` (inkludera radnummer i `orsak`), (4) `findGlobalMutationLines` (inkludera radnummer i `orsak`), (5) `runInMemoryTypeCheck` om `virtualFiles` finns, (6) `semantiskGranskare({ testFilVag, testKod, tsFel: [] })` (validera svar med `PreFailFirstReviewResultSchema.parse`; underkänn om `!res.godkand || res.fynd.length > 0` och inkludera `fynd[0].kategori` + `fynd[0].radnummer` i `orsak`), (7) `testExekverare`. Alla stopp ger `{ oppnad: false, omvandelseKrav: 'ÅTGÄRDA_TESTSYNTAX', orsak }` utan anrop till efterföljande steg.
+- Efter `testExekverare`: behåll exakt ordning `passerade` -> `KRÄV_RÖTT_TEST`, sedan alltid `isInvalidFailFirstOutput` före `forvantatFel`-matchning.
+- Testkontrakt: `TestKorselResultat` har `{ passerade: boolean; exitKod: number; felmeddelande?: string }`. Varje `testKod`-fixture i testerna måste innehålla ett körbart `it`-block (t.ex. `import { it } from 'vitest'; it('t', () => { ... });` med `allowedMissingModules: ['vitest']` vid `virtualFiles`) så den passerar 0-test-spärren, och får ALDRIG innehålla alibi-tautologier som `expect(true).toBe(true)` eller `expect(1).toBe(1)` (använd t.ex. `const a = 1; expect(a).toBe(1);` eller `throw new Error('x');`) eftersom steg 2 annars stänger porten före steg 3–6. Kontrastfall som ska öppna porten måste returnera `felmeddelande` som matchar `forvantatFel`. Negativ kast-assertion: `expect(() => skapaProvningsport(bad as never)).toThrow()`. Undvik skiftlägeskänsliga `.toContain()` på fri svensk prosa i `orsak` — assertera exakta radnummer och koder (`'2322'`, `'URVATTNAD_ASSERTION'`).
+
+**Mekanisk Acceptans:**
+1. Synkron validering och oavvaktad async-vakt i `skapaProvningsport()`: icke-funktion som `semantiskGranskare` kastar synkront vid konstruktion. Testkod med ett `it`-block och oavvaktad async-assertion stänger porten med `oppnad: false`, `omvandelseKrav: 'ÅTGÄRDA_TESTSYNTAX'`, exakt radnummer i `orsak` och noll anrop till `semantiskGranskare` och `testExekverare`; avvaktad async-assertion släpps förbi.
+2. Global mutationsvakt i `skapaProvningsport()`: triangulera med två separata `it`-fixtures — direkt tilldelning på `console` samt `Object.assign` på `globalThis` — båda stänger porten med `oppnad: false`, `omvandelseKrav: 'ÅTGÄRDA_TESTSYNTAX'`, exakt radnummer i `orsak` och noll anrop till `semantiskGranskare` och `testExekverare`; kontrast med lokal `Object.assign` och vanlig `console`-läsning släpps förbi.
+3. Semantisk förgranskning i `skapaProvningsport()`: triangulera med två olika `testFilVag`-sökvägar (båda med `it`-block i `testKod`) och verifiera att `semantiskGranskare` mottar `{ testFilVag, testKod, tsFel: [] }`. Vid svar med `godkand: true` och icke-tom `fynd`-lista (`URVATTNAD_ASSERTION` på rad 3) stängs porten med `oppnad: false`, `omvandelseKrav: 'ÅTGÄRDA_TESTSYNTAX'`, `'URVATTNAD_ASSERTION'` och `'3'` i `orsak` samt noll anrop till `testExekverare`. Vid `{ godkand: true, fynd: [] }` öppnas porten vid giltigt rött test.
+4. Typkoll före semantik och strikt Fail-First-ordning i `skapaProvningsport()`: typfel i `testKod` (med `it`-block, `virtualFiles: {}` och `allowedMissingModules: ['vitest']`) stänger porten med `ÅTGÄRDA_TESTSYNTAX`, `'2322'` i `orsak` och noll anrop till `semantiskGranskare` och `testExekverare`. Triangulera ogiltigt rött utfall som matchar `forvantatFel` (`SyntaxError` och externt paket i `Failed to resolve import`) -> `oppnad: false` och `ÅTGÄRDA_TESTSYNTAX` (med `isInvalidFailFirstOutput` sann); giltigt relativt importfel eller `AssertionError` som matchar `forvantatFel` öppnar porten.
+
+## Destruktiva Handlingssteg
+- Inga filer eller exporter raderas. Befintliga tester, `pathSchema.ts` och `preFailFirstReview.ts` lämnas helt orörda.
