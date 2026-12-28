@@ -1,6 +1,6 @@
 import { OrchestratorConfig } from '../contracts/pathSchema';
 import { SessionAdapter, Port, PathRecipe } from '../model/types';
-import { exekveraRecept } from './pathRunner';
+import { exekveraRecept, PortNekadError } from './pathRunner';
 import { skapaClassicRecept } from '../recipes/classicRecipe';
 import { skapaLeanRecept } from '../recipes/leanRecipe';
 import { skapaStegExekverare } from './runtimeAdapter';
@@ -149,6 +149,9 @@ export async function korPathCykel(
 
       return { success: true, slutfold: result.slutfold || false, logg };
     } catch (error: unknown) {
+      if (error instanceof PortNekadError && (error.omvandelseKrav === 'AVBRYT' || error.omvandelseKrav === 'OGILTIG_PORT')) {
+        throw error;
+      }
       yttreForsok++;
       const felSignatur = error instanceof Error ? error.message : String(error);
       logg.push(`Yttre omvändelseförsök ${yttreForsok} utlöst av: ${felSignatur}`);
