@@ -46,7 +46,12 @@ export function findUnawaitedAsyncAssertionLines(testKod: string, filePath = 'vi
 
   function visit(node: ts.Node) {
     if (ts.isExpressionStatement(node)) {
-      const expr = node.expression;
+      let isAwaited = false;
+      let expr = node.expression;
+      while (ts.isAwaitExpression(expr)) {
+        isAwaited = true;
+        expr = expr.expression;
+      }
       let current: ts.Node = expr;
       let hasChainedPromiseMethod = false;
 
@@ -62,7 +67,7 @@ export function findUnawaitedAsyncAssertionLines(testKod: string, filePath = 'vi
         }
       }
 
-      if (hasChainedPromiseMethod) {
+      if (hasChainedPromiseMethod && !isAwaited) {
         const line = getStartLine(expr, sourceFile);
         if (!unawaitedLines.includes(line)) {
           unawaitedLines.push(line);
@@ -106,7 +111,7 @@ export function findGlobalMutationLines(testKod: string, filePath = 'virtual.tes
       if (ts.isPropertyAccessExpression(node.expression)) {
         const obj = node.expression.expression;
         const prop = node.expression.name.text;
-        if (ts.isIdentifier(obj) && obj.text === 'Object') {
+        if (obj.getText(sourceFile) === 'Object') {
           if (prop === 'assign' || prop === 'defineProperty' || prop === 'defineProperties') {
             if (node.arguments.length > 0 && isMutationRoot(node.arguments[0])) {
               const line = getStartLine(node, sourceFile);
@@ -134,9 +139,10 @@ export function byggForgranskningsAnkare(params: {
   const maxTecken = params.maxKontraktTecken ?? 6500;
   let traktat = params.biljettKontrakt;
 
-  const targetRefRegex = /Målfiler:\s*(`[^`]+`|[^\n]+)/gi;
-  traktat = traktat.replace(targetRefRegex, 'Målfiler: SKRIVSKYDDAD REFERENS (utan patchuppmaning)');
-  traktat = traktat.replace(/src\/features\/path\/engine\/preFailFirstReview\.ts/g, 'SKRIVSKYDDAD REFERENS');
+  traktat = traktat.replace(/Målfiler:\s*([^\r\n]+)/gim, (_, paths) => {
+    return 'Målfiler: ' + (paths as string).split(' ').map(() => 'SKRIVSKYDDAD REFERENS').join(' ');
+  });
+  traktat = traktat.replace(/(?:målfil|Målfil)\s+([^\s\r\n]+)/g, () => 'målfil SKRIVSKYDDAD REFERENS');
 
   if (traktat.length > maxTecken) {
     traktat = traktat.slice(0, maxTecken) + '\n... [KONTRAKT TRUNKERAT VID MAXGRÄNS]';
@@ -152,7 +158,10 @@ export function byggForgranskningsAnkare(params: {
     : '\n\nINGA AKTIVA TS-FEL DETEKTERADE.';
 
   const malFilerBlock = params.befintligaMalfiler && Object.keys(params.befintligaMalfiler).length > 0
-    ? `\n\nBEFINTLIGA MÅLFILER (SKRIVSKYDDAD REFERENS):\n${Object.keys(params.befintligaMalfiler).map(k => k.replace(/src\/features\/path\/engine\/preFailFirstReview\.ts/g, 'SKRIVSKYDDAD REFERENS')).join('\n')}`
+    ? `\n\nBEFINTLIGA MÅLFILER (SKRIVSKYDDAD REFERENS):\n` + Object.entries(params.befintligaMalfiler).map(([vag, innehall]) => {
+        const basename = vag.split(/[/\\]/).pop() || vag;
+        return `--- ${basename} ---\n${innehall}`;
+      }).join('\n\n')
     : '\n\nGASTAT FLÖDE (INGA BEFINTLIGA MÅLFILER ANGIVNA).';
 
   return `=== FÖRGRANSKNINGSANKARE ===
@@ -211,7 +220,7 @@ ${ankare}`;
 
   const validation = PreFailFirstReviewResultSchema.safeParse(parsed);
   if (!validation.success) {
-    throw new Error(`Semantisk granskning misslyckades: Valideringsfel mot schema. Detaljer: ${JSON.stringify(validation.error.format())}`);
+    throw new Error(`Semantisk granskning misslyckades: Valideringsfel mot schema eller okänd kategori i fynd. Detaljer: ${JSON.stringify(validation.error.format())}`);
   }
 
   const resultat = validation.data;
