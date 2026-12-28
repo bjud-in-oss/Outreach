@@ -15,6 +15,8 @@ GÖR DÄREFTER FÖLJANDE TRE STEG:
    - (a) Öppnas en ny extern system- eller lagringsgräns?
    - (b) Ändras eller upphävs en tidigare ADR?
 
+- **Paritetskontroll (tills Brosteg D):** Om en bevisad brist redan har en deterministisk grind i `src/features/path/` men saknas i gamla `scripts/`, föreslå en minimal 4-stegs Factory TDD-portning till `scripts/` så att kvarstående biljetter slipper stolpiga specialregler.
+
 3. **Leverera en slimmad körordning (ren Markdown utan stora omskrivningar):**
    - En kort rad per kvarstående biljett (ID, ett enda syfte, max 2 befintliga målfiler).
    - Små, kirurgiska Heredoc-steg för att uppdatera lokala `FARDPLAN.md` så människan själv synar i Git/Diffchecker och laddar upp.

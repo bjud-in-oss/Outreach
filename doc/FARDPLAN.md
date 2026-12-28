@@ -428,3 +428,32 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 * **3. 4-stegs Fail-First i cykelbunden sandlåda:** Skapar `cycleId`-snapshot (`skapaSnapshot`), bevisar rött negativt test först, lagar koden grön och validerar deterministiskt (AST, `TYPE_CHEAT`, `inMemoryTypeCheck`).
 * **4. Skrivskyddad Canary-svit:** 100 % av de skrivskyddade negativa testerna måste fortsatt fånga sina fällor; vid minsta krasch eller försvagning rullas cykeln tyst tillbaka till `last-known-green`.
 * **5. Människa-i-loopen på domarregler:** Självlagning av vanlig arbetslogik kan på sikt ske autonomt i VFS, men ändringar i grindar/domare eller nya riktningar pausar alltid i `cycleDraftMaker.ts` (4-valsmeny) och `besiktningsport.ts` (3-valsmeny).
+
+<!-- SYNC_2026_12_28_TCK082D_HARVEST -->
+###### HARVEST/PRUNE 2026-12-28 (efter TCK-082D-provkörning -> naturlig biljett utan stolpiga kopior)
+* **Factory TDD i `scripts/` klara (0 nya ADR:er):** `as any`-spärr i `ts.js`, RAM-säker Kontroll 3 (`.toString()`/`fs.readFile`-krav), trimmad `idleTimer` i `liveModelPolicy.ts`, prioriterade `GRANNKONTRAKT` + `verifyPostRepairTestTsc` efter-koll i `fas2TestReview.ts` samt diff-scopad `GLOBAL_MUTATION` (`Object.assign`/`defineProperty`) i `fas2Tooling.ts`.
+* **Inplanerat i Vägen (Brosteg C–D, 0 nya ADR:er):**
+  1. `TCK-082D-PROVNINGSPORT` (`preFailFirstReview.ts`, `provningsport.ts`, `pathOrchestrator.ts`).
+  2. `TCK-082E` (`bidiLiveSessionHelper.ts` + `bidiLiveTurnRunner.ts`).
+  3. `TCK-082G` (liten fokuserad biljett på `constructionInspector.ts`): diff-scopad `GLOBAL_MUTATION`-spärr (`=` + `Object.assign`/`defineProperty` på global rot) i produktionskod.
+  4. `TCK-083`–`TCK-084` (VFS-snapshot + MCP-brygga) -> Brosteg D (inkl. `runInMemoryTypeCheck`-efterkoll efter testreparation i Vägmotorn).
+
+<!-- SYNC_2026_12_28_TCK082D_SHADOW -->
+* **Paritetslärdom (HARVEST/PRUNE 2026-12-28):** `findShadowedRequiredCalls` tillagd i `scripts/lib/gate3aSyntaxGuard.js` + `ts.js` samt regel 8 i `fas2TestReview.ts` (stänger paritetsluckan mot Vägens `alibiInspector.ts`). Inför paritetskontroll i varje HARVEST/PRUNE tills `scripts/` pensioneras i Brosteg D.
+* **Tillägg i `TCK-082G` (Vägen, 2 befintliga filer: `constructionInspector.ts` + `alibiInspector.ts`):** Diff-scopad `GLOBAL_MUTATION` i prod samt `ClassDeclaration`-skuggning + målfilsimportvakt i `alibiInspector.ts`.
+
+<!-- SYNC_2026_12_28_TCK082D_DEADBRANCH -->
+* **HARVEST/PRUNE 2026-12-28 (del 3):** `findDeadBranchLines` (`if (false/0/null/undefined)`), brownfield `TS2345` för `unknown` samt bladfilsregel i Steg 3a inlagda med 4-stegs Factory TDD i `scripts/` (och `findDeadBranchLines` inplanerad i `alibiInspector.ts` under `TCK-082G`).
+
+<!-- SYNC_2026_12_28_AUTO_SPLIT -->
+* **Biljettklyvning med människa-i-loopen (in i Vägen, Brosteg C/D):** Utöka `cycleDraftMaker.ts` (ihop med tidigare noterad `min(200)`-/`console.log`-puts) med valfritt klyvningsförslag (`delBiljetter` + `SUPERSEDED`-markering på ursprungsbiljett) när en biljett nekas för omfång eller stannar på `TESTBUGG_ABORT`/`STAGNATION_ABORT` — presenteras i 4-valsmenyn (aldrig tyst auto-klyvning i `scripts/`).
+* **Kluven körning på reservmodell (`gemini-4-live`):** `TCK-082D-PROVNINGSPORT` ersätts av grönfältsbiljetten `TCK-082D1` (`preFailFirstReview.ts`) följt av `TCK-082D2-PROVNINGSPORT` (`provningsport.ts` + `pathOrchestrator.ts`).
+
+<!-- SYNC_2026_12_28_TWO_WAVE_SPLIT -->
+###### Arkitekturbeslut 2026-12-28 (Tvåvågs-exekvering & Människostyrd klyvning i Vägen, 0 nya ADR:er)
+* **Autonom teknisk delning i Vägmotorn (`pathOrchestrator.ts` + `ticketParser.ts`, Brosteg C/D):** Blandade biljetter (nya + befintliga målfiler) körs deterministiskt i **Våg A (nya filer)** följt av **Våg B (befintliga filer)** inuti samma `cycleId`-snapshot och oföränderlig föräldrabiljett (0 LLM-omskrivning av biljetttext).
+* **4 negativa Factory TDD-invarianter:** `OFULLSTÄNDIG_KLYVNING` (union av målfiler + `requiredCalls` = 100 % av föräldern), `acceptanceCount`-summa >= förälderns krav, `MAX_KLYVNINGSDJUP` (max djup 1, max 3 skivor), samt helhets-rollback av hela `cycleId`-snapshoten om Våg B fallerar.
+* **Semantisk klyvning med människa-i-loopen (`cycleDraftMaker.ts`):** Kors-FSD, >4 målfiler eller `STAGNATION_ABORT`/`TESTBUGG_ABORT` på enskild fil pausar och föreslår delbiljetter + täckningstabell (`SUPERSEDED` på förälder) i 4-valsmenyn — noll ny komplexitet i `scripts/`.
+
+<!-- SYNC_2026_12_28_MODULMOCK_GUARD -->
+* **HARVEST/PRUNE 2026-12-28 (del 4 — `TCK-082D1`):** `findModuleMockAndAmbientLines` (spärrar `vi.mock`/`vi.doMock`/`jest.mock` + `declare module`) inlagd med 4-stegs Factory TDD i `scripts/lib/gate3aSyntaxGuard.js` + `scripts/drivers/ts.js`, och inplanerad i Vägens `alibiInspector.ts` under `TCK-082G`.
