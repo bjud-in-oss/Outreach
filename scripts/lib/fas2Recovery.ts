@@ -39,6 +39,10 @@ export function assertNoTestBugOrAbort(diagnosis: string): void {
 const MAX_OUTER_REVERSALS = 4;
 const MAX_INNER_ATTEMPTS = 3;
 
+export function shouldEscalateToOuterReversal(state: RecoveryState): boolean {
+  return state.innerAttempts > MAX_INNER_ATTEMPTS || (state.stagnantCount || 0) >= 1;
+}
+
 export function buildDiagnosticSourceContext(
   pass1: Array<{ path: string; content: string }>,
   transientTestFile: string,
@@ -129,7 +133,7 @@ export async function hanteraFas2TestFel(
   const sig = extractErrorSignature(errorLog);
   assertProgressOrAbort(state, sig);
 
-  if (state.innerAttempts > MAX_INNER_ATTEMPTS) {
+  if (shouldEscalateToOuterReversal(state)) {
     state.innerAttempts = 0;
     state.reversals++;
     if (state.reversals > MAX_OUTER_REVERSALS) {

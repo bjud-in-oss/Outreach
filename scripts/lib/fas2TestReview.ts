@@ -30,7 +30,8 @@ export function filterTestTscDiagnostics(
   tscOutput: string,
   testFile: string,
   allTargetFiles: string[],
-  missingTargetFiles: string[]
+  missingTargetFiles: string[],
+  ticketText?: string
 ): TestTscFilterResult {
   const normTest = normPath(testFile);
   const isBrownfield = allTargetFiles.length > missingTargetFiles.length;
@@ -53,6 +54,10 @@ export function filterTestTscDiagnostics(
       if (m && specifierMatchesAny(m[1], allTargetFiles)) continue;
       hardErrors.push(line);
       continue;
+    }
+    if (isBrownfield && ticketText && (line.includes('error TS2353:') || line.includes('error TS2339:'))) {
+      const pm = line.match(/(?:and|Property)\s+'([a-zA-Z0-9_$]+)'\s+does not exist/);
+      if (pm && !ticketText.includes(pm[1])) { hardErrors.push(line); continue; }
     }
     if (line.includes('error TS2304:') || /error TS2345:.*'unknown' is not assignable/.test(line) || !isBrownfield) hardErrors.push(line);
     else advisoryWarnings.push(line);
@@ -86,6 +91,14 @@ export function extractNeighborSignatures(rootDir: string, targetDomain: string,
               if (!inner || inner.startsWith('//')) continue;
               sigs.push('  ' + inner);
               if (inner === '}') break;
+            }
+          } else if (/^export\s+(?:async\s+)?function\s+/.test(t) && t.includes('(')) {
+            let d = (t.match(/\(/g) || []).length - (t.match(/\)/g) || []).length;
+            for (let j = i + 1; d > 0 && j < Math.min(lines.length, i + 10); j++) {
+              const inner = lines[j].trim();
+              if (!inner || inner.startsWith('//')) continue;
+              sigs.push('  ' + inner);
+              d += (inner.match(/\(/g) || []).length - (inner.match(/\)/g) || []).length;
             }
           }
         }
@@ -138,8 +151,8 @@ export function buildPreFailFirstTestReviewContext(
   ].filter(Boolean).join('\n\n');
 }
 
-export function verifyPostRepairTestTsc(tscOutput: string, testFile: string, allTargets: string[], missingTargets: string[]) {
-  const r = filterTestTscDiagnostics(tscOutput, testFile, allTargets, missingTargets);
+export function verifyPostRepairTestTsc(tscOutput: string, testFile: string, allTargets: string[], missingTargets: string[], ticketText?: string) {
+  const r = filterTestTscDiagnostics(tscOutput, testFile, allTargets, missingTargets, ticketText);
   return { ok: r.hardErrors.length === 0, hardErrors: r.hardErrors };
 }
 
@@ -159,7 +172,8 @@ export async function granskaOchLagaTransientTest(params: {
   let tscOut = '';
   try { tscOut = execSync('npx tsc --noEmit', { encoding: 'utf-8', stdio: 'pipe', cwd: process.cwd() }); }
   catch (err: any) { tscOut = [err?.stdout, err?.stderr].filter(Boolean).join('\n'); }
-  const tsc = filterTestTscDiagnostics(tscOut, params.transientTestFile, params.requiredFiles, missing);
+  const cleanTck = params.startAnchor.split('\n\nGRANNKONTRAKT')[0].split('\n\nBEFINTLIGA MÅLFILER')[0];
+  const tsc = filterTestTscDiagnostics(tscOut, params.transientTestFile, params.requiredFiles, missing, cleanTck);
 
   let semReview = 'INGEN';
   const session = new BidiLiveSession({
@@ -201,7 +215,7 @@ export async function granskaOchLagaTransientTest(params: {
   });
   execCaptured(`node scripts/drivers/ts.js --check-alibi --file ${params.transientTestFile}${params.reqCallsFlag}${params.minTestsFlag}`);
   const runTsc = () => { try { return execSync('npx tsc --noEmit', { encoding: 'utf-8', stdio: 'pipe', cwd: process.cwd() }); } catch (e: any) { return [e?.stdout, e?.stderr].filter(Boolean).join('\n'); } };
-  let post = verifyPostRepairTestTsc(runTsc(), params.transientTestFile, params.requiredFiles, missing);
+  let post = verifyPostRepairTestTsc(runTsc(), params.transientTestFile, params.requiredFiles, missing, cleanTck);
   if (!post.ok) {
     console.warn('⚠️ [PRE-LOCK EFTER-TSC]: Kvarvarande TS-fel — 1 sista riktad lagning...');
     let patched2 = false;
@@ -209,7 +223,7 @@ export async function granskaOchLagaTransientTest(params: {
     const cur = fs.readFileSync(params.transientTestFullPath, 'utf-8');
     await runMicroChannel(params.ai, resolvePhaseModel('code'), 'Att vända om', buildPreFailFirstRepairPrompt(params.transientTestFile, 'TS-FEL EFTER LAGNING:\n' + post.hardErrors.join('\n')), `${params.startAnchor}\n\nBEFINTLIGT TEST:\n${cur}`, params.systemInstruction, params.codegenTools, t2, { requireMutation: true, maxTurns: 3, onMutationCheck: () => patched2 });
     execCaptured(`node scripts/drivers/ts.js --check-alibi --file ${params.transientTestFile}${params.reqCallsFlag}${params.minTestsFlag}`);
-    post = verifyPostRepairTestTsc(runTsc(), params.transientTestFile, params.requiredFiles, missing);
+    post = verifyPostRepairTestTsc(runTsc(), params.transientTestFile, params.requiredFiles, missing, cleanTck);
     if (!post.ok) throw new Error('PRE_LOCK_TSC_ABORT: Kvarvarande TS-fel i testet efter lagning:\n' + post.hardErrors.join('\n'));
   }
   return { fixed: true, findings };

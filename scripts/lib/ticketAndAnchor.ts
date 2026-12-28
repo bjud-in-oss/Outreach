@@ -76,11 +76,11 @@ export function validateTicketScope(ticketPrompt: string, isMaint: boolean, targ
 
 export function selectRelevantRetryFiles(candidateFiles: string[], errorLog: string): string[] {
   const relevant: string[] = [];
-  const lowercaseLog = errorLog.toLowerCase();
+  const lowercaseLog = errorLog.replace(/transient_[^\s:()]+/gi, '').toLowerCase();
   
   for (const file of candidateFiles) {
     const filename = path.basename(file).toLowerCase();
-    const basename = path.basename(file, path.extname(file));
+    const basename = path.basename(file, path.extname(file)).toLowerCase();
     
     if (lowercaseLog.includes(filename) || lowercaseLog.includes(basename)) {
       relevant.push(file);
@@ -129,7 +129,7 @@ export function buildRetryAnchor(
 ): string {
   let truncatedSource = currentSourceSummary;
   
-  const errorLineMatch = testLog.match(/(?:scripts|src)\/[^\s:()]+:(\d+)/);
+  const errorLineMatch = testLog.match(/(?:scripts|src)\/(?!__tests__\/)(?:(?!\.(?:test|spec)\.)[^\s:()])+:(\d+)/);
   
   if (errorLineMatch) {
     const errorLine = parseInt(errorLineMatch[1], 10);
@@ -153,11 +153,12 @@ export function buildRetryAnchor(
 
   const newAnchor = `TESTKOD (OFÖRÄNDERLIG LAG):\n${testContent}\n\nBEFINTLIG KÄLLKOD:\n${truncatedSource}\n\nFELLOGG:\n${testLog}`;
   
-  if (newAnchor.length <= (maxChars * 0.85)) return newAnchor;
-
+  const budget = Math.floor(maxChars * 0.85);
+  if (newAnchor.length <= budget) return newAnchor;
   console.warn(`⚠️ [RETRY-ANCHOR]: Storlek (${newAnchor.length}) närmar sig maxgränsen. Överväg KLYV_BILJETT.`);
-  
-  return newAnchor.slice(0, Math.floor(maxChars * 0.85));
+  const logPart = `\n\nFELLOGG:\n${testLog.slice(0, Math.max(400, Math.floor(budget * 0.3)))}`;
+  const head = `TESTKOD (OFÖRÄNDERLIG LAG):\n${testContent}\n\nBEFINTLIG KÄLLKOD:\n${truncatedSource}`;
+  return head.slice(0, Math.max(0, budget - logPart.length)) + logPart;
 }
 export function resolveTransientTestExt(ticketPrompt: string, isMaint: boolean, targetDomain: string): 'ts' | 'tsx' {
   if (targetDomain === 'a2ui') return 'tsx';

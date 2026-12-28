@@ -463,3 +463,14 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 
 <!-- SYNC_2026_12_28_PROSA_STOPP -->
 * **Prosa-stopp, triangulering & ren Pre-Lock-isolering (Vägen + `scripts/`):** Engångsfrasen i `fas3Review.ts` backad och ersatt av mekaniskt teckenbudgettest (`reviewPromptBudget.test.ts`); trunkerad `BEFINTLIGA MÅLFILER` borttagen ur Pre-Lock (`fas2TestReview.ts`) så förgranskaren bara dömer mot biljettkontrakt + orörda grannkontrakt + `.trim()`-säkra `FIXTURE-FAKTA` (aldrig mot gammal för-patch-kod). Samma isolering och teckenbudget gäller för `preFailFirstReview.ts` och `metaReflection.ts` i Vägen.
+
+<!-- SYNC_2026_12_28_TCK082D2_HARVEST -->
+* **HARVEST/PRUNE 2026-12-28 (del 6 — TCK-082D2 provkörning, 0 prosa, 0 nya ADR:er):**
+  * *Kirurgiskt i `scripts/` (Factory TDD `fas2DeterministicRecoveryAndTsc.test.ts`):* `shouldEscalateToOuterReversal` (5-Varför på 2:a identiska felet före `STAGNATION_ABORT`), camelCase + `transient_`-filter i `selectRelevantRetryFiles`, icke-test-radskivning + bevarad `FELLOGG:` i `buildRetryAnchor`, parentesbalanserade flerradiga signaturer i `extractNeighborSignatures` samt kontraktssnitt på brownfield `TS2353`/`TS2339` i `filterTestTscDiagnostics`/`verifyPostRepairTestTsc`.
+  * *Inplanerat i Vägen (`src/features/path/`, Brosteg C–D):* (1) `outerReconciliation.ts` (`byggRetryAnkare`): reservera alltid budget för `FELLOGG` & `EGENTLIGT FEL` före trunkering; (2) `ticketParser.ts` (`extractPublicExportSignatures`): parentesbalanserade flerradiga funktionssignaturer; (3) Prövningsportens Pre-Lock (Brosteg D): kontraktssnitt mot `runInMemoryTypeCheck`-diagnostik (`TS2353`/`TS2339`). *Avvisat:* förbud mot `as unknown as` (skulle skada brownfield-tester).
+
+<!-- SYNC_2026_12_28_TCK082D2_PRUNE2 -->
+* **HARVEST/PRUNE 2026-12-28 (del 7 — TCK-082D2 körning 2, 0 `scripts/`-ändringar, 0 nya ADR:er):**
+  * *Bekräftat friskt i `scripts/`:* `extractNeighborSignatures` + brownfield-TS (0 TS-fel), `fas2ScopeGuard` (stoppade sabotage av `alibiInspector.ts`), permanent regressionstest `tck-080c5` (fångade `effectiveTestKod`-fusk) och `TESTBUGG_ABORT`. Inga konstlade skriptlappar läggs till (`ADR-034`).
+  * *Genuin Vägen-förbättring (Brosteg C/D, `outerReconciliation.ts`):* Lägg till valfri `andringsDiff?: string` i `FiveWhyInputSchema` + Kanal 2-kontexten så 5-Varför alltid ser vad Fas 2 ändrade mot cykelns `skapaSnapshot` och aldrig misstar fusk-kod för befintlig arkitektur vid regressionsfel.
+  * *Klyvning på 1011-reservmodell (`gemini-4-live`):* Klyv `TCK-082D2-PROVNINGSPORT` till två rena 1-filsbiljetter: `TCK-082D2A-PROVNINGSPORT` (`provningsport.ts`) och `TCK-082D2B` (`pathOrchestrator.ts`).
