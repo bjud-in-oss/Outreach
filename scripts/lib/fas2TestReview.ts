@@ -110,7 +110,7 @@ export function buildPreFailFirstTestReviewInstruction(): string {
     '4. Påhittade metoder/fält på orörda grannkontrakt.',
     '5. Saknad negativ/kontrast-assertion som uttryckligen krävs i Mekanisk Acceptans (t.ex. saknad .not.toContain() för filter/ANSI-strippning eller förbjuden sökväg lagd utanför testad sektion).',
     '6. Utelämnat uttryckligt delfall eller urvattnad assertion (t.ex. toBeGreaterThan(0) när kontraktet kräver exakta radnummer/värden, saknat strängliteral-/kontrastfall eller saknat hybrid/429-fall) samt global console.log/window-kapning.',
-    '7. Felaktig fel-assertion mot befintlig Error-klass (t.ex. .toThrow(/KOD/) när felets message inte innehåller koden) eller ogiltig positiv Fail-First-fixture (t.ex. ReferenceError/SyntaxError när porten ska neka dem).',
+    '7. Felaktig fel-assertion mot befintlig Error-klass i GRANNKONTRAKT (t.ex. .toThrow("KOD")/.toThrow(/KOD/) när konstruktorns super(...) bygger message av annat argument än koden) eller ogiltig positiv Fail-First-fixture (t.ex. ReferenceError/SyntaxError när målfunktionen avvisar dem).',
     'Klaga ALDRIG på stil, extra hjälpfall, testindata inuti strängliteraler/fixtures (t.ex. as any i en sträng) eller att nya målfiler/exporter/delta-fält saknas ännu (avsiktligt Fail-First).',
     'Om testfilen är logiskt konsekvent mot kontraktet, svara ENBART exakt: INGEN',
   ].join(' ');
@@ -134,6 +134,11 @@ export function buildPreFailFirstTestReviewContext(
     tsc.advisoryWarnings.length ? `--- TS-VARNINGAR (PRÖVA MOT BILJETTENS DELTA) ---\n${tsc.advisoryWarnings.slice(0, 15).join('\n')}` : '',
     `--- TRANSIENT TESTFIL: ${testFilePath} ---\n${numbered}`,
   ].filter(Boolean).join('\n\n');
+}
+
+export function verifyPostRepairTestTsc(tscOutput: string, testFile: string, allTargets: string[], missingTargets: string[]) {
+  const r = filterTestTscDiagnostics(tscOutput, testFile, allTargets, missingTargets);
+  return { ok: r.hardErrors.length === 0, hardErrors: r.hardErrors };
 }
 
 export function buildPreFailFirstRepairPrompt(transientTestFile: string, findings: string): string {
@@ -193,5 +198,17 @@ export async function granskaOchLagaTransientTest(params: {
     getFollowupPrompt: () => `Applicera nu korrigeringen på '${params.transientTestFile}' med apply_patch!`,
   });
   execCaptured(`node scripts/drivers/ts.js --check-alibi --file ${params.transientTestFile}${params.reqCallsFlag}${params.minTestsFlag}`);
+  const runTsc = () => { try { return execSync('npx tsc --noEmit', { encoding: 'utf-8', stdio: 'pipe', cwd: process.cwd() }); } catch (e: any) { return [e?.stdout, e?.stderr].filter(Boolean).join('\n'); } };
+  let post = verifyPostRepairTestTsc(runTsc(), params.transientTestFile, params.requiredFiles, missing);
+  if (!post.ok) {
+    console.warn('⚠️ [PRE-LOCK EFTER-TSC]: Kvarvarande TS-fel — 1 sista riktad lagning...');
+    let patched2 = false;
+    const t2 = (n: string, a: any) => { const r = params.executeTestOnlyTools(n, a); if (n === 'apply_patch' || n === 'save_code') patched2 = true; return r; };
+    const cur = fs.readFileSync(params.transientTestFullPath, 'utf-8');
+    await runMicroChannel(params.ai, resolvePhaseModel('code'), 'Att vända om', buildPreFailFirstRepairPrompt(params.transientTestFile, 'TS-FEL EFTER LAGNING:\n' + post.hardErrors.join('\n')), `${params.startAnchor}\n\nBEFINTLIGT TEST:\n${cur}`, params.systemInstruction, params.codegenTools, t2, { requireMutation: true, maxTurns: 3, onMutationCheck: () => patched2 });
+    execCaptured(`node scripts/drivers/ts.js --check-alibi --file ${params.transientTestFile}${params.reqCallsFlag}${params.minTestsFlag}`);
+    post = verifyPostRepairTestTsc(runTsc(), params.transientTestFile, params.requiredFiles, missing);
+    if (!post.ok) throw new Error('PRE_LOCK_TSC_ABORT: Kvarvarande TS-fel i testet efter lagning:\n' + post.hardErrors.join('\n'));
+  }
   return { fixed: true, findings };
 }

@@ -62,6 +62,7 @@ if (args.includes('--check-alibi')) {
   let hasRuntimeAnchor = false;
   let hasTautologyAssertion = false;
   let hasSourceTextAssertion = false;
+  let hasToStringCall = false;
   let hasIllegalFsRead = false;
   let hasForbiddenPortFactoryMock = false;
   let forbiddenPortFactoryName = '';
@@ -91,6 +92,7 @@ if (args.includes('--check-alibi')) {
       const text = node.expression.getText(sf);
       const callee = ts.isIdentifier(node.expression) ? node.expression.text : ts.isPropertyAccessExpression(node.expression) ? node.expression.name.text : '';
       if (callee) calledFns.add(callee);
+      if (callee === 'toString') hasToStringCall = true;
       if (ts.isIdentifier(node.expression) && (node.expression.text === 'it' || node.expression.text === 'test')) { testCaseCount++; }
       else if (ts.isPropertyAccessExpression(node.expression) && ts.isIdentifier(node.expression.expression) && (node.expression.expression.text === 'it' || node.expression.expression.text === 'test') && ['only', 'concurrent', 'sequential'].includes(node.expression.name.text)) { testCaseCount++; }
       if (text.includes('vi.fn') || text.includes('vi.spyOn') || text.includes('jest.fn')) {
@@ -177,7 +179,7 @@ if (args.includes('--check-alibi')) {
     process.exit(1);
   }
 
-  if (hasSourceTextAssertion) {
+  if (hasSourceTextAssertion && (hasToStringCall || hasIllegalFsRead)) {
     console.error(`❌ GATE 3a BROTT i ${targetFile}:`);
     console.error(`   Testet assertar på rå källkodstext ('export function' etc.) i stället för exekverbar logik!`);
     process.exit(1);

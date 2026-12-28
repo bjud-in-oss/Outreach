@@ -5,7 +5,7 @@ import { applySourcePatch } from '../drivers/patchMutator.js';
 import { executeInspection } from './channelRunner.js';
 import { getLineLimitForFile } from './sizeGate.js';
 import { assertFas2WriteScope } from './fas2ScopeGuard.js';
-import { validateTestFileSyntax, findEmptyCatchLines, findTypeCheatIssues } from './gate3aSyntaxGuard.js';
+import { validateTestFileSyntax, findEmptyCatchLines, findTypeCheatIssues, findGlobalMutationLines } from './gate3aSyntaxGuard.js';
 
 export { assertFas2WriteScope };
 const ROOT_DIR = process.cwd();
@@ -112,7 +112,7 @@ export function createFas2ToolExecutor(
         if (!syntaxCheck.valid) {
           throw new Error(syntaxCheck.errors.join('; '));
         }
-        if (!/__tests__|\.(test|spec)\./.test(rel)) { const ec = findEmptyCatchLines(args.code, rel); if (ec.length) throw new Error('GATE 2c BROTT: Tomt catch-block på rad ' + ec.join(', ')); const tc = findTypeCheatIssues(args.code, rel); if (tc.length) throw new Error('TYPFUSK-SPÄRR: Otillåten typ-cast i prod: ' + tc.join(', ')); }
+        if (!/__tests__|\.(test|spec)\./.test(rel)) { const ec = findEmptyCatchLines(args.code, rel); if (ec.length) throw new Error('GATE 2c BROTT: Tomt catch-block på rad ' + ec.join(', ')); const tc = findTypeCheatIssues(args.code, rel); if (tc.length) throw new Error('TYPFUSK-SPÄRR: Otillåten typ-cast i prod: ' + tc.join(', ')); const gm = findGlobalMutationLines(args.code, rel); if (gm.length) throw new Error('GLOBAL_MUTATION: Otillåten global kapning i prod på rad ' + gm.join(', ')); }
       }
 
       const newLines = args.code.split('\n').length;
@@ -153,7 +153,7 @@ export function createFas2ToolExecutor(
         if (!syntaxCheck.valid) {
           throw new Error(syntaxCheck.errors.join('; '));
         }
-        if (!/__tests__|\.(test|spec)\./.test(rel)) { const ec = findEmptyCatchLines(patchedContent, rel); if (ec.length) throw new Error('GATE 2c BROTT: Tomt catch-block på rad ' + ec.join(', ')); const tc = findTypeCheatIssues(patchedContent, rel); if (tc.length > findTypeCheatIssues(existingContent, rel).length) throw new Error('TYPFUSK-SPÄRR: Ny typ-cast i prod: ' + tc.join(', ')); }
+        if (!/__tests__|\.(test|spec)\./.test(rel)) { const ec = findEmptyCatchLines(patchedContent, rel); if (ec.length) throw new Error('GATE 2c BROTT: Tomt catch-block på rad ' + ec.join(', ')); const tc = findTypeCheatIssues(patchedContent, rel); if (tc.length > findTypeCheatIssues(existingContent, rel).length) throw new Error('TYPFUSK-SPÄRR: Ny typ-cast i prod: ' + tc.join(', ')); const gm = findGlobalMutationLines(patchedContent, rel); if (gm.length > findGlobalMutationLines(existingContent, rel).length) throw new Error('GLOBAL_MUTATION: Ny global kapning i prod på rad ' + gm.join(', ')); }
       }
 
       const newLines = patchedContent.split('\n').length;

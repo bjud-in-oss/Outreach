@@ -112,6 +112,8 @@ export function findGlobalMutationLines(code, filePath = 'test.test.ts') {
       if ((ts.isPropertyAccessExpression(left) || ts.isElementAccessExpression(left)) && globals.has(getRootName(left.expression))) {
         bad.push(sf.getLineAndCharacterOfPosition(n.getStart()).line + 1);
       }
+    } else if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression) && ts.isIdentifier(n.expression.expression) && n.expression.expression.text === 'Object' && ['assign', 'defineProperty', 'defineProperties'].includes(n.expression.name.text) && n.arguments.length > 0 && globals.has(getRootName(n.arguments[0]))) {
+      bad.push(sf.getLineAndCharacterOfPosition(n.getStart()).line + 1);
     }
     ts.forEachChild(n, walk);
   };
