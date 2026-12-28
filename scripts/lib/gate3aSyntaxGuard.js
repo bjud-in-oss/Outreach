@@ -160,3 +160,19 @@ export function findDeadBranchLines(code, filePath = 'test.test.ts') {
   walk(sf);
   return bad;
 }
+
+export function findModuleMockAndAmbientLines(code, filePath = 'test.test.ts') {
+  const isJsx = filePath.endsWith('.tsx') || filePath.endsWith('.jsx');
+  const sf = ts.createSourceFile(filePath, code, ts.ScriptTarget.ES2022, true, isJsx ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const bad = [];
+  const walk = (n) => {
+    if (ts.isModuleDeclaration(n) && ts.isStringLiteral(n.name)) {
+      bad.push(sf.getLineAndCharacterOfPosition(n.getStart()).line + 1);
+    } else if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression) && ts.isIdentifier(n.expression.expression) && ['vi', 'jest'].includes(n.expression.expression.text) && ['mock', 'doMock'].includes(n.expression.name.text)) {
+      bad.push(sf.getLineAndCharacterOfPosition(n.getStart()).line + 1);
+    }
+    ts.forEachChild(n, walk);
+  };
+  walk(sf);
+  return bad;
+}

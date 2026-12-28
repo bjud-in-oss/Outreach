@@ -10,7 +10,7 @@ import fs from 'fs';
 import path from 'path';
 import ts from 'typescript';
 import { runGate2cCheck } from '../lib/gate2cGuard.js';
-import { validateTestFileSyntax, findUnawaitedAsyncAssertionLines, findGlobalMutationLines, findTypeCheatIssues, findShadowedRequiredCalls, findDeadBranchLines } from '../lib/gate3aSyntaxGuard.js';
+import { validateTestFileSyntax, findUnawaitedAsyncAssertionLines, findGlobalMutationLines, findTypeCheatIssues, findShadowedRequiredCalls, findDeadBranchLines, findModuleMockAndAmbientLines } from '../lib/gate3aSyntaxGuard.js';
 
 const ROOT_DIR = process.cwd();
 const args = process.argv.slice(2);
@@ -47,6 +47,8 @@ if (args.includes('--check-alibi')) {
   if (globMut.length > 0) gate3aErrors.push(`GLOBAL KAPNING: rad ${globMut.join(', ')} muterar console/window/globalThis.`);
   const anyCasts = findTypeCheatIssues(content, targetFile).filter((m) => m.startsWith('as any'));
   if (anyCasts.length > 0) gate3aErrors.push(`AS ANY I TEST: ${anyCasts.join(', ')}. Typa mocken mot kontraktet (eller 'as never' enbart för ogiltig negativ indata)!`);
+  const modMockLines = findModuleMockAndAmbientLines(content, targetFile);
+  if (modMockLines.length > 0) gate3aErrors.push(`MODULMOCK/SKUGGA: rad ${modMockLines.join(', ')} använder vi.mock/jest.mock eller declare module. Ta bort dem och importera verklig källkod direkt!`);
   const deadLines = findDeadBranchLines(content, targetFile);
   if (deadLines.length > 0) gate3aErrors.push(`DÖTT KODBLOCK: rad ${deadLines.join(', ')} innehåller if (false/0/null/undefined). Anropa funktioner i riktiga körbara testfall!`);
   const sf = ts.createSourceFile(fullPath, content, ts.ScriptTarget.Latest, true);
