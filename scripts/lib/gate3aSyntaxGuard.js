@@ -183,6 +183,10 @@ export function extractTestFixtureFacts(code, filePath = 'test.test.ts', maxChar
   const rows = [];
   const readVal = (init) => {
     if (!init) return null;
+    if (ts.isCallExpression(init) && ts.isPropertyAccessExpression(init.expression) && init.expression.name.text === 'trim') {
+      const inner = readVal(init.expression.expression);
+      return inner === null ? null : inner.trim();
+    }
     if (ts.isStringLiteral(init) || ts.isNoSubstitutionTemplateLiteral(init)) return init.text;
     if (ts.isCallExpression(init) && ts.isPropertyAccessExpression(init.expression) && init.expression.name.text === 'join' && ts.isArrayLiteralExpression(init.expression.expression)) {
       const sep = init.arguments[0] && ts.isStringLiteral(init.arguments[0]) ? init.arguments[0].text : ',';

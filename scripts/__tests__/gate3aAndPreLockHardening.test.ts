@@ -47,7 +47,8 @@ describe('Factory TDD: Gate 3a as any, trimmad idleTimer & grannkontrakt i Pre-L
     const ctx = buildPreFailFirstTestReviewContext(anchor, 't.test.ts', "it('a', () => {});", { hardErrors: [], advisoryWarnings: [] });
     expect(ctx).toContain('GRANNKONTRAKT');
     expect(ctx).toContain('PortNekadError');
-    expect(ctx).toContain('export const m = 1;');
+    expect(anchor).toContain('export const m = 1;');
+    expect(ctx).not.toContain('BEFINTLIGA MÅLFILER');
     expect(buildPreFailFirstTestReviewInstruction()).toMatch(/7\..*Error-klass|ReferenceError/i);
   });
 });

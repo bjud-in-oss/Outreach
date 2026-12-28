@@ -24,6 +24,9 @@ describe('Factory TDD: Deterministiska fixture-fakta (teckenlängd & inre radnum
     expect(facts).toContain('4:<TOM>');
     expect(facts).toContain('arr: 9 tecken, 2 rader');
     expect(facts).toContain('2:radB');
+    const trimmed = extractTestFixtureFacts('const tr = `\nrad1\nrad2\n`.trim();');
+    expect(trimmed).toContain('tr: 9 tecken, 2 rader');
+    expect(trimmed).toContain('2:rad2');
   });
 
   it('2. bäddar in FIXTURE-FAKTA i Pre-Lock-kontexten utan extra prosainstruktion', () => {

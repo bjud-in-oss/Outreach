@@ -5,6 +5,7 @@ Detta dokument är motorns aktiva liggare för processlärdomar, identifierad fr
 ---
 
 ## 1. Aktiva Processregler & Erfarenhetsbank
+* **[2026-12-28] Prosa-stopp & triangulering framför specialfraser:** Frys teckenbudgeten i granskningsprompter; lös binära fel med AST-grindar och hårdkodning deterministiskt med minst två olika indata (triangulering).
 
 - **[2026-11-14] Max 2 befintliga målfiler vid kirurgisk apply_patch (max 4 totalt vid nya filer):** Biljetter som enbart patchar befintliga filer begränsas till högst 2 målfiler så att `planContextBatches` håller Fas 2-startankaret kompakt (< 12 000 tecken) och slutförs på 1–2 vändor.
 *Här listas regler som upptäckts under byggcykler och som laddas JIT under Fas 0 och Fas 1.*

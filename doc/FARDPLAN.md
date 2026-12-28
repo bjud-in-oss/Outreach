@@ -457,3 +457,9 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 
 <!-- SYNC_2026_12_28_MODULMOCK_GUARD -->
 * **HARVEST/PRUNE 2026-12-28 (del 4 — `TCK-082D1`):** `findModuleMockAndAmbientLines` (spärrar `vi.mock`/`vi.doMock`/`jest.mock` + `declare module`) inlagd med 4-stegs Factory TDD i `scripts/lib/gate3aSyntaxGuard.js` + `scripts/drivers/ts.js`, och inplanerad i Vägens `alibiInspector.ts` under `TCK-082G`.
+
+<!-- SYNC_2026_12_28_FIXTURE_FACTS -->
+* **HARVEST/PRUNE 2026-12-28 (del 5 — `TCK-082D1B`):** Mekanisk AST-extraktion av fixture-längder och 1-baserade inre radnummer (`extractTestFixtureFacts`, 0 nya prosarader) inlagd med Factory TDD i `scripts/lib/gate3aSyntaxGuard.js` + `fas2TestReview.ts`. Planeras även in i Vägens `byggForgranskningsAnkare` (`preFailFirstReview.ts`) ihop med `TCK-082G` / Brosteg D — behåller alltid oberoende statiska facit i tester (avvisar dynamiska AST-facit som speglings-alibi).
+
+<!-- SYNC_2026_12_28_PROSA_STOPP -->
+* **Prosa-stopp, triangulering & ren Pre-Lock-isolering (Vägen + `scripts/`):** Engångsfrasen i `fas3Review.ts` backad och ersatt av mekaniskt teckenbudgettest (`reviewPromptBudget.test.ts`); trunkerad `BEFINTLIGA MÅLFILER` borttagen ur Pre-Lock (`fas2TestReview.ts`) så förgranskaren bara dömer mot biljettkontrakt + orörda grannkontrakt + `.trim()`-säkra `FIXTURE-FAKTA` (aldrig mot gammal för-patch-kod). Samma isolering och teckenbudget gäller för `preFailFirstReview.ts` och `metaReflection.ts` i Vägen.
