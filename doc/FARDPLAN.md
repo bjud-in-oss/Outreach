@@ -420,3 +420,11 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 * **Grön baslinje:** 122/122 testfiler (503/503 tester), 124 FSD-filer. `TCK-082F` (`constructionInspector.ts` med diff-scopad `TYPE_CHEAT` + `tck-082f.test.ts`, 8 tester) VERIFIED & pushad på första försöket (0 retries, `INGEN` i Fas 3 Steg 1).
 * **Factory TDD i `scripts/` klara (0 nya patchar behövs):** `gate3aGlobalMutationGuard`, `resolveTransientTestExt`, satsbaserad `assertNoTestBugOrAbort`, `6500`-teckens Fas 3-kontext, frikännande av `"Det finns ingen brist."` och vakt mot urvattnade test-assertions.
 * **Kvar i Brosteg C (0 nya ADR:er):** `TCK-082D-PROVNINGSPORT` (`preFailFirstReview.ts` inkl. `URVATTNAD_ASSERTION` + `provningsport.ts` + `pathOrchestrator.ts`) -> `TCK-082E` (`bidiLiveSessionHelper.ts` + `bidiLiveTurnRunner.ts`) -> `TCK-083`–`TCK-084` (VFS-snapshot + MCP-brygga).
+
+<!-- SYNC_2026_12_28_DROMMEN_REPLAY -->
+##### Målbild (Brosteg D & Etapp 3–4): Bevisdriven självförbättring ("Factory TDD Replay")
+* **1. Bevisdriven skörd (HARVEST):** `cycleDraftMaker.ts` + `hybridRag.ts` föreslår bara ändringar utifrån verkliga körloggar/diffar och filtrerar bort gamla falsklarm via `processMemoryParser.ts` (sektion 3).
+* **2. Omvänd bevisbörda (PRUNE):** `korBevisbaseradGranskning` (`metaReflection.ts`) prövar kritiken mot kod och ADR:er med slutet Zod-beslut (`bekraftad: boolean`, aldrig skör prosaregex).
+* **3. 4-stegs Fail-First i cykelbunden sandlåda:** Skapar `cycleId`-snapshot (`skapaSnapshot`), bevisar rött negativt test först, lagar koden grön och validerar deterministiskt (AST, `TYPE_CHEAT`, `inMemoryTypeCheck`).
+* **4. Skrivskyddad Canary-svit:** 100 % av de skrivskyddade negativa testerna måste fortsatt fånga sina fällor; vid minsta krasch eller försvagning rullas cykeln tyst tillbaka till `last-known-green`.
+* **5. Människa-i-loopen på domarregler:** Självlagning av vanlig arbetslogik kan på sikt ske autonomt i VFS, men ändringar i grindar/domare eller nya riktningar pausar alltid i `cycleDraftMaker.ts` (4-valsmeny) och `besiktningsport.ts` (3-valsmeny).
