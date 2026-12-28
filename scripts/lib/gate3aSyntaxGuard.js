@@ -143,3 +143,20 @@ export function findShadowedRequiredCalls(code, requiredCalls = [], filePath = '
   walk(sf);
   return requiredCalls.filter((req) => declared.has(req) && !imported.has(req));
 }
+
+export function findDeadBranchLines(code, filePath = 'test.test.ts') {
+  const isJsx = filePath.endsWith('.tsx') || filePath.endsWith('.jsx');
+  const sf = ts.createSourceFile(filePath, code, ts.ScriptTarget.ES2022, true, isJsx ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const bad = [];
+  const isFalseLit = (expr) => {
+    const c = unwrapParens(expr);
+    return c.kind === ts.SyntaxKind.FalseKeyword || c.kind === ts.SyntaxKind.NullKeyword ||
+      (ts.isNumericLiteral(c) && Number(c.text) === 0) || (ts.isIdentifier(c) && c.text === 'undefined');
+  };
+  const walk = (n) => {
+    if (ts.isIfStatement(n) && isFalseLit(n.expression)) bad.push(sf.getLineAndCharacterOfPosition(n.getStart()).line + 1);
+    ts.forEachChild(n, walk);
+  };
+  walk(sf);
+  return bad;
+}

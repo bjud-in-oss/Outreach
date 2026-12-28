@@ -53,7 +53,7 @@ export function filterTestTscDiagnostics(
       hardErrors.push(line);
       continue;
     }
-    if (line.includes('error TS2304:') || !isBrownfield) hardErrors.push(line);
+    if (line.includes('error TS2304:') || /error TS2345:.*'unknown' is not assignable/.test(line) || !isBrownfield) hardErrors.push(line);
     else advisoryWarnings.push(line);
   }
   return { hardErrors, advisoryWarnings };
