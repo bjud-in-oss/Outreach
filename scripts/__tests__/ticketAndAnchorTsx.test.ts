@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getRequiredFiles } from '../lib/ticketAndAnchor.js';
+import { getRequiredFiles, resolveTransientTestExt } from '../lib/ticketAndAnchor.js';
 
 describe('TCK-MAINT-087: getRequiredFiles bevarar .tsx utan backtick-läckage', () => {
   it('bevarar .tsx i flerradig domänbiljett utan att läcka kodsymboler i backticks', () => {
@@ -56,5 +56,14 @@ describe('TCK-MAINT-087 (tillägg): fas2Tooling.getRequiredFiles bevarar .tsx', 
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('Factory TDD: resolveTransientTestExt ignorerar .tsx i brödtext', () => {
+  it('ger ts för ren .ts-målfil även om brödtext nämner .tsx/React, men tsx vid .tsx-målfil', () => {
+    const bodyOnly = '**Målfiler:** `src/features/path/engine/a.ts`\nParsar .tsx och React i sträng.';
+    expect(resolveTransientTestExt(bodyOnly, false, 'path')).toBe('ts');
+    const uiTicket = '**Målfiler:** `src/features/path/ui/Card.tsx`';
+    expect(resolveTransientTestExt(uiTicket, false, 'path')).toBe('tsx');
   });
 });

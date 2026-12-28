@@ -159,3 +159,7 @@ export function buildRetryAnchor(
   
   return newAnchor.slice(0, Math.floor(maxChars * 0.85));
 }
+export function resolveTransientTestExt(ticketPrompt: string, isMaint: boolean, targetDomain: string): 'ts' | 'tsx' {
+  if (targetDomain === 'a2ui') return 'tsx';
+  return getRequiredFiles(ticketPrompt, isMaint, targetDomain).some((f) => f.endsWith('.tsx')) ? 'tsx' : 'ts';
+}

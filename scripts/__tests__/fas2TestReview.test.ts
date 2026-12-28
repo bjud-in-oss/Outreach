@@ -72,4 +72,12 @@ describe('Factory TDD: Pre-Fail-First testgranskning (fas2TestReview)', () => {
     expect(repair).toContain('ADR-019');
     expect(repair).toContain('src/features/');
   });
+
+  it('5. Täcker min/max, delfall, .trim()-radskift och friar strängliteral-fixtures', () => {
+    const instr = buildPreFailFirstTestReviewInstruction();
+    expect(instr).toMatch(/min\/max/i);
+    expect(instr).toMatch(/6\..*delfall|console\.log/i);
+    expect(instr).toMatch(/trim\(\)|toHaveLength/i);
+    expect(instr).toMatch(/strängliteral|fixture/i);
+  });
 });

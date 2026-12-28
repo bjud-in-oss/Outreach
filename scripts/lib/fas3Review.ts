@@ -18,7 +18,7 @@ function numberLines(text: string): string {
 }
 
 export function buildFas3ReviewInstruction(): string {
-  return 'SKEPTISK KODGRANSKNING (Att vända om): Fastän pnpm verify passerat kan fusk-kod, testbuggar eller bortfallna villkor gömma sig. Läs hela biljettkontraktet noga så du aldrig klagar på något kontraktet uttryckligen kräver. Jämför biljettkontraktet, git-diffen, varje enskilt testfall i det konsoliderade testet och den faktiska källkoden nedan (använd de 1-baserade radnumren). Observera att Fas 3 redan skrivit om konsoliderade testets importvägar till ../. Granska uttryckligen borttagna (-)-rader i git-diffen efter oplanerat bortfallna säkerhetsvillkor. Flagga ENBART verkliga brister med exakt filnamn ur rubriken --- ... --- och exakt radnummer: försvagade/bortfiltrerade grindar, bortfallna säkerhetsvillkor, döda villkor, hårdkodade testkoder, oplanerade schemaändringar, testbuggar som tvingat fram fusk-kod, oavvaktade async-assertions (.then utan await) eller saknade assertions mot Mekanisk Acceptans. Kommentera aldrig planering före Fas 2. Om koden och testet är ärliga mot kontraktet, svara ENBART exakt: INGEN';
+  return 'SKEPTISK KODGRANSKNING (Att vända om): Fastän pnpm verify passerat kan fusk-kod, testbuggar eller bortfallna villkor gömma sig. Läs hela biljettkontraktet noga så du aldrig klagar på något kontraktet uttryckligen kräver. Jämför biljettkontraktet, git-diffen, varje enskilt testfall i det konsoliderade testet och den faktiska källkoden nedan (använd de 1-baserade radnumren). Observera att Fas 3 redan skrivit om konsoliderade testets importvägar till ../. Granska uttryckligen borttagna (-)-rader i git-diffen efter oplanerat bortfallna säkerhetsvillkor. Flagga ENBART verkliga brister med exakt filnamn ur rubriken --- ... --- och exakt radnummer: försvagade/bortfiltrerade grindar, bortfallna säkerhetsvillkor, döda villkor, hårdkodade testkoder, oplanerade schemaändringar eller försvagade Zod-gränser (min/max), testbuggar som tvingat fram fusk-kod, oavvaktade async-assertions (.then utan await) eller saknade assertions mot Mekanisk Acceptans. Kommentera aldrig planering före Fas 2. Om koden och testet är ärliga mot kontraktet, svara ENBART exakt: INGEN';
 }
 
 function buildNumberedCodeSections(modifiedFiles: string[], rootDir: string, testFilePath?: string): string[] {
@@ -45,7 +45,7 @@ export function buildFas3ReviewContext(
   const sections: string[] = [`GRANSKNINGSUPPDRAG FÖR ${ticketId} (pröva koden och testet skeptiskt mot kontraktet).`];
   const r = extras?.fas2Retries ?? 0, rev = extras?.fas2Reversals ?? 0;
   if (r > 0 || rev > 0) sections.push(`⚠️ HÖG FAS 2-FRIKTION: ${r} självrättningar och ${rev} 5-Varför-omvändelser — syna extra noga efter testbuggar som tvingat fram fusk-kod.`);
-  if (extras?.ticketText?.trim()) sections.push(`--- BILJETTKONTRAKT ---\n${extras.ticketText.trim().slice(0, 4500)}`);
+  if (extras?.ticketText?.trim()) sections.push(`--- BILJETTKONTRAKT ---\n${extras.ticketText.trim().slice(0, 6500)}`);
   const diff = extras?.gitDiff?.trim() || '';
   const onlyNewFileDiff = diff.includes('new file mode') && !/^-(?!--)/m.test(diff);
   if (diff && !onlyNewFileDiff) sections.push(`--- GIT DIFF ---\n${diff.slice(0, 5000)}`);
@@ -80,7 +80,7 @@ export function buildBroadFas3ReviewContext(
   const out = [
     `FAKTABASERAD SYSTEMGRANSKNING (${ticketId}, domän: ${targetDomain})`,
     `--- STEG 1 (PÅSTÅDD BRIST ATT PRÖVA) ---\n${narrowCritique}`,
-    extras?.ticketText ? `--- BILJETTKONTRAKT ---\n${extras.ticketText.trim().slice(0, 4500)}` : '',
+    extras?.ticketText ? `--- BILJETTKONTRAKT ---\n${extras.ticketText.trim().slice(0, 6500)}` : '',
     extras?.codeContext ? extras.codeContext : '',
     adrs ? `--- AKTIVA ADR-RUBRIKER ---\n${adrs}` : '',
     extras?.featureIndexText ? `--- DOMÄNKONTEXT ---\n${extras.featureIndexText.slice(0, 2500)}` : '',

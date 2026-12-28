@@ -93,3 +93,28 @@ export function findUnawaitedAsyncAssertionLines(code, filePath = 'test.test.ts'
   walk(sf);
   return bad;
 }
+
+export function findGlobalMutationLines(code, filePath = 'test.test.ts') {
+  const isJsx = filePath.endsWith('.tsx') || filePath.endsWith('.jsx');
+  const sf = ts.createSourceFile(filePath, code, ts.ScriptTarget.ES2022, true, isJsx ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const bad = [];
+  const globals = new Set(['console', 'window', 'global', 'globalThis']);
+  const getRootName = (expr) => {
+    let cur = unwrapParens(expr);
+    while (ts.isAsExpression(cur) || ts.isTypeAssertionExpression(cur)) cur = unwrapParens(cur.expression);
+    if (ts.isIdentifier(cur)) return cur.text;
+    if (ts.isPropertyAccessExpression(cur) || ts.isElementAccessExpression(cur)) return getRootName(cur.expression);
+    return '';
+  };
+  const walk = (n) => {
+    if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+      const left = unwrapParens(n.left);
+      if ((ts.isPropertyAccessExpression(left) || ts.isElementAccessExpression(left)) && globals.has(getRootName(left.expression))) {
+        bad.push(sf.getLineAndCharacterOfPosition(n.getStart()).line + 1);
+      }
+    }
+    ts.forEachChild(n, walk);
+  };
+  walk(sf);
+  return bad;
+}

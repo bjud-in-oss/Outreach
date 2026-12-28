@@ -10,7 +10,7 @@ import { korFas2Loop } from './lib/fas2Loop.js';
 import { resolvePhaseModel } from './lib/liveModelPolicy.js';
 import { codegenTools, createFas2ToolExecutor, isFas2Complete, getFas2FollowupPrompt } from './lib/fas2Tooling.js';
 import { konsolideraTest, synkaDomanBarrel, uppdateraFeatureIndex, uppdateraBiljettstatus, hanteraTrepunktsbesiktning, genomforGitCommitPush, saneraSkordadLegacy, korFas3Granskning, exekveraForseglingsGrind } from './lib/fas3Consolidation.js';
-import { getCompactTicketWindow, validateTicketScope } from './lib/ticketAndAnchor.js';
+import { getCompactTicketWindow, validateTicketScope, resolveTransientTestExt } from './lib/ticketAndAnchor.js';
 
 const ROOT_DIR = process.cwd();
 const CYCLE_LOG_DIR = path.join(ROOT_DIR, 'doc', 'LAST_CYCLE');
@@ -90,7 +90,7 @@ async function main() {
   fs.writeFileSync(CYCLE_LOG_PATH, `# BYGGCYKEL LOGG: ${ticketId}\n**Starttid:** ${new Date().toISOString()}\n**Chat-modell:** ${CHAT_MODEL}\n**Code-modell:** ${CODE_MODEL}\n\n---\n### INITIAL PROMPT\n\`\`\`\n${ticketPrompt}\n\`\`\`\n`, 'utf-8');
 
   const domainDir = path.join(ROOT_DIR, 'src', 'features', targetDomain);
-  const testExt = (targetDomain === 'a2ui' || ticketPrompt.includes('.tsx') || ticketPrompt.includes('React')) ? 'tsx' : 'ts';
+  const testExt = resolveTransientTestExt(ticketPrompt, isMaint, targetDomain);
   const transientTestFile = `src/__tests__/transient_${ticketId}.test.${testExt}`;
   const transientTestFullPath = path.join(ROOT_DIR, transientTestFile);
 

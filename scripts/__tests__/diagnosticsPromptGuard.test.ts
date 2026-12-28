@@ -27,5 +27,11 @@ describe('Factory TDD: 5-Varför Kanal 2 & TESTBUGG_ABORT', () => {
     expect(() =>
       assertNoTestBugOrAbort('Inga TESTBUGGAR hittades i testfilen.')
     ).not.toThrow();
+    expect(() =>
+      assertNoTestBugOrAbort('Vi har inte funnit några tecken på att detta är en så kallad TESTBUGG, utan systemfel.')
+    ).not.toThrow();
+    expect(() =>
+      assertNoTestBugOrAbort('Ingen kodbugg hittades; roten är en TESTBUGG i testfilen.')
+    ).toThrow(/TESTBUGG_ABORT/);
   });
 });

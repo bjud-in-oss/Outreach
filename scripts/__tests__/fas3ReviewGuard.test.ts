@@ -66,6 +66,9 @@ describe('Factory TDD: Fas 3 komplett granskningskontext', () => {
     expect(instr).toMatch(/\.\.\//);
     expect(instr).toContain('testbuggar');
     expect(instr).toContain('INGEN');
+    expect(instr).toMatch(/Zod-gränser/i);
+    const longTck = 'A'.repeat(5000) + 'SLUTKRAV_5200';
+    expect(buildFas3ReviewContext('TCK-999', [], process.cwd(), 28000, { ticketText: longTck })).toContain('SLUTKRAV_5200');
 
     expect(shouldRecordFas3Critique('INGEN')).toBe(false);
     expect(shouldRecordFas3Critique('  Status: INGEN. ')).toBe(false);

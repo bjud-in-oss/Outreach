@@ -10,7 +10,7 @@ import fs from 'fs';
 import path from 'path';
 import ts from 'typescript';
 import { runGate2cCheck } from '../lib/gate2cGuard.js';
-import { validateTestFileSyntax, findUnawaitedAsyncAssertionLines } from '../lib/gate3aSyntaxGuard.js';
+import { validateTestFileSyntax, findUnawaitedAsyncAssertionLines, findGlobalMutationLines } from '../lib/gate3aSyntaxGuard.js';
 
 const ROOT_DIR = process.cwd();
 const args = process.argv.slice(2);
@@ -43,6 +43,11 @@ if (args.includes('--check-alibi')) {
   const unawaited = findUnawaitedAsyncAssertionLines(content, targetFile);
   if (unawaited.length > 0) {
     console.error(`❌ GATE 3a BROTT (OAVVAKTAD ASYNC-ASSERTION) i ${targetFile}: rad ${unawaited.join(', ')} saknar await före .rejects/.resolves/.then(). Lägg till async () => och await!`);
+    process.exit(1);
+  }
+  const globMut = findGlobalMutationLines(content, targetFile);
+  if (globMut.length > 0) {
+    console.error(`❌ GATE 3a BROTT (GLOBAL KAPNING) i ${targetFile}: rad ${globMut.join(', ')} muterar console/window/globalThis. Injicera callback/env i stället!`);
     process.exit(1);
   }
 

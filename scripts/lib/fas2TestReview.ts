@@ -64,12 +64,13 @@ export function buildPreFailFirstTestReviewInstruction(): string {
     'FÖREBYGGANDE TESTGRANSKNING (Att vända om, före Fail-First):',
     'Jämför biljettkontraktet noga mot den radnumrerade transienta testfilen.',
     'Flagga ENBART verkliga testbuggar med exakt radnummer:',
-    '1. Logiska/matematiska motsägelser i assertions (t.ex. length <= 40 mot 42-teckens sträng).',
-    '2. Testdata som strider mot kontraktet (t.ex. olika feltexter som förväntas ge identisk signatur).',
+    '1. Logiska/matematiska motsägelser i assertions (t.ex. length <= 40 mot 42-teckens sträng, toHaveLength(1) följt av toEqual([]) på samma objekt, eller .trim() på mallsträng som skiftar radnummer från 2 till 1).',
+    '2. Testdata som strider mot kontraktets min/max-gränser eller logik (t.ex. maxTecken: 100 mot min(200), eller olika feltexter som förväntas ge identisk signatur).',
     '3. Bräckliga skiftlägeskänsliga .toContain()-kontroller på fri prosa som inte är ordagrant citerad i kontraktet (bör använda skiftlägesokänslig regex).',
     '4. Påhittade metoder/fält på orörda grannkontrakt.',
     '5. Saknad negativ/kontrast-assertion som uttryckligen krävs i Mekanisk Acceptans (t.ex. saknad .not.toContain() för filter/ANSI-strippning eller förbjuden sökväg lagd utanför testad sektion).',
-    'Klaga ALDRIG på stil, extra hjälpfall eller att nya målfiler, nya exporter eller nya delta-fält saknas ännu (avsiktligt Fail-First).',
+    '6. Utelämnat uttryckligt delfall ur Mekanisk Acceptans (t.ex. saknat hybrid/429-fall) eller global console.log/window-kapning i stället för att läsa prompter/env.',
+    'Klaga ALDRIG på stil, extra hjälpfall, testindata inuti strängliteraler/fixtures (t.ex. as any i en sträng) eller att nya målfiler/exporter/delta-fält saknas ännu (avsiktligt Fail-First).',
     'Om testfilen är logiskt konsekvent mot kontraktet, svara ENBART exakt: INGEN',
   ].join(' ');
 }
