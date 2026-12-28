@@ -99,6 +99,7 @@
 - [ ] **TCK-MAINT-003** (READY): Infrastrukturhärdning, Domänisolerad Typbesiktning och Kontraktsspeglare -> Se `doc/.TICKETS/TCK-MAINT-003.md`
 - [ ] **TCK-MAINT-002** (READY): Tillfredsställ Gate 2c i bidiLiveRunner.ts -> Se `doc/.TICKETS/TCK-MAINT-002.md`
 - [ ] **TCK-TEST-001** (READY): Verifiera v10.4 Livscykeln -> Se `doc/.TICKETS/TCK-TEST-001.md`
+- [x] **TCK-082C** (VERIFIED): Mellancykel-utkastmakare med 4-valsmeny, Hybrid-RAG och processminne -> Se `doc/.TICKETS/TCK-082C.md`
 - [x] **TCK-082B2** (VERIFIED): Förlustfri chunk-delning och 0-vektor-fallback i hybridRag.ts -> Se `doc/.TICKETS/TCK-082B2.md`
 - [x] **TCK-082B** (VERIFIED): Webbläsarren Hybrid-RAG i RAM (BM25 + RRF + gemini-embedding-2 SHA-256 delta-cache) -> Se `doc/.TICKETS/TCK-082B.md`
 - [x] **TCK-082A2-BESIKTNINGSPORT** (VERIFIED): Härda ANSI-strippning, brusfiltrering & enradig Målfiler i Besiktningsporten -> Se `doc/.TICKETS/TCK-082A2-BESIKTNINGSPORT.md`
