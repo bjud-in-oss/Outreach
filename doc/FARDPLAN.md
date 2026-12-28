@@ -482,3 +482,6 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 * **HARVEST/PRUNE 2026-12-28 (del 8 — TCK-082D2B, 0 prosa, 0 nya ADR:er):**
   * *Kirurgiskt i `scripts/` (Factory TDD `fas2Adr019EscalateAndStage2Diff.test.ts`):* `buildDiagnosticsStage2Anchor` i `channelRunner.ts` (Kanal 2 får alltid `KÄLLKONTEXT & GIT DIFF`) samt `createInnerRepairToolGuard` i `fas2Recovery.ts` (försök att ändra `transient_*.test.ts` i inre retry spärrar prod-fusk och eskalerar direkt till 5-Varför + 1/1-återöppning på orörd kod).
   * *Inplanerat i Vägen (`src/features/path/`, Brosteg C/D):* +1 på `andringsDiff?: string` i `outerReconciliation.ts` samt motsvarande inre `ADR-019`-eskaleringsspärr i Vägmotorns verktygsbrygga (Brosteg D).
+
+<!-- SYNC_2026_12_28_TCK082D_KLAR -->
+* **Baslinje 2026-12-28 (`TCK-082D2A` & `TCK-082D2B` VERIFIED, `e3ed4f6`):** 138/138 testfiler (546/546 tester), 125 FSD-filer, 34 gröna Factory TDD-testfiler i `scripts/__tests__/`. `TCK-082D`-paketet klart (`provningsport.ts` 199 rader + `pathOrchestrator.ts` 204 rader). Nästa i Brosteg C: `TCK-082E` -> `TCK-082G` -> `TCK-083`–`084`.
