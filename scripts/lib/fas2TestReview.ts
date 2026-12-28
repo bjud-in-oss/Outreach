@@ -111,6 +111,7 @@ export function buildPreFailFirstTestReviewInstruction(): string {
     '5. Saknad negativ/kontrast-assertion som uttryckligen krävs i Mekanisk Acceptans (t.ex. saknad .not.toContain() för filter/ANSI-strippning eller förbjuden sökväg lagd utanför testad sektion).',
     '6. Utelämnat uttryckligt delfall eller urvattnad assertion (t.ex. toBeGreaterThan(0) när kontraktet kräver exakta radnummer/värden, saknat strängliteral-/kontrastfall eller saknat hybrid/429-fall) samt global console.log/window-kapning.',
     '7. Felaktig fel-assertion mot befintlig Error-klass i GRANNKONTRAKT (t.ex. .toThrow("KOD")/.toThrow(/KOD/) när konstruktorns super(...) bygger message av annat argument än koden) eller ogiltig positiv Fail-First-fixture (t.ex. ReferenceError/SyntaxError när målfunktionen avvisar dem).',
+    '8. Testfilen definierar lokala kopior/skuggor av målfunktioner i stället för att importera dem från måldomänen.',
     'Klaga ALDRIG på stil, extra hjälpfall, testindata inuti strängliteraler/fixtures (t.ex. as any i en sträng) eller att nya målfiler/exporter/delta-fält saknas ännu (avsiktligt Fail-First).',
     'Om testfilen är logiskt konsekvent mot kontraktet, svara ENBART exakt: INGEN',
   ].join(' ');

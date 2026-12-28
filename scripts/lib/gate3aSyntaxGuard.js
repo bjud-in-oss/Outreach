@@ -120,3 +120,26 @@ export function findGlobalMutationLines(code, filePath = 'test.test.ts') {
   walk(sf);
   return bad;
 }
+
+export function findShadowedRequiredCalls(code, requiredCalls = [], filePath = 'test.test.ts') {
+  if (!requiredCalls || requiredCalls.length === 0) return [];
+  const isJsx = filePath.endsWith('.tsx') || filePath.endsWith('.jsx');
+  const sf = ts.createSourceFile(filePath, code, ts.ScriptTarget.ES2022, true, isJsx ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const imported = new Set();
+  const declared = new Set();
+  const walk = (n) => {
+    if (ts.isImportDeclaration(n) && n.importClause) {
+      if (n.importClause.name) imported.add(n.importClause.name.text);
+      const nb = n.importClause.namedBindings;
+      if (nb && ts.isNamespaceImport(nb)) imported.add(nb.name.text);
+      if (nb && ts.isNamedImports(nb)) nb.elements.forEach((e) => imported.add(e.name.text));
+    } else if ((ts.isFunctionDeclaration(n) || ts.isClassDeclaration(n)) && n.name) {
+      declared.add(n.name.text);
+    } else if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name)) {
+      declared.add(n.name.text);
+    }
+    ts.forEachChild(n, walk);
+  };
+  walk(sf);
+  return requiredCalls.filter((req) => declared.has(req) && !imported.has(req));
+}

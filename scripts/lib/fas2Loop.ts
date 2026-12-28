@@ -86,7 +86,7 @@ export function buildTestStageAnchor(startAnchor: string, prepackedBody: string,
 }
 
 export function buildGate3aRecoveryPrompt(transientTestFile: string, errMessage: string): string {
-  return `Gate 3a underkände testet!\nFELLOGG:\n${errMessage}\nADR-019: Rör ALDRIG filer under src/features/ här! Åtgärda ENBART '${transientTestFile}' utan vi.fn()/vi.spyOn() eller tautologier.`;
+  return `Gate 3a underkände testet!\nFELLOGG:\n${errMessage}\nADR-019: Rör ALDRIG filer under src/features/ här! Åtgärda ENBART '${transientTestFile}' utan vi.fn()/vi.spyOn(), tautologier eller lokala kopior av källkod.`;
 }
 
 export async function korFas2Loop(
@@ -147,7 +147,7 @@ export async function korFas2Loop(
         requireMutation: true,
         maxTurns: 5,
         onMutationCheck: () => fs.existsSync(transientTestFullPath),
-        getFollowupPrompt: () => `Spara testet till '${transientTestFile}' med 'save_code' nu.`
+        getFollowupPrompt: () => `Spara testet till '${transientTestFile}' med 'save_code' nu. Importera alltid funktionerna från '../features/${targetDomain}/...' (definiera aldrig lokala kopior i testfilen).`
       });
     }
 

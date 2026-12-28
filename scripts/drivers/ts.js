@@ -10,7 +10,7 @@ import fs from 'fs';
 import path from 'path';
 import ts from 'typescript';
 import { runGate2cCheck } from '../lib/gate2cGuard.js';
-import { validateTestFileSyntax, findUnawaitedAsyncAssertionLines, findGlobalMutationLines, findTypeCheatIssues } from '../lib/gate3aSyntaxGuard.js';
+import { validateTestFileSyntax, findUnawaitedAsyncAssertionLines, findGlobalMutationLines, findTypeCheatIssues, findShadowedRequiredCalls } from '../lib/gate3aSyntaxGuard.js';
 
 const ROOT_DIR = process.cwd();
 const args = process.argv.slice(2);
@@ -205,6 +205,11 @@ if (args.includes('--check-alibi')) {
   const missingCalls = requiredCalls.filter(fn => !calledFns.has(fn));
   if (missingCalls.length > 0) {
     console.error(`❌ GATE 3a BROTT i ${targetFile}: Utlovade funktioner anropas inte i testet: ${missingCalls.join(', ')}`);
+    process.exit(1);
+  }
+  const shadowedCalls = findShadowedRequiredCalls(content, requiredCalls, targetFile);
+  if (shadowedCalls.length > 0) {
+    console.error(`❌ GATE 3a BROTT (LOKAL SKUGGNING) i ${targetFile}: ${shadowedCalls.join(', ')} definieras lokalt i testfilen. Ta bort lokala kopior och importera från källkoden!`);
     process.exit(1);
   }
   if (minTests > 0 && testCaseCount < minTests) {
