@@ -10,7 +10,7 @@ import fs from 'fs';
 import path from 'path';
 import ts from 'typescript';
 import { runGate2cCheck } from '../lib/gate2cGuard.js';
-import { validateTestFileSyntax, findUnawaitedAsyncAssertionLines, findGlobalMutationLines } from '../lib/gate3aSyntaxGuard.js';
+import { validateTestFileSyntax, findUnawaitedAsyncAssertionLines, findGlobalMutationLines, findTypeCheatIssues } from '../lib/gate3aSyntaxGuard.js';
 
 const ROOT_DIR = process.cwd();
 const args = process.argv.slice(2);
@@ -48,6 +48,11 @@ if (args.includes('--check-alibi')) {
   const globMut = findGlobalMutationLines(content, targetFile);
   if (globMut.length > 0) {
     console.error(`❌ GATE 3a BROTT (GLOBAL KAPNING) i ${targetFile}: rad ${globMut.join(', ')} muterar console/window/globalThis. Injicera callback/env i stället!`);
+    process.exit(1);
+  }
+  const anyCasts = findTypeCheatIssues(content, targetFile).filter((m) => m.startsWith('as any'));
+  if (anyCasts.length > 0) {
+    console.error(`❌ GATE 3a BROTT (AS ANY I TEST) i ${targetFile}: ${anyCasts.join(', ')}. Använd 'as never' eller 'unknown'!`);
     process.exit(1);
   }
 

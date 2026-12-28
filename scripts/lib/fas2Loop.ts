@@ -6,7 +6,7 @@ import { execCaptured } from './shellAndBackup.js';
 import { getRequiredFiles, extractErrorSignature } from './ticketAndAnchor.js';
 import { planContextBatches } from './contextBatcher.js';
 import { hanteraFas2TestFel, RecoveryState, korMaintValidering } from './fas2Recovery.js';
-import { granskaOchLagaTransientTest } from './fas2TestReview.js';
+import { granskaOchLagaTransientTest, extractNeighborSignatures } from './fas2TestReview.js';
 
 export function createAdr019DeadlockTracker(executeTool: (name: string, args: any) => string) {
   let adr019Rejected = false;
@@ -79,9 +79,10 @@ export function countAcceptanceItems(ticketText: string): number {
 }
 
 
-export function buildTestStageAnchor(startAnchor: string, prepackedBody: string): string {
-  if (!prepackedBody) return startAnchor;
-  return `${startAnchor}\n\nBEFINTLIGA MÅLFILER (SKRIVSKYDDAD REFERENS — RÖR ALDRIG FÖRE FAIL-FIRST):\n${prepackedBody}`;
+export function buildTestStageAnchor(startAnchor: string, prepackedBody: string, neighborSigs = ''): string {
+  const nb = neighborSigs ? `\n\nGRANNKONTRAKT (SKRIVSKYDDAD REFERENS):\n${neighborSigs}` : '';
+  const ex = prepackedBody ? `\n\nBEFINTLIGA MÅLFILER (SKRIVSKYDDAD REFERENS — RÖR ALDRIG FÖRE FAIL-FIRST):\n${prepackedBody}` : '';
+  return `${startAnchor}${nb}${ex}`;
 }
 
 export function buildGate3aRecoveryPrompt(transientTestFile: string, errMessage: string): string {
@@ -119,7 +120,8 @@ export async function korFas2Loop(
       : '';
     prepackedBody = `${packedPass1}${pass2Notice}`;
   }
-  const testStageAnchor = buildTestStageAnchor(startAnchor, prepackedBody);
+  const neighborSigs = isMaint ? '' : extractNeighborSignatures(process.cwd(), targetDomain, existingTargetFiles);
+  const testStageAnchor = buildTestStageAnchor(startAnchor, prepackedBody, neighborSigs);
   const enrichedFas2Anchor = prepackedBody ? `${startAnchor}\n\nBEFINTLIGA MÅLFILER (FÖRBEREDDA FÖR KIRURGISK apply_patch):\n${prepackedBody}` : startAnchor;
 
   const executeTestOnlyTools = (name: string, args: any): string => {

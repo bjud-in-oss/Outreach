@@ -59,6 +59,46 @@ export function filterTestTscDiagnostics(
   return { hardErrors, advisoryWarnings };
 }
 
+
+export function extractNeighborSignatures(rootDir: string, targetDomain: string, excludeFiles: string[] = [], maxChars = 4500): string {
+  const base = path.join(rootDir, 'src', 'features', targetDomain);
+  if (!fs.existsSync(base)) return '';
+  const skip = new Set(excludeFiles.map(normPath));
+  const items: Array<{ prio: number; block: string }> = [];
+  const walk = (dir: string) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true }).sort((x, y) => x.name.localeCompare(y.name))) {
+      const full = path.join(dir, e.name);
+      if (e.isDirectory()) { if (e.name !== '__tests__' && e.name !== 'doc') walk(full); continue; }
+      if (!/\.(ts|tsx)$/.test(e.name) || e.name === 'index.ts') continue;
+      const rel = normPath(path.relative(rootDir, full));
+      if (skip.has(rel)) continue;
+      const lines = fs.readFileSync(full, 'utf-8').split('\n');
+      const sigs: string[] = [];
+      for (let i = 0; i < lines.length; i++) {
+        const t = lines[i].trim();
+        if (t.includes('= z.infer<')) continue;
+        if (/^export\s+(?:async\s+function|function|class|interface|type)\s+/.test(t) || /^export\s+const\s+\w+Schema\b/.test(t)) {
+          sigs.push(t);
+          if (/^export\s+(?:interface|class)\s+/.test(t) && t.endsWith('{')) {
+            for (let j = i + 1; j < Math.min(lines.length, i + 6); j++) {
+              const inner = lines[j].trim();
+              if (!inner || inner.startsWith('//')) continue;
+              sigs.push('  ' + inner);
+              if (inner === '}') break;
+            }
+          }
+        }
+      }
+      if (!sigs.length) continue;
+      const block = '--- ' + rel + ' ---\n' + sigs.join('\n');
+      const prio = rel.includes('/model/') || block.includes('export class ') ? 0 : rel.includes('/contracts/') ? 1 : 2;
+      items.push({ prio, block });
+    }
+  };
+  walk(base);
+  return items.sort((x, y) => x.prio - y.prio).map((x) => x.block).join('\n').slice(0, maxChars);
+}
+
 export function buildPreFailFirstTestReviewInstruction(): string {
   return [
     'FÖREBYGGANDE TESTGRANSKNING (Att vända om, före Fail-First):',
@@ -70,6 +110,7 @@ export function buildPreFailFirstTestReviewInstruction(): string {
     '4. Påhittade metoder/fält på orörda grannkontrakt.',
     '5. Saknad negativ/kontrast-assertion som uttryckligen krävs i Mekanisk Acceptans (t.ex. saknad .not.toContain() för filter/ANSI-strippning eller förbjuden sökväg lagd utanför testad sektion).',
     '6. Utelämnat uttryckligt delfall eller urvattnad assertion (t.ex. toBeGreaterThan(0) när kontraktet kräver exakta radnummer/värden, saknat strängliteral-/kontrastfall eller saknat hybrid/429-fall) samt global console.log/window-kapning.',
+    '7. Felaktig fel-assertion mot befintlig Error-klass (t.ex. .toThrow(/KOD/) när felets message inte innehåller koden) eller ogiltig positiv Fail-First-fixture (t.ex. ReferenceError/SyntaxError när porten ska neka dem).',
     'Klaga ALDRIG på stil, extra hjälpfall, testindata inuti strängliteraler/fixtures (t.ex. as any i en sträng) eller att nya målfiler/exporter/delta-fält saknas ännu (avsiktligt Fail-First).',
     'Om testfilen är logiskt konsekvent mot kontraktet, svara ENBART exakt: INGEN',
   ].join(' ');
@@ -81,10 +122,14 @@ export function buildPreFailFirstTestReviewContext(
   testCode: string,
   tsc: TestTscFilterResult
 ): string {
-  const cleanTicket = ticketAnchor.split('\n\nBEFINTLIGA MÅLFILER')[0].slice(0, 6000);
+  const cleanTicket = ticketAnchor.split('\n\nGRANNKONTRAKT')[0].split('\n\nBEFINTLIGA MÅLFILER')[0].slice(0, 6000);
+  const nbPart = ticketAnchor.includes('\n\nGRANNKONTRAKT') ? ticketAnchor.split('\n\nGRANNKONTRAKT')[1].split('\n\nBEFINTLIGA MÅLFILER')[0].slice(0, 3500) : '';
+  const exPart = ticketAnchor.includes('\n\nBEFINTLIGA MÅLFILER') ? ticketAnchor.split('\n\nBEFINTLIGA MÅLFILER')[1].slice(0, 3500) : '';
   const numbered = testCode.split('\n').map((l, i) => `${i + 1}: ${l}`).join('\n').slice(0, 12000);
   return [
     `--- BILJETTKONTRAKT ---\n${cleanTicket}`,
+    nbPart ? `--- GRANNKONTRAKT${nbPart}` : '',
+    exPart ? `--- BEFINTLIGA MÅLFILER${exPart}` : '',
     tsc.hardErrors.length ? `--- MEKANISKA TS-FEL I TESTET ---\n${tsc.hardErrors.slice(0, 15).join('\n')}` : '',
     tsc.advisoryWarnings.length ? `--- TS-VARNINGAR (PRÖVA MOT BILJETTENS DELTA) ---\n${tsc.advisoryWarnings.slice(0, 15).join('\n')}` : '',
     `--- TRANSIENT TESTFIL: ${testFilePath} ---\n${numbered}`,

@@ -44,10 +44,11 @@ export function resetLiveModelFallback(): void {
   exhaustedModels.clear();
 }
 
+const hasRealText = (t: unknown) => stripLiveControlTags(typeof t === 'string' ? t : '').trim().length > 0;
 export function shouldResetIdleTimer(msg: any, delta = ''): boolean {
-  if (Boolean(delta)) return true;
-  if (Boolean(msg?.serverContent?.outputTranscription?.text)) return true;
-  if (Boolean(msg?.serverContent?.modelTurn?.parts?.some((p: any) => Boolean(p?.text)))) return true;
+  if (hasRealText(delta)) return true;
+  if (hasRealText(msg?.serverContent?.outputTranscription?.text)) return true;
+  if (Boolean(msg?.serverContent?.modelTurn?.parts?.some((p: any) => hasRealText(p?.text)))) return true;
   if (msg?.serverContent?.generationComplete === true) return true;
   return false;
 }
