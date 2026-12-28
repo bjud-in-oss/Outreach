@@ -5,7 +5,7 @@ import { runMicroChannel } from './fas1Sweep.js';
 import { execCaptured } from './shellAndBackup.js';
 import { getRequiredFiles, extractErrorSignature } from './ticketAndAnchor.js';
 import { planContextBatches } from './contextBatcher.js';
-import { hanteraFas2TestFel, RecoveryState, korMaintValidering } from './fas2Recovery.js';
+import { hanteraFas2TestFel, RecoveryState, korMaintValidering, ateroppnaTransientTestEnGang } from './fas2Recovery.js';
 import { granskaOchLagaTransientTest, extractNeighborSignatures } from './fas2TestReview.js';
 
 export function createAdr019DeadlockTracker(executeTool: (name: string, args: any) => string) {
@@ -78,7 +78,6 @@ export function countAcceptanceItems(ticketText: string): number {
   return (part.match(/^\s*\d+\.\s+/gm) || []).length;
 }
 
-
 export function buildTestStageAnchor(startAnchor: string, prepackedBody: string, neighborSigs = ''): string {
   const nb = neighborSigs ? `\n\nGRANNKONTRAKT (SKRIVSKYDDAD REFERENS):\n${neighborSigs}` : '';
   const ex = prepackedBody ? `\n\nBEFINTLIGA MÅLFILER (SKRIVSKYDDAD REFERENS — RÖR ALDRIG FÖRE FAIL-FIRST):\n${prepackedBody}` : '';
@@ -131,15 +130,16 @@ export async function korFas2Loop(
     return executeFas2Tools(name, args);
   };
 
+  let reqCallsFlag = '', minTestsFlag = '';
   if (!isMaint) {
     const acceptPart = (startAnchor.split('**Mekanisk Acceptans:**')[1] || '').split(/\n##\s/)[0];
     const backticks = acceptPart.match(/`([^`]+)`/g) || [];
     const promisedFns = Array.from(new Set(
       backticks.flatMap((m) => (m.match(/\b([a-z][a-zA-Z0-9_]*)\s*\(/g) || []).map((c) => c.replace(/\s*\($/, '')))
     )).filter((fn) => !['expect', 'vi', 'fs', 'path', 'z', 'async', 'await', 'describe', 'it', 'test', 'if', 'for', 'while', 'switch', 'catch', 'return', 'typeof', 'new'].includes(fn));
-    const reqCallsFlag = promisedFns.length > 0 ? ` --require-calls ${promisedFns.join(',')}` : '';
+    reqCallsFlag = promisedFns.length > 0 ? ` --require-calls ${promisedFns.join(',')}` : '';
     const minTests = countAcceptanceItems(startAnchor);
-    const minTestsFlag = minTests > 0 ? ` --min-tests ${minTests}` : '';
+    minTestsFlag = minTests > 0 ? ` --min-tests ${minTests}` : '';
     if (!fs.existsSync(transientTestFullPath)) {
       console.log(`📝 Skapar transient testfil: ${transientTestFile}...`);
       const initTestPrompt = `STEG 3a (ENBART TESTFIL): Skapa ett hermetiskt Vitest-test (utan vi.fn()/vi.spyOn(), vi.mock/declare module eller as any) och spara ENBART till '${transientTestFile}' med 'save_code'.${minTests > 0 ? ` Skriv minst ${minTests} separata it()-fall som täcker samtliga krav i Mekanisk Acceptans.` : ''} Rör ALDRIG källkod under src/features/ i detta steg (ADR-019). Importera NYA målfiler direkt från bladfilen (aldrig via '../features/${targetDomain}' barrel före Fail-First) och befintliga exporter från deras verkliga fil.`;
@@ -234,7 +234,8 @@ export async function korFas2Loop(
       } catch (err: any) {
         const prevRev = state.reversals;
         tracker.resetRound();
-        await hanteraFas2TestFel(ai, modelName, targetDomain, startAnchor, systemInstruction, codegenTools, tracker.wrappedExecuteTool, transientTestFile, modifiedFiles, state, err?.message || String(err));
+        const reopen = (diagnosis: string, errorLog: string) => ateroppnaTransientTestEnGang({ ai, startAnchor: testStageAnchor, systemInstruction, codegenTools, executeTestOnlyTools, transientTestFile, transientTestFullPath, requiredFiles: getRequiredFiles(startAnchor, isMaint, targetDomain), reqCallsFlag, minTestsFlag, diagnosis, errorLog });
+        await hanteraFas2TestFel(ai, modelName, targetDomain, startAnchor, systemInstruction, codegenTools, tracker.wrappedExecuteTool, transientTestFile, modifiedFiles, state, err?.message || String(err), reopen);
         if (fas2Metrics) { fas2Metrics.retries++; if (state.reversals > prevRev) fas2Metrics.reversals += state.reversals - prevRev; }
         tracker.assertNoDeadlock();
       }

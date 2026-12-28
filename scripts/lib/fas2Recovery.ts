@@ -5,12 +5,16 @@ import { selectRelevantRetryFiles, extractErrorSignature, buildRetryAnchor, getR
 import { planContextBatches, buildCrashDumpPayload } from './contextBatcher.js';
 import { diagnostiseraRotOrsak } from './channelRunner.js';
 import { runMicroChannel } from './fas1Sweep.js';
+import { execCaptured } from './shellAndBackup.js';
+import { verifyPostRepairTestTsc, buildPreFailFirstRepairPrompt } from './fas2TestReview.js';
+import { resolvePhaseModel } from './liveModelPolicy.js';
 
 export interface RecoveryState {
   innerAttempts: number;
   reversals: number;
   lastErrorSig?: string;
   stagnantCount?: number;
+  testReopenCount?: number;
 }
 
 export function assertProgressOrAbort(state: RecoveryState, currentSig: string): void {
@@ -46,11 +50,55 @@ export function shouldEscalateToOuterReversal(state: RecoveryState): boolean {
 export function buildDiagnosticSourceContext(
   pass1: Array<{ path: string; content: string }>,
   transientTestFile: string,
-  testContent: string
+  testContent: string,
+  gitDiff?: string
 ): string {
   const src = pass1.map((p) => `--- ${p.path} ---\n${p.content}`).join('\n\n');
-  return `--- ${transientTestFile} (TESTFIL) ---\n${testContent.slice(0, 8000)}\n\n${src}`.trim();
+  const diffPart = gitDiff?.trim() ? `\n\n--- GIT DIFF (ÄNDRAT I FAS 2) ---\n${gitDiff.trim().slice(0, 3500)}` : '';
+  return `--- ${transientTestFile} (TESTFIL) ---\n${testContent.slice(0, 8000)}${diffPart}\n\n${src}`.trim();
 }
+
+export function isConfirmedTestBug(diagnosis: string): boolean {
+  try { assertNoTestBugOrAbort(diagnosis); return false; } catch { return true; }
+}
+
+export async function hanteraTestbuggAteroppning(
+  state: RecoveryState, diagnosis: string, errorLog: string,
+  reopenFn?: (diagnosis: string, errorLog: string) => Promise<void>
+): Promise<boolean> {
+  if (!isConfirmedTestBug(diagnosis)) return false;
+  if (!reopenFn || (state.testReopenCount || 0) >= 1) assertNoTestBugOrAbort(diagnosis);
+  state.testReopenCount = (state.testReopenCount || 0) + 1;
+  state.innerAttempts = 0; state.stagnantCount = 0; state.lastErrorSig = undefined;
+  await reopenFn!(diagnosis, errorLog);
+  return true;
+}
+
+export async function ateroppnaTransientTestEnGang(p: {
+  ai: any; startAnchor: string; systemInstruction: string; codegenTools: any[];
+  executeTestOnlyTools: (name: string, args: any) => string;
+  transientTestFile: string; transientTestFullPath: string;
+  requiredFiles: string[]; reqCallsFlag: string; minTestsFlag: string;
+  diagnosis: string; errorLog: string;
+}): Promise<void> {
+  if (!fs.existsSync(p.transientTestFullPath)) throw new Error('TESTBUGG_REOPEN_FAILED: Testfil saknas.');
+  console.warn(`\n🔄 [PRÖVNINGSPORT ÅTERÖPPNAD 1/1]: 5-Varför bekräftade TESTBUGG — lagar '${p.transientTestFile}'...`);
+  const cur = fs.readFileSync(p.transientTestFullPath, 'utf-8');
+  let patched = false;
+  const tools = (n: string, a: any) => { const r = p.executeTestOnlyTools(n, a); if (n === 'apply_patch' || n === 'save_code') patched = true; return r; };
+  const findings = `FELLOGG:\n${p.errorLog.slice(0, 2500)}\n\n5-VARFÖR-DIAGNOS:\n${p.diagnosis.slice(0, 2500)}`;
+  await runMicroChannel(p.ai, resolvePhaseModel('code'), 'Att vända om', buildPreFailFirstRepairPrompt(p.transientTestFile, findings), `${p.startAnchor}\n\nBEFINTLIGT TEST:\n${cur}`, p.systemInstruction, p.codegenTools, tools, { requireMutation: true, maxTurns: 4, onMutationCheck: () => patched });
+  if (!patched) throw new Error('TESTBUGG_REOPEN_FAILED: Ingen ändring applicerades på testfilen.');
+  execCaptured(`node scripts/drivers/ts.js --check-alibi --file ${p.transientTestFile}${p.reqCallsFlag}${p.minTestsFlag}`);
+  let tscOut = '';
+  try { tscOut = execSync('npx tsc --noEmit', { encoding: 'utf-8', stdio: 'pipe', cwd: process.cwd() }); }
+  catch (e: any) { tscOut = [e?.stdout, e?.stderr].filter(Boolean).join('\n'); }
+  const missing = p.requiredFiles.filter((f) => !fs.existsSync(path.resolve(process.cwd(), f)));
+  const cleanTck = p.startAnchor.split('\n\nGRANNKONTRAKT')[0].split('\n\nBEFINTLIGA MÅLFILER')[0];
+  const post = verifyPostRepairTestTsc(tscOut, p.transientTestFile, p.requiredFiles, missing, cleanTck);
+  if (!post.ok) throw new Error('TESTBUGG_REOPEN_TSC_ABORT:\n' + post.hardErrors.join('\n'));
+}
+
 
 export async function korMaintValidering(
   ai: any,
@@ -127,7 +175,8 @@ export async function hanteraFas2TestFel(
   transientTestFile: string,
   modifiedFiles: string[],
   state: RecoveryState,
-  errorLog: string
+  errorLog: string,
+  reopenTestPort?: (diagnosis: string, errorLog: string) => Promise<void>
 ): Promise<RecoveryState> {
   state.innerAttempts++;
   const sig = extractErrorSignature(errorLog);
@@ -144,9 +193,11 @@ export async function hanteraFas2TestFel(
     const relevant = selectRelevantRetryFiles(modifiedFiles, errorLog);
     const batch = planContextBatches(relevant, errorLog, 20000);
     const testTxt = fs.existsSync(transientTestFile) ? fs.readFileSync(transientTestFile, 'utf-8') : '';
-    const diagCtx = buildDiagnosticSourceContext(batch.pass1, transientTestFile, testTxt);
+    let domainDiff = '';
+    try { domainDiff = execSync(`git diff -- src/features/${targetDomain}`, { encoding: 'utf-8', stdio: 'pipe', cwd: process.cwd() }); } catch (e) { void e; }
+    const diagCtx = buildDiagnosticSourceContext(batch.pass1, transientTestFile, testTxt, domainDiff);
     const diag = await diagnostiseraRotOrsak(ai, modelName, targetDomain, errorLog, diagCtx, systemInstruction);
-    assertNoTestBugOrAbort(diag);
+    if (await hanteraTestbuggAteroppning(state, diag, errorLog, reopenTestPort)) return state;
     const anchor = buildRetryAnchor(fs.existsSync(transientTestFile) ? fs.readFileSync(transientTestFile, 'utf-8') : '', batch.pass1.map((p) => `--- ${p.path} ---\n${p.content}`).join('\n'), `${errorLog}\n\nDIAGNOS:\n${diag}`);
     let outerMutated = false;
     const outerTools = (name: string, args: any): string => {

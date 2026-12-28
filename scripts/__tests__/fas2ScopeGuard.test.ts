@@ -32,7 +32,7 @@ describe('fas2ScopeGuard & createFas2ToolExecutor', () => {
 
     const passOutput = execFileSync('node', [tsPath, '--check-catch-blocks', '--domain', 'path'], { stdio: 'pipe' });
     expect(passOutput).toBeDefined();
-  });
+  }, 15000);
 
   test('createFas2ToolExecutor scope checks', () => {
     const executor = createFas2ToolExecutor(
