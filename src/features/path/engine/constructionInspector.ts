@@ -1,9 +1,9 @@
 import ts from 'typescript';
 import { normalizeVirtualPath } from './inMemoryTypeCheck';
 
-export type ConstructionViolationRule = 'EMPTY_CATCH' | 'FORBIDDEN_IMPORT' | 'FSD_BOUNDARY' | 'LINE_LIMIT' | 'SCOPE_VIOLATION';
+export type ConstructionViolationRule = 'EMPTY_CATCH' | 'FORBIDDEN_IMPORT' | 'FSD_BOUNDARY' | 'LINE_LIMIT' | 'SCOPE_VIOLATION' | 'TYPE_CHEAT';
 export interface ConstructionViolation { file: string; rule: ConstructionViolationRule; message: string; line?: number; }
-export interface ConstructionInspectOptions { isMaint?: boolean; targetFiles?: string[]; allowedFiles?: string[]; }
+export interface ConstructionInspectOptions { isMaint?: boolean; targetFiles?: string[]; allowedFiles?: string[]; previousFiles?: Record<string, string>; }
 export interface ConstructionInspectResult { godkand: boolean; violations: ConstructionViolation[]; felmeddelande?: string; }
 
 function getScriptKind(f: string): ts.ScriptKind {
@@ -15,6 +15,65 @@ function getScriptKind(f: string): ts.ScriptKind {
 }
 
 function isTestFile(f: string): boolean { return /(^|\/)__tests__\/|\.(test|spec|legacy)\.[tj]sx?$/i.test(f); }
+
+export function findTypeCheatIssues(code: string, filePath?: string): Array<{ line: number; message: string }> {
+  const normFile = filePath ? normalizeVirtualPath(filePath) : 'unknown.ts';
+  const scriptKind = getScriptKind(normFile);
+  const sf = ts.createSourceFile(normFile, code, ts.ScriptTarget.ES2022, true, scriptKind);
+  const issues: Array<{ line: number; message: string }> = [];
+
+  function unwrapParens(node: ts.Expression): ts.Expression {
+    let curr = node;
+    while (ts.isParenthesizedExpression(curr)) {
+      curr = curr.expression;
+    }
+    return curr;
+  }
+
+  function isAnyType(typeNode: ts.TypeNode | undefined): boolean {
+    if (!typeNode) return false;
+    return typeNode.kind === ts.SyntaxKind.AnyKeyword;
+  }
+
+  function checkNode(node: ts.Node) {
+    if (ts.isAsExpression(node)) {
+      if (isAnyType(node.type)) {
+        const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
+        issues.push({ line, message: 'Forbidden "as any" cast detected.' });
+      }
+    }
+
+    if (ts.isTypeAssertionExpression(node)) {
+      if (isAnyType(node.type)) {
+        const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
+        issues.push({ line, message: 'Forbidden "<any>" cast detected.' });
+      }
+    }
+
+    if (ts.isBinaryExpression(node) &&
+      (node.operatorToken.kind === ts.SyntaxKind.EqualsEqualsToken ||
+        node.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken ||
+        node.operatorToken.kind === ts.SyntaxKind.ExclamationEqualsToken ||
+        node.operatorToken.kind === ts.SyntaxKind.ExclamationEqualsEqualsToken)) {
+      const left = unwrapParens(node.left);
+      const right = unwrapParens(node.right);
+
+      const isLeftCast = ts.isAsExpression(left) || ts.isTypeAssertionExpression(left);
+      const isRightCast = ts.isAsExpression(right) || ts.isTypeAssertionExpression(right);
+
+      if (isLeftCast && isRightCast) {
+        const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
+        issues.push({ line, message: 'Both sides of binary comparison are type casts.' });
+      }
+    }
+
+    ts.forEachChild(node, checkNode);
+  }
+
+  checkNode(sf);
+  return issues;
+}
+
 const forbiddenBare = new Set(['fs', 'fs/promises', 'path', 'child_process', 'module', 'url', 'os', 'crypto']);
 
 function checkImport(importPath: string, node: ts.Node, sf: ts.SourceFile, normFile: string, curDom: string, violations: ConstructionViolation[]) {
@@ -104,6 +163,29 @@ export function inspectConstructionFiles(files: Record<string, string>, options?
       const sf = ts.createSourceFile(normFile, content, ts.ScriptTarget.ES2022, true, getScriptKind(normFile));
       const domMatch = normFile.match(/^src\/features\/([^/]+)\//);
       inspectAST(sf, sf, normFile, domMatch ? domMatch[1] : null, violations);
+
+      const cheatIssues = findTypeCheatIssues(content, normFile);
+      if (options?.previousFiles && normFile in options.previousFiles) {
+        const prevContent = options.previousFiles[normFile];
+        const prevCount = findTypeCheatIssues(prevContent, normFile).length;
+        if (cheatIssues.length > prevCount) {
+          violations.push({
+            file: normFile,
+            rule: 'TYPE_CHEAT',
+            message: `New TYPE_CHEAT violations added: ${cheatIssues.length - prevCount}.`,
+            line: cheatIssues[cheatIssues.length - 1].line
+          });
+        }
+      } else {
+        for (const issue of cheatIssues) {
+          violations.push({
+            file: normFile,
+            rule: 'TYPE_CHEAT',
+            message: issue.message,
+            line: issue.line
+          });
+        }
+      }
     }
   }
 

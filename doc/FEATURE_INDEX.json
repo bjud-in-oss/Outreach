@@ -659,6 +659,7 @@
         "extractTextFromServerContent",
         "extraheraBesiktningsFelrubriker",
         "filterTypeCheckTargetFiles",
+        "findTypeCheatIssues",
         "formateraProcessMinneKontext",
         "genereraKonstruktivKritik",
         "genereraMellanCykelUtkast",
