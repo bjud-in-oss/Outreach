@@ -414,3 +414,9 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 * **Grön baslinje:** 120/120 testfiler (492/492 tester), 124 FSD-filer. `TCK-082C` (`cycleDraftMaker.ts`, 201 rader) VERIFIED & pushad (noterad mindre puts till senare: `min(10)` -> `min(200)` och `console.log` i `korUtkastMeny`).
 * **Factory TDD i `scripts/` klara (ADR-034 fryst till Brosteg D):** `findTypeCheatIssues` (`as any` + dubbelsidig `===`-cast), `findUnawaitedAsyncAssertionLines`, `NO_OP_PATCH` och plural `TESTBUGGAR`.
 * **Gallrad körordning kvar i Brosteg C (0 nya ADR:er):** `TCK-082F` (`constructionInspector.ts` `TYPE_CHEAT`) -> `TCK-082D-PROVNINGSPORT` (`provningsport.ts` AST async-assert + semantisk testgranskning, `pathOrchestrator.ts` `AVBRYT`/`OGILTIG_PORT`-snabbstopp) -> `TCK-082E` (`bidiLiveSessionHelper.ts` + `bidiLiveTurnRunner.ts`) -> `TCK-083`–`TCK-084` (VFS-snapshot + MCP-brygga).
+
+<!-- SYNC_2026_12_28_TCK082F_KLAR -->
+##### Lägesuppdatering 2026-12-28 (TCK-082F VERIFIED -> TCK-082D-PROVNINGSPORT)
+* **Grön baslinje:** 122/122 testfiler (503/503 tester), 124 FSD-filer. `TCK-082F` (`constructionInspector.ts` med diff-scopad `TYPE_CHEAT` + `tck-082f.test.ts`, 8 tester) VERIFIED & pushad på första försöket (0 retries, `INGEN` i Fas 3 Steg 1).
+* **Factory TDD i `scripts/` klara (0 nya patchar behövs):** `gate3aGlobalMutationGuard`, `resolveTransientTestExt`, satsbaserad `assertNoTestBugOrAbort`, `6500`-teckens Fas 3-kontext, frikännande av `"Det finns ingen brist."` och vakt mot urvattnade test-assertions.
+* **Kvar i Brosteg C (0 nya ADR:er):** `TCK-082D-PROVNINGSPORT` (`preFailFirstReview.ts` inkl. `URVATTNAD_ASSERTION` + `provningsport.ts` + `pathOrchestrator.ts`) -> `TCK-082E` (`bidiLiveSessionHelper.ts` + `bidiLiveTurnRunner.ts`) -> `TCK-083`–`TCK-084` (VFS-snapshot + MCP-brygga).
