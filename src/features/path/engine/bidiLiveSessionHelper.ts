@@ -106,6 +106,13 @@ export function hasControlTokenInToolCall(toolCall: unknown): boolean {
   return walk(toolCall);
 }
 
+export function stripLiveControlTags(text: string): string {
+  if (!text) {
+    return '';
+  }
+  return text.replace(/<\/?s>|<ctrl\d+>/gi, '');
+}
+
 export function extractTextFromServerContent(serverContent: unknown): string {
   if (!serverContent || typeof serverContent !== 'object') {
     return '';
@@ -117,10 +124,13 @@ export function extractTextFromServerContent(serverContent: unknown): string {
     obj.outputTranscription &&
     typeof obj.outputTranscription === 'object' &&
     'text' in obj.outputTranscription &&
-    typeof (obj.outputTranscription as Record<string, unknown>).text === 'string' &&
-    (obj.outputTranscription as Record<string, unknown>).text !== ''
+    typeof (obj.outputTranscription as Record<string, unknown>).text === 'string'
   ) {
-    return (obj.outputTranscription as Record<string, unknown>).text as string;
+    const rawText = (obj.outputTranscription as Record<string, unknown>).text as string;
+    const cleaned = stripLiveControlTags(rawText);
+    if (cleaned !== '') {
+      return cleaned;
+    }
   }
 
   if (
@@ -140,7 +150,8 @@ export function extractTextFromServerContent(serverContent: unknown): string {
         typeof (part as Record<string, unknown>).text === 'string' &&
         (part as Record<string, unknown>).thought !== true
       ) {
-        textSegments.push((part as Record<string, unknown>).text as string);
+        const rawPartText = (part as Record<string, unknown>).text as string;
+        textSegments.push(stripLiveControlTags(rawPartText));
       }
     }
 

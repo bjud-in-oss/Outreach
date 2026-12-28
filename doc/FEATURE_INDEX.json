@@ -714,6 +714,7 @@
         "skapaStegExekverare",
         "skivaMarkdownTillChunks",
         "sokBm25",
+        "stripLiveControlTags",
         "tolkaBesiktningsVal",
         "tolkaUtkastMenyVal",
         "truncateContextText",

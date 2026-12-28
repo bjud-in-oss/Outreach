@@ -100,6 +100,7 @@
 - [ ] **TCK-MAINT-002** (READY): Tillfredsställ Gate 2c i bidiLiveRunner.ts -> Se `doc/.TICKETS/TCK-MAINT-002.md`
 - [ ] **TCK-TEST-001** (READY): Verifiera v10.4 Livscykeln -> Se `doc/.TICKETS/TCK-TEST-001.md`
 - [x] **TCK-082F** (VERIFIED): Diff-scopad typfusk-spärr (TYPE_CHEAT) i constructionInspector.ts -> Se `doc/.TICKETS/TCK-082F.md`
+- [x] **TCK-082E1** (VERIFIED): Kontrolltaggsrensning i Live-textextraktion och idleTimer-policy -> Se `doc/.TICKETS/TCK-082E1.md`
 - [x] **TCK-082D2B** (VERIFIED): Terminalt AVBRYT/OGILTIG_PORT-snabbstopp i korPathCykel -> Se `doc/.TICKETS/TCK-082D2B.md`
 - [x] **TCK-082D2A-PROVNINGSPORT** (VERIFIED): AST-vakter & semantisk förgranskning i Prövningsporten -> Se `doc/.TICKETS/TCK-082D2A-PROVNINGSPORT.md`
 - [x] **TCK-082D1B** (VERIFIED): Generisk målfilsmaskering, filinnehåll i ankare och full delfallstäckning i preFailFirstReview.ts -> Se `doc/.TICKETS/TCK-082D1B.md`

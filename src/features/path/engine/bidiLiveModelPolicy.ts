@@ -1,4 +1,5 @@
 // bidiLiveModelPolicy.ts
+import { stripLiveControlTags } from './bidiLiveSessionHelper';
 
 let stickyExhaustedPrimary = false;
 let stickyExhaustedFallback = false;
@@ -68,7 +69,6 @@ export function resetLiveModelFallback(): void {
 export function shouldResetIdleTimer(msg: any, delta?: string): boolean {
   if (!msg) return false;
   
-  // false for setupComplete and pure inlineData
   if (msg.setupComplete || (msg.parts && msg.parts.length === 1 && msg.parts[0].inlineData)) {
     return false;
   }
@@ -76,20 +76,28 @@ export function shouldResetIdleTimer(msg: any, delta?: string): boolean {
     return false;
   }
 
-  // true for non-empty delta, outputTranscription.text, modelTurn.parts[].text or generationComplete === true
-  if (delta && delta.trim().length > 0) {
-    return true;
+  if (delta !== undefined) {
+    const cleanedDelta = stripLiveControlTags(delta);
+    if (cleanedDelta.trim().length > 0) {
+      return true;
+    }
   }
 
   const sc = msg.serverContent;
   if (sc) {
-    if (sc.outputTranscription && sc.outputTranscription.text && sc.outputTranscription.text.trim().length > 0) {
-      return true;
+    if (sc.outputTranscription && sc.outputTranscription.text) {
+      const cleanedTrans = stripLiveControlTags(String(sc.outputTranscription.text));
+      if (cleanedTrans.trim().length > 0) {
+        return true;
+      }
     }
     if (sc.modelTurn && Array.isArray(sc.modelTurn.parts)) {
       for (const part of sc.modelTurn.parts) {
-        if (part.text && part.text.trim().length > 0) {
-          return true;
+        if (part.text && part.thought !== true) {
+          const cleanedPart = stripLiveControlTags(String(part.text));
+          if (cleanedPart.trim().length > 0) {
+            return true;
+          }
         }
       }
     }
