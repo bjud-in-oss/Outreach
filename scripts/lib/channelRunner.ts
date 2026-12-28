@@ -85,6 +85,10 @@ export function executeInspection(name: string, args: any): string {
   return 'Okänt verktyg';
 }
 
+export function buildDiagnosticsStage2Anchor(errorLog: string, analysis1: string, sourceContext: string, adrHeaders: string): string {
+  const ctx = sourceContext?.trim() ? `\n\nKÄLLKONTEXT & GIT DIFF:\n${sourceContext.slice(0, 12000)}` : '';
+  return `FELLOGG:\n${errorLog}\n\nANALYS FRÅN SESSION 1:\n${analysis1}${ctx}\n\n${adrHeaders}`;
+}
 export function buildDiagnosticsSynthesisInstruction(): string {
   return `Syntetisera analysen från session 1 och formulera slutsatserna.\n1. Pröva de 3 hypoteserna mot den faktiskt lästa käll- och testkoden (hitta ALDRIG på körda experiment; ange TESTBUGG om roten bevisligen sitter i testfilen).\n2. Fördjupa analysen med 'Varför 4-5+' för att förstå systemiska brister.\n3. Skapa en sammanfattning som kan föras in i CYCLE_LOG.`;
 }
@@ -129,7 +133,7 @@ export async function diagnostiseraRotOrsak(
   appendCycleLog(`Diagnostics - Vända om (Session 1) - ${contextTitle}`, analysis1);
 
   const instruction2 = buildDiagnosticsSynthesisInstruction();
-  const startAnchor2 = `FELLOGG:\n${errorLog}\n\nANALYS FRÅN SESSION 1:\n${analysis1}\n\n${adrHeaders}`;
+  const startAnchor2 = buildDiagnosticsStage2Anchor(errorLog, analysis1, sourceContext, adrHeaders);
   
   console.log(`\n🤝 [DIAGNOSTICS] Kanal 2: Att förlikas (Syntes & Systemisk Slutsats)`);
   const analysis2 = await runMicroChannel(

@@ -164,6 +164,22 @@ export async function korMaintValidering(
   }
 }
 
+export function createInnerRepairToolGuard(executeFas2Tools: (name: string, args: any) => string, transientTestFile: string, canEscalate: boolean) {
+  const norm = (x: string) => String(x || '').replace(/\\/g, '/').replace(/^\.\//, '');
+  let mutated = false, testBugSuspected = false;
+  const tool = (name: string, args: any): string => {
+    const isWrite = name === 'apply_patch' || name === 'save_code';
+    if (canEscalate && isWrite && (norm(args?.file_path) === norm(transientTestFile) || testBugSuspected)) {
+      testBugSuspected = true;
+      throw new Error('TESTBUGG_ESKALERA: Avsluta nu utan kodändring så 5-Varför prövar testfilen.');
+    }
+    const res = executeFas2Tools(name, args);
+    if (isWrite) mutated = true;
+    return res;
+  };
+  return { tool, isMutated: () => mutated, isTestBugSuspected: () => testBugSuspected };
+}
+
 export async function hanteraFas2TestFel(
   ai: any,
   modelName: string,
@@ -220,17 +236,14 @@ export async function hanteraFas2TestFel(
     .map((f) => `--- ${f} ---\n${fs.readFileSync(path.resolve(process.cwd(), f), 'utf-8')}`)
     .join('\n\n');
   const anchor = buildRetryAnchor(fs.existsSync(transientTestFile) ? fs.readFileSync(transientTestFile, 'utf-8') : '', srcSummary, errorLog);
-  let innerMutated = false;
-  const innerTools = (name: string, args: any): string => {
-    const res = executeFas2Tools(name, args);
-    if (name === 'apply_patch' || name === 'save_code') innerMutated = true;
-    return res;
-  };
-  await runMicroChannel(ai, modelName, 'Att vända om', `Laga testfelet (inre försök ${state.innerAttempts}/${MAX_INNER_ATTEMPTS}) med apply_patch.\n${startAnchor.slice(0, 2000)}`, anchor, systemInstruction, codegenTools, innerTools, {
-    requireMutation: true,
-    maxTurns: 5,
-    onMutationCheck: () => innerMutated,
+  const guard = createInnerRepairToolGuard(executeFas2Tools, transientTestFile, Boolean(reopenTestPort && (state.testReopenCount || 0) < 1));
+  await runMicroChannel(ai, modelName, 'Att vända om', `Laga testfelet (inre försök ${state.innerAttempts}/${MAX_INNER_ATTEMPTS}) med apply_patch.\n${startAnchor.slice(0, 2000)}`, anchor, systemInstruction, codegenTools, guard.tool, {
+    requireMutation: true, maxTurns: 5, onMutationCheck: () => guard.isMutated() || guard.isTestBugSuspected(),
     getFollowupPrompt: () => 'Du har läst filen. Applicera nu ändringen med apply_patch omedelbart!'
   });
+  if (guard.isTestBugSuspected()) {
+    state.innerAttempts = MAX_INNER_ATTEMPTS;
+    return hanteraFas2TestFel(ai, modelName, targetDomain, startAnchor, systemInstruction, codegenTools, executeFas2Tools, transientTestFile, modifiedFiles, state, errorLog, reopenTestPort);
+  }
   return state;
 }

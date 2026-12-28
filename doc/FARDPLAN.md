@@ -474,3 +474,11 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
   * *Bekräftat friskt i `scripts/`:* `extractNeighborSignatures` + brownfield-TS (0 TS-fel), `fas2ScopeGuard` (stoppade sabotage av `alibiInspector.ts`), permanent regressionstest `tck-080c5` (fångade `effectiveTestKod`-fusk) och `TESTBUGG_ABORT`. Inga konstlade skriptlappar läggs till (`ADR-034`).
   * *Genuin Vägen-förbättring (Brosteg C/D, `outerReconciliation.ts`):* Lägg till valfri `andringsDiff?: string` i `FiveWhyInputSchema` + Kanal 2-kontexten så 5-Varför alltid ser vad Fas 2 ändrade mot cykelns `skapaSnapshot` och aldrig misstar fusk-kod för befintlig arkitektur vid regressionsfel.
   * *Klyvning på 1011-reservmodell (`gemini-4-live`):* Klyv `TCK-082D2-PROVNINGSPORT` till två rena 1-filsbiljetter: `TCK-082D2A-PROVNINGSPORT` (`provningsport.ts`) och `TCK-082D2B` (`pathOrchestrator.ts`).
+
+<!-- SYNC_2026_12_28_TCK082D2A_AUDIT -->
+* **Syning 2026-12-28 (`TCK-082D2A-PROVNINGSPORT`, VERIFIED):** `provningsport.ts` (199/250 rader) är 100 % sund, webbläsarren och kontraktsenlig. Noterat till Brosteg D Canary-svit: `tck-082d2a-provningsport.test.ts` blev tunn (`toBeDefined()`, saknar async-anrop/kontrastfall och har överflödigt `tsFel: []` i mocken) — täcks in vid Brosteg D-härdning.
+
+<!-- SYNC_2026_12_28_TCK082D2B_HARVEST -->
+* **HARVEST/PRUNE 2026-12-28 (del 8 — TCK-082D2B, 0 prosa, 0 nya ADR:er):**
+  * *Kirurgiskt i `scripts/` (Factory TDD `fas2Adr019EscalateAndStage2Diff.test.ts`):* `buildDiagnosticsStage2Anchor` i `channelRunner.ts` (Kanal 2 får alltid `KÄLLKONTEXT & GIT DIFF`) samt `createInnerRepairToolGuard` i `fas2Recovery.ts` (försök att ändra `transient_*.test.ts` i inre retry spärrar prod-fusk och eskalerar direkt till 5-Varför + 1/1-återöppning på orörd kod).
+  * *Inplanerat i Vägen (`src/features/path/`, Brosteg C/D):* +1 på `andringsDiff?: string` i `outerReconciliation.ts` samt motsvarande inre `ADR-019`-eskaleringsspärr i Vägmotorns verktygsbrygga (Brosteg D).
