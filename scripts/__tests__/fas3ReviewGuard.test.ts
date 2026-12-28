@@ -83,6 +83,9 @@ describe('Factory TDD: Fas 3 komplett granskningskontext', () => {
     expect(shouldRecordFas3Critique('Ingen kontroll för transform failed på rad 83.')).toBe(true);
     expect(shouldRecordFas3Critique('INGEN</s>')).toBe(false);
     expect(shouldRecordFas3Critique('INGEN<ctrl0>')).toBe(false);
+    expect(shouldRecordFas3Critique('Det finns ingen brist. Koden följer specifikationen.')).toBe(false);
+    expect(shouldRecordFas3Critique('Inga brister hittades i koden.')).toBe(false);
+    expect(shouldRecordFas3Critique('Det finns ingen kontroll för transform failed på rad 83.')).toBe(true);
   });
 
   it('bevarar långa testfiler (>3500 tecken) och flaggar Fas 2-friktion i kontexten', () => {

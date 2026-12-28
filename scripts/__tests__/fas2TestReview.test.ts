@@ -79,5 +79,6 @@ describe('Factory TDD: Pre-Fail-First testgranskning (fas2TestReview)', () => {
     expect(instr).toMatch(/6\..*delfall|console\.log/i);
     expect(instr).toMatch(/trim\(\)|toHaveLength/i);
     expect(instr).toMatch(/strängliteral|fixture/i);
+    expect(instr).toMatch(/urvattnad|toBeGreaterThan/i);
   });
 });

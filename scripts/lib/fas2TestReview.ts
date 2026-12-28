@@ -69,7 +69,7 @@ export function buildPreFailFirstTestReviewInstruction(): string {
     '3. Bräckliga skiftlägeskänsliga .toContain()-kontroller på fri prosa som inte är ordagrant citerad i kontraktet (bör använda skiftlägesokänslig regex).',
     '4. Påhittade metoder/fält på orörda grannkontrakt.',
     '5. Saknad negativ/kontrast-assertion som uttryckligen krävs i Mekanisk Acceptans (t.ex. saknad .not.toContain() för filter/ANSI-strippning eller förbjuden sökväg lagd utanför testad sektion).',
-    '6. Utelämnat uttryckligt delfall ur Mekanisk Acceptans (t.ex. saknat hybrid/429-fall) eller global console.log/window-kapning i stället för att läsa prompter/env.',
+    '6. Utelämnat uttryckligt delfall eller urvattnad assertion (t.ex. toBeGreaterThan(0) när kontraktet kräver exakta radnummer/värden, saknat strängliteral-/kontrastfall eller saknat hybrid/429-fall) samt global console.log/window-kapning.',
     'Klaga ALDRIG på stil, extra hjälpfall, testindata inuti strängliteraler/fixtures (t.ex. as any i en sträng) eller att nya målfiler/exporter/delta-fält saknas ännu (avsiktligt Fail-First).',
     'Om testfilen är logiskt konsekvent mot kontraktet, svara ENBART exakt: INGEN',
   ].join(' ');

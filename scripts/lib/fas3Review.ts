@@ -59,6 +59,7 @@ export function shouldRecordFas3Critique(kritikText: string): boolean {
   if (!clean) return false;
   if (/^\s*(?:status:\s*)?ingen(?:\s+(?:konstruktiv\s+)?kritik)?[\s.!]*$/im.test(clean)) return false;
   if (/^\s*(?:status:\s*)?ingen(?:\s+(?:konstruktiv\s+)?kritik)?[.!]+(?:\s|$)/i.test(clean)) return false;
+  if (/^\s*(?:det\s+finns\s+ingen\s+(?:bekräftad\s+)?(?:brist|kritik)|inga\s+(?:bekräftade\s+)?(?:brister|fel)(?:\s+(?:hittades|föreligger|finns))?)(?:\s+i\s+[^\n.!?,;]{1,40})?(?:[.!]+(?:\s|$)|[\s.!]*$)/im.test(clean)) return false;
   return true;
 }
 
