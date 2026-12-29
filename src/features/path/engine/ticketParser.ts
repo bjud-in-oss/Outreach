@@ -66,28 +66,7 @@ export function parseAcceptanceSection(ticketText: string): {
   const lines = ticketText.split('\n');
   let inAcceptanceSection = false;
   let acceptanceSectionLines: string[] = [];
-  const bannedKeywords = new Set([
-    'expect',
-    'vi',
-    'fs',
-    'path',
-    'z',
-    'async',
-    'await',
-    'describe',
-    'it',
-    'test',
-    'if',
-    'for',
-    'while',
-    'switch',
-    'catch',
-    'return',
-    'typeof',
-    'new',
-    'require',
-    'toBe',
-  ]);
+  const bannedKeywords = new Set(['expect','vi','fs','path','z','async','await','describe','it','test','if','for','while','switch','catch','return','typeof','new','require','toBe']);
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
@@ -209,31 +188,36 @@ export function checkPrerequisites(ticketText: string, ticketsMd: string): { sat
 export function extractPublicExportSignatures(sourceCode: string): string[] {
   const lines = sourceCode.split('\n');
   const signatures: string[] = [];
-
-  for (const line of lines) {
-    const trimmed = line.trim();
-
+  for (let i = 0; i < lines.length; i++) {
+    const trimmed = lines[i].trim();
     if (trimmed.startsWith('export ')) {
-      const cleanExport = trimmed.replace(/^export\s+/, '');
-
-      if (
-        cleanExport.startsWith('function ') ||
-        cleanExport.startsWith('async function ') ||
-        cleanExport.startsWith('const ') ||
-        cleanExport.startsWith('let ') ||
-        cleanExport.startsWith('var ') ||
-        cleanExport.startsWith('type ') ||
-        cleanExport.startsWith('interface ') ||
-        cleanExport.startsWith('enum ')
-      ) {
-        let sig = cleanExport;
-        if (sig.endsWith('{')) {
-          sig = sig.slice(0, -1).trim() + ' { ... }';
+      const clean = trimmed.replace(/^export\s+/, '');
+      if (clean.startsWith('function ') || clean.startsWith('async function ')) {
+        let depth = 0;
+        for (const ch of clean) { if (ch === '(') depth++; else if (ch === ')') depth--; }
+        const parts = [clean];
+        if (depth > 0) {
+          let cnt = 0, j = i + 1;
+          while (j < lines.length && cnt < 15) {
+            const nLine = lines[j].trim();
+            if (nLine && !nLine.startsWith('//')) {
+              parts.push(nLine);
+              cnt++;
+              for (const ch of nLine) { if (ch === '(') depth++; else if (ch === ')') depth--; }
+              if (depth <= 0) { i = j; break; }
+            }
+            j++;
+          }
         }
+        let sig = parts.join(' ');
+        if (sig.endsWith('{')) sig = sig.slice(0, -1).trim() + ' { ... }';
+        signatures.push(sig);
+      } else if (/^(?:const|let|var|type|interface|enum)\s+/.test(clean)) {
+        let sig = clean;
+        if (sig.endsWith('{')) sig = sig.slice(0, -1).trim() + ' { ... }';
         signatures.push(sig);
       }
     }
   }
-
   return signatures;
 }
