@@ -39,16 +39,21 @@ function buildNumberedCodeSections(modifiedFiles: string[], rootDir: string, tes
   return parts;
 }
 
+export function filterProdGitDiff(diff: string): string {
+  const raw = (diff || '').trim();
+  if (!raw || !/^diff --git /m.test(raw)) return raw;
+  return raw.split(/(?=^diff --git )/m).filter((c) => !/^diff --git a\/[^\n]*(?:__tests__\/|\.(?:test|spec)\.[tj]sx?)/m.test(c)).join('').trim();
+}
 export function buildFas3ReviewContext(
-  ticketId: string, modifiedFiles: string[], rootDir: string = ROOT_DIR, maxChars = 28000, extras?: Fas3ReviewExtras
+  ticketId: string, modifiedFiles: string[], rootDir: string = ROOT_DIR, maxChars = 40000, extras?: Fas3ReviewExtras
 ): string {
   const sections: string[] = [`GRANSKNINGSUPPDRAG FÖR ${ticketId} (pröva koden och testet skeptiskt mot kontraktet).`];
   const r = extras?.fas2Retries ?? 0, rev = extras?.fas2Reversals ?? 0;
   if (r > 0 || rev > 0) sections.push(`⚠️ HÖG FAS 2-FRIKTION: ${r} självrättningar och ${rev} 5-Varför-omvändelser — syna extra noga efter testbuggar som tvingat fram fusk-kod.`);
   if (extras?.ticketText?.trim()) sections.push(`--- BILJETTKONTRAKT ---\n${extras.ticketText.trim().slice(0, 6500)}`);
-  const diff = extras?.gitDiff?.trim() || '';
+  const diff = filterProdGitDiff(extras?.gitDiff || '');
   const onlyNewFileDiff = diff.includes('new file mode') && !/^-(?!--)/m.test(diff);
-  if (diff && !onlyNewFileDiff) sections.push(`--- GIT DIFF ---\n${diff.slice(0, 5000)}`);
+  if (diff && !onlyNewFileDiff) sections.push(`--- GIT DIFF ---\n${diff.slice(0, 10000)}`);
   sections.push(...buildNumberedCodeSections(modifiedFiles, rootDir, extras?.testFilePath));
   const out = sections.join('\n\n');
   return out.length > maxChars ? out.slice(0, maxChars) + '\n... [TRUNKERAD]' : out;
@@ -74,7 +79,7 @@ export function buildBroadFas3ReviewInstruction(): string {
 }
 export function buildBroadFas3ReviewContext(
   ticketId: string, narrowCritique: string, targetDomain: string, rootDir: string = ROOT_DIR,
-  extras?: { ticketText?: string; featureIndexText?: string; codeContext?: string }
+  extras?: { ticketText?: string; featureIndexText?: string; codeContext?: string; gitDiff?: string }
 ): string {
   const dec = path.join(rootDir, 'doc', 'DECISIONS.md');
   const adrs = fs.existsSync(dec) ? (fs.readFileSync(dec, 'utf-8').match(/^## ADR-.*$/gm) || []).join('\n') : '';
@@ -82,11 +87,12 @@ export function buildBroadFas3ReviewContext(
     `FAKTABASERAD SYSTEMGRANSKNING (${ticketId}, domän: ${targetDomain})`,
     `--- STEG 1 (PÅSTÅDD BRIST ATT PRÖVA) ---\n${narrowCritique}`,
     extras?.ticketText ? `--- BILJETTKONTRAKT ---\n${extras.ticketText.trim().slice(0, 6500)}` : '',
+    filterProdGitDiff(extras?.gitDiff || '') ? `--- GIT DIFF ---\n${filterProdGitDiff(extras?.gitDiff || '').slice(0, 6000)}` : '',
     extras?.codeContext ? extras.codeContext : '',
     adrs ? `--- AKTIVA ADR-RUBRIKER ---\n${adrs}` : '',
     extras?.featureIndexText ? `--- DOMÄNKONTEXT ---\n${extras.featureIndexText.slice(0, 2500)}` : '',
   ].filter(Boolean).join('\n\n');
-  return out.length > 28000 ? out.slice(0, 28000) + '\n... [TRUNKERAD]' : out;
+  return out.length > 40000 ? out.slice(0, 40000) + '\n... [TRUNKERAD]' : out;
 }
 export async function korFas3Granskning(
   ai: any, model: string, ticketId: string, targetDomain: string, modifiedFiles: string[],
@@ -96,7 +102,7 @@ export async function korFas3Granskning(
     const s = new BidiLiveSession(createFas3ReviewSessionConfig(ai, model, instr));
     try { return await s.send(payload, 90000); } finally { s.close(); }
   };
-  const narrow = await ask(buildFas3ReviewInstruction(), buildFas3ReviewContext(ticketId, modifiedFiles, rootDir, 28000, extras));
+  const narrow = await ask(buildFas3ReviewInstruction(), buildFas3ReviewContext(ticketId, modifiedFiles, rootDir, 40000, extras));
   if (!shouldRunBroadFas3Review(narrow, extras.fas2Retries, extras.fas2Reversals)) return narrow;
   console.log('\n🤝 [FAS 3 STEG 2]: Kör faktabaserad systemgranskning (Att förlikas)...');
   const codeContext = buildNumberedCodeSections(modifiedFiles, rootDir, extras.testFilePath).join('\n\n');
@@ -116,6 +122,7 @@ export async function exekveraForseglingsGrind(params: {
   isMaint: boolean;
   recordCritique?: (kritik: string) => void;
   runMaintInspection?: () => Promise<void>;
+  cleanupLegacy?: () => void;
   markVerified: (ticketId: string) => void;
   commitAndPush: () => void;
 }): Promise<void> {
@@ -126,6 +133,7 @@ export async function exekveraForseglingsGrind(params: {
   if (params.isMaint && params.runMaintInspection) {
     await params.runMaintInspection();
   }
+  params.cleanupLegacy?.();
   params.markVerified(params.ticketId);
   params.commitAndPush();
 }

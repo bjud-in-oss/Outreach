@@ -159,7 +159,6 @@ async function main() {
   }
 
   execSync('pnpm verify', { stdio: 'inherit', cwd: ROOT_DIR });
-  if (!isMaint) saneraSkordadLegacy(ticketPath);
 
   let kritikText = '';
   if (!process.argv.includes('--kritik-iter')) {
@@ -181,6 +180,7 @@ async function main() {
     isMaint,
     recordCritique: (k) => hanteraKonstruktivKritik(k, IMPROVEMENTS_PATH),
     runMaintInspection: () => hanteraTrepunktsbesiktning(ticketId, ai, systemInstruction),
+    cleanupLegacy: isMaint ? undefined : () => saneraSkordadLegacy(ticketPath),
     markVerified: uppdateraBiljettstatus,
     commitAndPush: () => genomforGitCommitPush(isMaint, ticketId, targetDomain),
   });

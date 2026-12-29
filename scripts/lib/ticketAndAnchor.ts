@@ -63,7 +63,7 @@ export function validateTicketScope(ticketPrompt: string, isMaint: boolean, targ
   const ticketsMdPath = path.resolve(process.cwd(), 'doc', 'TICKETS.md');
   if (prereqMatch && fs.existsSync(ticketsMdPath)) {
     const ticketsMd = fs.readFileSync(ticketsMdPath, 'utf-8');
-    const prereqIds = prereqMatch[1].match(/TCK-(?:MAINT-)?\d+/g) || [];
+    const prereqIds = prereqMatch[1].match(/TCK-(?:MAINT-)?\d+(?:[A-Z0-9-]*[A-Z0-9])?/g) || [];
     for (const reqId of prereqIds) {
       if (!ticketsMd.includes(`[x] **${reqId}** (VERIFIED)`)) {
         return { valid: false, reason: `Förutsättning ej uppfylld: ${reqId} saknar (VERIFIED) i doc/TICKETS.md.` };
@@ -125,7 +125,7 @@ export function buildRetryAnchor(
   testContent: string,
   currentSourceSummary: string,
   testLog: string,
-  maxChars = 24000
+  maxChars = 36000
 ): string {
   let truncatedSource = currentSourceSummary;
   
@@ -156,9 +156,14 @@ export function buildRetryAnchor(
   const budget = Math.floor(maxChars * 0.85);
   if (newAnchor.length <= budget) return newAnchor;
   console.warn(`⚠️ [RETRY-ANCHOR]: Storlek (${newAnchor.length}) närmar sig maxgränsen. Överväg KLYV_BILJETT.`);
-  const logPart = `\n\nFELLOGG:\n${testLog.slice(0, Math.max(400, Math.floor(budget * 0.3)))}`;
-  const head = `TESTKOD (OFÖRÄNDERLIG LAG):\n${testContent}\n\nBEFINTLIG KÄLLKOD:\n${truncatedSource}`;
-  return head.slice(0, Math.max(0, budget - logPart.length)) + logPart;
+  const logPart = `\n\nFELLOGG:\n${testLog.slice(0, Math.max(400, Math.floor(budget * 0.25)))}`;
+  const rem = Math.max(0, budget - logPart.length - 50);
+  let tCap = Math.floor(rem * 0.35), sCap = rem - tCap;
+  if (testContent.length < tCap) sCap += tCap - testContent.length;
+  else if (truncatedSource.length < sCap) tCap += sCap - truncatedSource.length;
+  const tOut = testContent.length > tCap ? testContent.slice(0, tCap) + '\n...[TRUNKERAD]' : testContent;
+  const sOut = truncatedSource.length > sCap ? truncatedSource.slice(0, sCap) + '\n...[TRUNKERAD]' : truncatedSource;
+  return `TESTKOD (OFÖRÄNDERLIG LAG):\n${tOut}\n\nBEFINTLIG KÄLLKOD:\n${sOut}${logPart}`;
 }
 export function resolveTransientTestExt(ticketPrompt: string, isMaint: boolean, targetDomain: string): 'ts' | 'tsx' {
   if (targetDomain === 'a2ui') return 'tsx';
