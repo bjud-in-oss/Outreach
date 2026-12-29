@@ -101,7 +101,7 @@
 - [ ] **TCK-TEST-001** (READY): Verifiera v10.4 Livscykeln -> Se `doc/.TICKETS/TCK-TEST-001.md`
 - [ ] **TCK-082H5A** (READY): Kontrollerad MODULÄR_EXPANSION med anti-kringgående i constructionInspector.ts -> Se `doc/.TICKETS/TCK-082H5A.md`
 - [ ] **TCK-082H4** (READY): Mekaniska filradsfakta, klyvningsförslag och onOutput i cycleDraftMaker.ts -> Se `doc/.TICKETS/TCK-082H4.md`
-- [ ] **TCK-082H3** (READY): Parentesbalanserade flerradiga exportsignaturer i ticketParser.ts -> Se `doc/.TICKETS/TCK-082H3.md`
+- [x] **TCK-082H3** (VERIFIED): Parentesbalanserade flerradiga exportsignaturer i ticketParser.ts -> Se `doc/.TICKETS/TCK-082H3.md`
 - [x] **TCK-082H1** (VERIFIED): Paritetspolering av 5-Varför-tratt, klausulvis TESTBUGG-vakt & FELLOGG-budget i outerReconciliation.ts -> Se `doc/.TICKETS/TCK-082H1.md`
 - [x] **TCK-082G2** (VERIFIED): AST-spärr mot modulmockar, döda kodblock och klass-skuggning i alibiInspector.ts -> Se `doc/.TICKETS/TCK-082G2.md`
 - [x] **TCK-082G1** (VERIFIED): Diff-scopad GLOBAL_MUTATION-spärr i constructionInspector.ts -> Se `doc/.TICKETS/TCK-082G1.md`
