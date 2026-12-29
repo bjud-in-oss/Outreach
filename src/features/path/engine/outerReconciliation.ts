@@ -24,6 +24,8 @@ export const FiveWhyInputSchema = z.object({
   malDoman: z.string(),
   felLogg: z.string(),
   kallkodsFiler: z.record(z.string(), z.string()),
+  andringsDiff: z.string().optional(),
+  regressionsTestKod: z.string().optional(),
   testFilVag: z.string().optional(),
   testKod: z.string().optional(),
   adrRubriker: z.array(z.string()).optional(),
@@ -41,23 +43,24 @@ export type StagnationState = z.infer<typeof StagnationStateSchema>;
 
 export function harBekraftadTestbugg(diagnosText: string): boolean {
   if (!diagnosText) return false;
-  const lines = diagnosText.split('\n');
+  const lines = diagnosText.split(/\r?\n/);
   return lines.some((line) => {
-    const hasTestbugg = line.includes('TESTBUGG') || line.includes('TESTBUGG_ATEROPPNA_PROVNINGSPORT');
-    if (!hasTestbugg) return false;
-    const isNegated = /(\bingen|\binte|utesluts|saknas)/i.test(line);
-    return !isNegated;
+    const rawClauses = line.split(/[.;!?]+/);
+    return rawClauses.some((clause) => {
+      const cleanClause = clause.replace(/[*`]/g, '');
+      const hasMatch = /\b(TESTBUGG(?:AR|EN|ARNA)?|TESTBUGG_ATEROPPNA_PROVNINGSPORT)\b/i.test(cleanClause);
+      if (!hasMatch) return false;
+      const isNegated = /\b(ingen|inga|inte|ej|utan|uteslut\w*|avvis\w*|sakna\w*)\b/i.test(cleanClause);
+      return !isNegated;
+    });
   });
 }
 
-function ensureState(state?: StagnationState): StagnationState {
-  if (!state) {
-    return { stagnantCount: 0, history: [] };
-  }
+function ensureState(state?: Partial<StagnationState>): StagnationState {
   return {
-    ...state,
-    stagnantCount: typeof state.stagnantCount === 'number' ? state.stagnantCount : 0,
-    history: Array.isArray(state.history) ? state.history : [],
+    lastErrorSig: state?.lastErrorSig,
+    stagnantCount: typeof state?.stagnantCount === 'number' ? state.stagnantCount : 0,
+    history: Array.isArray(state?.history) ? state.history : [],
   };
 }
 
@@ -71,41 +74,23 @@ export function uppdateraStagnationsVakt(
   stagnantCount: number;
   history: string[];
 } {
-  const safeState = ensureState(state as StagnationState);
   const normaliseradSignatur = felLogg.replace(/\b\d+ms\b/g, 'Xms');
+  const safeState = ensureState(state);
+  const matches = normaliseradSignatur === safeState.lastErrorSig;
 
-  if (normaliseradSignatur === safeState.lastErrorSig) {
-    const stagnantCount = safeState.stagnantCount + 1;
-    const history = [normaliseradSignatur, ...safeState.history].slice(0, 3);
-    const newState: StagnationState = {
-      ...safeState,
-      stagnantCount,
-      history,
-    };
-    return {
-      stagnant: stagnantCount >= 3,
-      normaliseradSignatur,
-      state: newState,
-      stagnantCount,
-      history,
-    };
-  } else {
-    const stagnantCount = 1;
-    const history = [normaliseradSignatur, ...safeState.history].slice(0, 3);
-    const newState: StagnationState = {
-      ...safeState,
-      lastErrorSig: normaliseradSignatur,
-      stagnantCount,
-      history,
-    };
-    return {
-      stagnant: stagnantCount >= 3,
-      normaliseradSignatur,
-      state: newState,
-      stagnantCount,
-      history,
-    };
-  }
+  const stagnantCount = matches ? safeState.stagnantCount + 1 : 1;
+  const history = [normaliseradSignatur, ...safeState.history].slice(0, 3);
+  const newState: StagnationState = matches
+    ? { ...safeState, stagnantCount, history }
+    : { ...safeState, lastErrorSig: normaliseradSignatur, stagnantCount, history };
+
+  return {
+    stagnant: stagnantCount >= 3,
+    normaliseradSignatur,
+    state: newState,
+    stagnantCount,
+    history,
+  };
 }
 
 export async function korFemVarforTratt(
@@ -129,6 +114,9 @@ Instruktion: Analysera felloggen genom metoden 3 varför-frågor. Formulera 3 or
   const källkodJson = JSON.stringify(validatedInput.kallkodsFiler || {}, null, 2);
   const adrJson = JSON.stringify(validatedInput.adrRubriker || [], null, 2);
 
+  const diffStr = validatedInput.andringsDiff ? `\nKoddiff:\n${validatedInput.andringsDiff}` : '';
+  const regTestStr = validatedInput.regressionsTestKod ? `\nRegressionstestkod:\n${validatedInput.regressionsTestKod}` : '';
+
   const userPrompt2 = `Du har utfört Svar 1 på hypotesanalys för ticket ${validatedInput.ticketId} under domänen ${validatedInput.malDoman}.
 Resultat från session 1 (Session 1 hypoteser):
 ${res1.svar}
@@ -138,12 +126,12 @@ ADR-rubriker: ${adrJson}
 Källkodsfiler:
 ${källkodJson}
 Testkod:
-${validatedInput.testKod || 'Ej angiven'}
+${validatedInput.testKod || 'Ej angiven'}${diffStr}${regTestStr}
 Fellogg:
 ${validatedInput.felLogg}
 
 INSTUKTIONER FÖR SESSION 2:
-Baserat på session 1, måldomän, ADR-rubriker, källkodsfiler och testkod, utför en fördjupad rotorsaksanalys (inklusive falsifieringsfråga).
+Baserat på session 1, måldomän, ADR-rubriker, källkodsfiler, testkod, koddiff och regressionstestkod, utför en fördjupad rotorsaksanalys (inklusive falsifieringsfråga).
 STRIKT FÖRBUD: Det är absolut förbjudet att hitta på experiment eller kodändringar som inte är verifierbara i minnet.
 Du MÅSTE avgöra om felet är ett kodfel ('KODFEL_FORTSATT') eller en bekräftad testbugg ('TESTBUGG_ATEROPPNA_PROVNINGSPORT').
 
@@ -183,7 +171,16 @@ Ingen inledande eller avslutande förklaring utanför JSON-blocket.`.trim();
     throw new Error('Ogiltig JSON erhållen från session 2');
   }
 
-  return FiveWhyResultSchema.parse(parsed);
+  const result = FiveWhyResultSchema.parse(parsed);
+
+  if (validatedInput.regressionsTestKod && validatedInput.regressionsTestKod.trim().length > 0) {
+    return {
+      ...result,
+      dom: 'KODFEL_FORTSATT',
+    };
+  }
+
+  return result;
 }
 
 export function byggRetryAnkare(params: {
@@ -194,46 +191,43 @@ export function byggRetryAnkare(params: {
   pingPongHistorik?: string[];
   maxTecken?: number;
 }): string {
-  const lines: string[] = [];
+  const reservedParts: string[] = [`--- FELLOGG ---\n${params.felLogg}`];
+  if (params.egentligtFel !== undefined) {
+    reservedParts.push(`--- EGENTLIGT FEL ---\n${params.egentligtFel}`);
+  }
+  const reserved = reservedParts.join('\n');
 
+  const prefixParts: string[] = [];
   if (params.andradeMalfiler) {
     for (const [filVag, innehall] of Object.entries(params.andradeMalfiler)) {
-      lines.push(`--- ${filVag} ---`);
-      lines.push(innehall);
+      prefixParts.push(`--- ${filVag} ---\n${innehall}`);
     }
   }
-
   if (params.testKod !== undefined) {
-    lines.push(`--- TESTKOD ---`);
-    lines.push(params.testKod);
+    prefixParts.push(`--- TESTKOD ---\n${params.testKod}`);
   }
-
-  if (params.felLogg !== undefined) {
-    lines.push(`--- FELLOGG ---`);
-    lines.push(params.felLogg);
-  }
-
-  if (params.egentligtFel !== undefined) {
-    lines.push(`--- EGENTLIGT FEL ---`);
-    lines.push(params.egentligtFel);
-  }
-
   if (Array.isArray(params.pingPongHistorik) && params.pingPongHistorik.length > 0) {
     const senasteTre = params.pingPongHistorik.slice(-3);
-    lines.push(`--- PING PONG HISTORIK ---`);
-    senasteTre.forEach((post) => lines.push(post));
+    prefixParts.push(`--- PING PONG HISTORIK ---\n${senasteTre.join('\n')}`);
   }
+  const prefix = prefixParts.join('\n');
 
-  const fullText = lines.join('\n');
+  const fullText = prefix ? `${prefix}\n${reserved}` : reserved;
 
   if (params.maxTecken !== undefined && params.maxTecken > 0) {
     if (fullText.length > params.maxTecken) {
       const suffix = '... [TRUNKERAD]';
       const availableLength = params.maxTecken - suffix.length;
-      if (availableLength <= 0) {
-        return suffix;
+      if (availableLength <= 0) return suffix;
+
+      if (reserved.length + suffix.length <= params.maxTecken) {
+        const remainingPrefixSpace = Math.max(0, availableLength - reserved.length - 1);
+        const truncatedPrefix = prefix.slice(0, remainingPrefixSpace);
+        return `${truncatedPrefix}\n${reserved}${suffix}`;
+      } else {
+        const truncatedReserved = reserved.slice(0, Math.max(0, availableLength));
+        return `${truncatedReserved}${suffix}`;
       }
-      return fullText.slice(0, availableLength) + suffix;
     }
   }
 
