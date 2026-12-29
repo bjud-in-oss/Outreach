@@ -17,25 +17,45 @@ export function parseRequiredFiles(ticketText: string): { files: string[]; testE
 
     if (/^[#* \t]*Målfiler[:\s]*/i.test(trimmed)) {
       inFilesSection = true;
-      for (const match of trimmed.matchAll(/(?:`|'|")?([a-zA-Z0-9_\-./]+\.(?:tsx|ts))\b/g)) {
+      const inlineMatches = trimmed.matchAll(/(?:`|'|")?([a-zA-Z0-9_\-./]+\.(?:tsx|ts))\b/g);
+      for (const match of inlineMatches) {
         const cleanPath = match[1].replace(/[`'"]/g, '');
-        if (!files.includes(cleanPath)) files.push(cleanPath);
+        if (!files.includes(cleanPath)) {
+          files.push(cleanPath);
+        }
       }
-      if (files.length > 0) { inFilesSection = false; break; }
+      if (files.length > 0) {
+        inFilesSection = false;
+        break;
+      }
       continue;
     }
 
     if (inFilesSection) {
-      if (trimmed === '') { inFilesSection = false; continue; }
-      if (/^#{1,6}\s+/.test(trimmed) || /^\*\*/.test(trimmed)) { inFilesSection = false; break; }
-      for (const match of trimmed.matchAll(/(?:`|'|")?([a-zA-Z0-9_\-./]+\.(?:tsx|ts))\b/g)) {
+      if (trimmed === '') {
+        inFilesSection = false;
+        continue;
+      }
+      if (/^#{1,6}\s+/.test(trimmed) || /^\*\*/.test(trimmed)) {
+        inFilesSection = false;
+        break;
+      }
+
+      const matches = trimmed.matchAll(/(?:`|'|")?([a-zA-Z0-9_\-./]+\.(?:tsx|ts))\b/g);
+      for (const match of matches) {
         const cleanPath = match[1].replace(/[`'"]/g, '');
-        if (!files.includes(cleanPath)) files.push(cleanPath);
+        if (!files.includes(cleanPath)) {
+          files.push(cleanPath);
+        }
       }
     }
   }
 
-  return { files, testExtension: files.some((f) => f.endsWith('.tsx')) ? 'tsx' : 'ts' };
+  const hasTsx = files.some((f) => f.endsWith('.tsx'));
+  return {
+    files,
+    testExtension: hasTsx ? 'tsx' : 'ts',
+  };
 }
 
 export function parseAcceptanceSection(ticketText: string): {
@@ -46,8 +66,28 @@ export function parseAcceptanceSection(ticketText: string): {
   const lines = ticketText.split('\n');
   let inAcceptanceSection = false;
   let acceptanceSectionLines: string[] = [];
-  const banned = new Set(['expect','vi','fs','path','z','async','await','describe','it','test','if','for','while','switch','catch','return','typeof','new','require','tobe','toequal','tobetruthy','tobefalsy','tonothavebeencalledwith','status','verified','set']);
-  const common = new Set(['anropa', 'for', 'för', 'att', 'starta', 'och', 'fortsatta', 'fortsätta', 'vi', 'forvantar', 'förväntar', 'oss', 'har', 'här', 'ignoreras', 'rubriker', 'exempel', 'konstruktorer']);
+  const bannedKeywords = new Set([
+    'expect',
+    'vi',
+    'fs',
+    'path',
+    'z',
+    'async',
+    'await',
+    'describe',
+    'it',
+    'test',
+    'if',
+    'for',
+    'while',
+    'switch',
+    'catch',
+    'return',
+    'typeof',
+    'new',
+    'require',
+    'toBe',
+  ]);
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
@@ -60,7 +100,9 @@ export function parseAcceptanceSection(ticketText: string): {
     }
 
     if (inAcceptanceSection) {
-      if (trimmed !== '' && /^#{1,6}\s+/.test(trimmed)) { break; }
+      if (trimmed !== '' && /^#{1,6}\s+/.test(trimmed)) {
+        break;
+      }
       acceptanceSectionLines.push(line);
     }
   }
@@ -79,13 +121,14 @@ export function parseAcceptanceSection(ticketText: string): {
   const requiredCallsMap = new Set<string>();
 
   for (const line of linesInSec) {
-    if (/^\s*\d+\.\s+/.test(line)) { acceptanceCount++; }
+    if (/^\s*\d+\.\s+/.test(line)) {
+      acceptanceCount++;
+    }
 
-    const matches = line.matchAll(/\b([a-z][a-zA-Z0-9_$]*)(?:\s*\()?/gi);
+    const matches = line.matchAll(/\b([a-z][a-zA-Z0-9_$]*)\(/g);
     for (const match of matches) {
       const funcName = match[1];
-      const lowerName = funcName.toLowerCase();
-      if (!banned.has(lowerName) && !common.has(lowerName)) {
+      if (!bannedKeywords.has(funcName)) {
         requiredCallsMap.add(funcName);
       }
     }
@@ -99,7 +142,10 @@ export function parseAcceptanceSection(ticketText: string): {
     };
   }
 
-  return { acceptanceCount, requiredCalls: Array.from(requiredCallsMap) };
+  return {
+    acceptanceCount,
+    requiredCalls: Array.from(requiredCallsMap),
+  };
 }
 
 export function parseTicketStatuses(ticketsMd: string): Record<string, 'VERIFIED' | 'READY' | 'SUPERSEDED'> {
@@ -138,7 +184,9 @@ export function checkPrerequisites(ticketText: string, ticketsMd: string): { sat
       const rest = parts[1] || trimmed;
       const matches = rest.match(/(TCK-(?:MAINT-)?\d+[A-Z0-9-]*)/gi);
       if (matches) {
-        for (const m of matches) { requiredPrereqs.push(m.toUpperCase()); }
+        for (const m of matches) {
+          requiredPrereqs.push(m.toUpperCase());
+        }
       }
     }
   }
@@ -147,46 +195,44 @@ export function checkPrerequisites(ticketText: string, ticketsMd: string): { sat
   const missing: string[] = [];
 
   for (const prereq of requiredPrereqs) {
-    if (statuses[prereq] !== 'VERIFIED') { missing.push(prereq); }
+    if (statuses[prereq] !== 'VERIFIED') {
+      missing.push(prereq);
+    }
   }
 
-  return { satisfied: missing.length === 0, missing };
+  return {
+    satisfied: missing.length === 0,
+    missing,
+  };
 }
 
 export function extractPublicExportSignatures(sourceCode: string): string[] {
   const lines = sourceCode.split('\n');
   const signatures: string[] = [];
 
-  for (let i = 0; i < lines.length; i++) {
-    const trimmed = lines[i].trim();
-    if (!trimmed.startsWith('export ')) continue;
-    const clean = trimmed.replace(/^export\s+/, '');
-    const validPrefixes = ['function ', 'async function ', 'const ', 'let ', 'var ', 'type ', 'interface ', 'enum '];
-    if (!validPrefixes.some(p => clean.startsWith(p))) continue;
+  for (const line of lines) {
+    const trimmed = line.trim();
 
-    let depth = (clean.match(/\(/g) || []).length - (clean.match(/\)/g) || []).length;
-    let sig = clean;
+    if (trimmed.startsWith('export ')) {
+      const cleanExport = trimmed.replace(/^export\s+/, '');
 
-    if ((clean.startsWith('function ') || clean.startsWith('async function ')) && depth >= 0) {
-      const parts = [clean];
-      let added = 0;
-      while (depth > 0 && added < 15 && i + 1 < lines.length) {
-        i++;
-        added++;
-        const next = lines[i].trim();
-        if (next === '' || next.startsWith('//')) continue;
-        parts.push(next);
-        depth += (next.match(/\(/g) || []).length - (next.match(/\)/g) || []).length;
+      if (
+        cleanExport.startsWith('function ') ||
+        cleanExport.startsWith('async function ') ||
+        cleanExport.startsWith('const ') ||
+        cleanExport.startsWith('let ') ||
+        cleanExport.startsWith('var ') ||
+        cleanExport.startsWith('type ') ||
+        cleanExport.startsWith('interface ') ||
+        cleanExport.startsWith('enum ')
+      ) {
+        let sig = cleanExport;
+        if (sig.endsWith('{')) {
+          sig = sig.slice(0, -1).trim() + ' { ... }';
+        }
+        signatures.push(sig);
       }
-      sig = parts.join(' ');
     }
-
-    if (sig.endsWith('{')) {
-      sig = sig.slice(0, -1).trim() + ' { ... }';
-    } else if (sig.endsWith('{}')) {
-      sig = sig.slice(0, -2).trim() + ' { ... }';
-    }
-    signatures.push(sig);
   }
 
   return signatures;
