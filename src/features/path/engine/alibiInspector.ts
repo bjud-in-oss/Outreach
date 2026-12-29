@@ -13,17 +13,7 @@ export interface AlibiInspectResult {
   testCaseCount: number;
 }
 
-const RUNTIME_ANCHORS = [
-  'emit',
-  'addEventListener',
-  'dispatchEvent',
-  'fetch',
-  'WebSocket',
-  'AudioContext',
-  'EventBus',
-  'swarmEventBus',
-  'crypto',
-];
+const RUNTIME_ANCHORS = ['emit', 'addEventListener', 'dispatchEvent', 'fetch', 'WebSocket', 'AudioContext', 'EventBus', 'swarmEventBus', 'crypto'];
 
 export function inspectTestAlibis(testKod: string, options?: AlibiInspectOptions): AlibiInspectResult {
   const filePath = options?.filePath || 'virtual.test.ts';
@@ -52,6 +42,19 @@ export function inspectTestAlibis(testKod: string, options?: AlibiInspectOptions
 
       checkCallExpression(node, hasRuntimeAnchor, violations);
       checkTautology(node, violations);
+    }
+
+    if (ts.isModuleDeclaration(node) && node.name && ts.isStringLiteral(node.name)) {
+      violations.push(`Otillåten ambient moduldeklaration`);
+    }
+
+    if (ts.isIfStatement(node)) {
+      let cond = node.expression;
+      while (ts.isParenthesizedExpression(cond)) cond = cond.expression;
+      if (cond.kind === ts.SyntaxKind.FalseKeyword || cond.kind === ts.SyntaxKind.NullKeyword ||
+          (ts.isNumericLiteral(cond) && cond.text === '0') || (ts.isIdentifier(cond) && cond.text === 'undefined')) {
+        violations.push(`Otillåtet dött kodblock i if-sats`);
+      }
     }
 
     checkChaiChain(node, violations);
@@ -119,6 +122,10 @@ function checkCallExpression(node: ts.CallExpression, hasRuntimeAnchor: boolean,
     violations.push(`Otillåten matcher: toHaveAttribute`);
   }
 
+  if (name === 'vi.mock' || name === 'vi.doMock' || name === 'jest.mock' || name === 'jest.doMock') {
+    violations.push(`Otillåten modulmock: ${name}`);
+  }
+
   if (!hasRuntimeAnchor && (name === 'vi.fn' || name.endsWith('.vi.fn') || name === 'jest.fn' || name.endsWith('.jest.fn') || name === 'vi.spyOn' || name.endsWith('.vi.spyOn'))) {
     violations.push(`Otillåten spion: vi.fn`);
   }
@@ -181,7 +188,7 @@ function checkRequiredCalls(sourceFile: ts.SourceFile, requiredCalls: string[], 
   for (const req of requiredCalls) {
     let called = false;
     function findCalls(node: ts.Node) {
-      if (ts.isCallExpression(node)) {
+      if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
         if (referencesName(node.expression, req)) {
           called = true;
         }
@@ -216,6 +223,9 @@ function checkRequiredCalls(sourceFile: ts.SourceFile, requiredCalls: string[], 
           declaredLocally = true;
         }
         if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === req) {
+          declaredLocally = true;
+        }
+        if (ts.isClassDeclaration(node) && node.name && node.name.text === req) {
           declaredLocally = true;
         }
         ts.forEachChild(node, inspectScope);
