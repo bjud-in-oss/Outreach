@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { buildRetryAnchor, validateTicketScope } from '../lib/ticketAndAnchor.js';
+import { buildPreFailFirstTestReviewContext } from '../lib/fas2TestReview.js';
 import {
   exekveraForseglingsGrind,
   buildFas3ReviewContext,
@@ -60,5 +61,15 @@ describe('Factory TDD: Retry-kvot, bokstavs-prereq, prod-diff i Fas 3 & sanering
       cleanupLegacy: () => ok.push('cleanup'), markVerified: () => ok.push('verified'), commitAndPush: () => ok.push('push'),
     });
     expect(ok).toEqual(['cleanup', 'verified', 'push']);
+  });
+
+  it('5. exkluderar redan godkända brownfield-advisoryWarnings ur Pre-Lock-kontext men behåller hardErrors', () => {
+    const ctx = buildPreFailFirstTestReviewContext('Kontrakt', 'src/__tests__/transient_X.test.ts', 'const x = 1;', {
+      hardErrors: ["src/__tests__/transient_X.test.ts(1,1): error TS2304: Cannot find name 'bad'."],
+      advisoryWarnings: ["src/__tests__/transient_X.test.ts(2,1): error TS2353: 'andringsDiff' does not exist."],
+    });
+    expect(ctx).toContain('TS2304');
+    expect(ctx).not.toContain('TS-VARNINGAR');
+    expect(ctx).not.toContain('andringsDiff');
   });
 });

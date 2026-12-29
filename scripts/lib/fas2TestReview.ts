@@ -145,7 +145,6 @@ export function buildPreFailFirstTestReviewContext(
     `--- BILJETTKONTRAKT ---\n${cleanTicket}`,
     nbPart ? `--- GRANNKONTRAKT${nbPart}` : '',
     tsc.hardErrors.length ? `--- MEKANISKA TS-FEL I TESTET ---\n${tsc.hardErrors.slice(0, 15).join('\n')}` : '',
-    tsc.advisoryWarnings.length ? `--- TS-VARNINGAR (PRÖVA MOT BILJETTENS DELTA) ---\n${tsc.advisoryWarnings.slice(0, 15).join('\n')}` : '',
     fixtureFacts ? `--- FIXTURE-FAKTA (MEKANISKT BERÄKNADE LÄNGDER & INRE RADNUMMER) ---\n${fixtureFacts}` : '',
     `--- TRANSIENT TESTFIL: ${testFilePath} ---\n${numbered}`,
   ].filter(Boolean).join('\n\n');
