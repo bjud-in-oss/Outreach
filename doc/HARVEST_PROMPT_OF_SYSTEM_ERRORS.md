@@ -29,3 +29,5 @@ För varje NYTT fynd (om inga finns, skriv exakt: "Inga nya oskördade systemfel
 
 ## Avfärdade falsklarm ur chatten
 - [1 rad per påstått systemfel som synades men visade sig vara AI-hallucination, tillfälligt nätfel eller ren domänbugg]
+
+LÄSBARHETSREGEL (behåll full teknisk skärpa): Skriv alltid ut en kort begriplig rubrik i parentes när förkortningar nämns i svaret — t.ex. Fas 0 (Avsikt), Fas 1 (Planering), Fas 2 (Kodbygge), Fas 3 (Slutbesiktning), Spår 1 (Vägen), Spår 2 (scripts/), Steg 1 (Skörd) och Steg 2 (Gallring).

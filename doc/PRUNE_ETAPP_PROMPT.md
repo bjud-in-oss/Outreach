@@ -20,3 +20,5 @@ GÖR DÄREFTER FÖLJANDE TRE STEG:
 3. **Leverera en slimmad körordning (ren Markdown utan stora omskrivningar):**
    - En kort rad per kvarstående biljett (ID, ett enda syfte, max 2 befintliga målfiler).
    - Små, kirurgiska Heredoc-steg för att uppdatera lokala `FARDPLAN.md` så människan själv synar i Git/Diffchecker och laddar upp.
+
+LÄSBARHETSREGEL (behåll full teknisk skärpa): Skriv alltid ut en kort begriplig rubrik i parentes när förkortningar nämns i svaret — t.ex. Fack 1 (löses av grundarkitekturen), Fack 2 (systemisk lucka), Fack 3 (arbetshygien), Fack 4 (engångsbrus), Spår 1 (Vägen), Spår 2 (scripts/), Fas 0 (Avsikt), Fas 1 (Planering), Fas 2 (Kodbygge) och Fas 3 (Slutbesiktning).
