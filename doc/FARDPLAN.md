@@ -493,3 +493,9 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 - **Kirurgisk `scripts/`-säkring (Factory TDD, `ADR-034` nu fryst till Brosteg D):** `restoreProdFilesBeforeTestReopen` + `assertReopenedTestFailsFirst` i `shellAndBackup.ts`/`fas2Recovery.ts`/`fas2Loop.ts` säkrar ren prod-återställning och nytt Fail-First vid 1/1-återöppning.
 - **Skördat till `outerReconciliation.ts`-polering:** valfri `regressionsTestKod` + regel att permanenta regressionstester aldrig ger `TESTBUGG_ATEROPPNA_PROVNINGSPORT`.
 - **Kvar i Brosteg C (0 nya ADR:er):** `TCK-082G` (`constructionInspector.ts` + `alibiInspector.ts`) -> paritetspolering (`outerReconciliation.ts`, `ticketParser.ts`, `cycleDraftMaker.ts`) -> `TCK-083`–`TCK-084` (VFS-snapshot + MCP-brygga).
+
+<!-- SYNC_2026_12_29_TCK082G_KLAR -->
+###### Lägesuppdatering 2026-12-29 (TCK-082G1 & TCK-082G2 VERIFIED -> Paritetspolering & TCK-083–084)
+- **Grön baslinje (`abe0c50`):** 143/143 testfiler (561/561 tester), 125 FSD-filer, 35 Factory TDD-testfiler i `scripts/__tests__/`.
+- **Levererat (`TCK-082G`-paketet 100 % klart):** `constructionInspector.ts` (215/250 rader, diff-scopad `GLOBAL_MUTATION` via återanvänd `findGlobalMutationLines`) och `alibiInspector.ts` (239/250 rader, ovillkorlig `vi.mock`/`jest.mock`/`declare module`, döda if-grenar samt `ClassDeclaration`/`NewExpression`-skuggning). `restoreProdFilesBeforeTestReopen` + `assertReopenedTestFailsFirst` räddade `TCK-082G2` skarpt från dold fuskpatch vid 1/1-återöppning.
+- **Kvar i Brosteg C (0 nya ADR:er):** Paritetspolering (`outerReconciliation.ts`, `preFailFirstReview.ts` inkl. `ElementAccessExpression` + `extractTestFixtureFacts`, `cycleDraftMaker.ts`, `ticketParser.ts`) -> `TCK-083`–`TCK-084` (VFS-snapshot + MCP-brygga).
