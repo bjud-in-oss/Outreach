@@ -516,3 +516,11 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 * **Grön baslinje 2026-12-29 (`39dc96a`, `TCK-082H1 VERIFIED`):** 146/146 testfiler (573/573 tester), 125 FSD-filer, 37 gröna Factory TDD-testfiler i `scripts/__tests__/` (`ADR-034` fryst till Brosteg D). `outerReconciliation.ts` (235/250 rader) har nu rad-/klausulvis `harBekraftadTestbugg`, `andringsDiff` + `regressionsTestKod`-spärr i `korFemVarforTratt` samt reserverad `FELLOGG`-budget i `byggRetryAnkare`.
 * **Noterade bifynd till Brosteg D:** (1) `outerReconciliation.ts:223` (`<=` ger 1 tecken över vid exakt `reserved + suffix === maxTecken`); (2) `tck-082h1.test.ts` har oanvänd `calls`-array (`TS6133` i `runInMemoryTypeCheck` täcker detta i Vägen).
 * **Nästa i Brosteg C (ny chatt):** `TCK-082H2` (`preFailFirstReview.ts`) -> `TCK-082H3` (`ticketParser.ts`) -> `TCK-082H4` (`cycleDraftMaker.ts`) -> `TCK-083` (`vfsCycleSnapshot.ts`) -> `TCK-084A`/`B` (`mcp_bridge`).
+
+<!-- SYNC_2026_12_29_PLANERA_GLAPP_MODULAR_EXPANSION -->
+###### Planeringsgrindar för kvarvarande icke-tekniska glapp ("Planera att planera", 2026-12-29)
+- **Glapp 1 — Självgående `MODULÄR_EXPANSION` & mekaniska filradsfakta (`rader / tak`):** Löses nu i Brosteg C via `TCK-082H4` (`cycleDraftMaker.ts`), `TCK-082H5A` (`constructionInspector.ts`) och `TCK-082H5B-KONSTRUKTIONSPORT` (`pathSchema.ts` + `konstruktionsport.ts`), samt orkestrator-koppling i Brosteg D (0 nya ADR:er).
+- **Glapp 2 — Översättningslagret "Svensk intention -> Teknisk delbiljettkö" (Wayfinder bakom `IntentClarificationCard`):** Dedikerad planeringssession *allra först i Etapp 3* (före första UI-biljetten) för hur ren svenska översätts i bakgrunden till delbiljetter med kontrakt, filradsfakta och oberoende facit utan synlig kod.
+- **Glapp 3 — Icke-teknisk `IntentReviewCard` kopplad till `besiktningsport.ts`:** Planeras i samma Etapp 3-startsession (körbar förhandsvisning + de 3 bevisade Scenariotriad-löftena på ren svenska i stället för filnamn/diffar).
+- **Glapp 4 — Förhandskoll av befintliga domäntester i `cycleDraftMaker.ts`:** Planeras inför Brosteg D / Etapp 3 (hämta relevanta befintliga tester via `hybridRag.ts` redan före biljettlåsning).
+- **Uppdaterad körordning Brosteg C:** `TCK-082H2` -> `TCK-082H3` -> `TCK-082H4` -> `TCK-082H5A` -> `TCK-082H5B-KONSTRUKTIONSPORT` -> `TCK-083` -> `TCK-084A/B`.

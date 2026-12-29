@@ -15,28 +15,16 @@ export function createAdr019DeadlockTracker(executeTool: (name: string, args: an
   const wrappedExecuteTool = (name: string, args: any): string => {
     try {
       const res = executeTool(name, args);
-      if (name === 'apply_patch' || name === 'save_code') {
-        codeMutated = true;
-      }
+      if (name === 'apply_patch' || name === 'save_code') codeMutated = true;
       return res;
     } catch (err: any) {
-      if (err?.message && String(err.message).includes('ADR-019')) {
-        adr019Rejected = true;
-      }
+      if (err?.message && String(err.message).includes('ADR-019')) adr019Rejected = true;
       throw err;
     }
   };
 
-  const resetRound = () => {
-    adr019Rejected = false;
-    codeMutated = false;
-  };
-
-  const assertNoDeadlock = () => {
-    if (adr019Rejected && !codeMutated) {
-      throw new Error('ADR-019_DEADLOCK');
-    }
-  };
+  const resetRound = () => { adr019Rejected = false; codeMutated = false; };
+  const assertNoDeadlock = () => { if (adr019Rejected && !codeMutated) throw new Error('ADR-019_DEADLOCK'); };
 
   return { wrappedExecuteTool, resetRound, assertNoDeadlock };
 }
@@ -73,6 +61,14 @@ export function assertScopedTypeCheck(modifiedFiles: string[], runner?: () => st
   if (hits.length > 0) throw new Error('TS-TYPFEL i ändrade målfiler:\n' + hits.slice(0, 20).join('\n'));
 }
 
+export function extractRequiredCalls(ticketText: string, sourceText = ''): string[] {
+  const acceptPart = (ticketText.split('**Mekanisk Acceptans:**')[1] || '').split(/\n##\s/)[0];
+  const ban = new Set(['expect','vi','fs','path','z','async','await','describe','it','test','if','for','while','switch','catch','return','typeof','new']);
+  const cands = Array.from(new Set((acceptPart.match(/`([^`]+)`/g) || []).flatMap((m) => [...m.matchAll(/(?<![a-zA-Z0-9_$åäöÅÄÖ])([a-z][a-zA-Z0-9_$]*)\(/g)].map((x) => x[1])))).filter((fn) => !ban.has(fn));
+  const contract = (ticketText.split(/^##\s+Exakta Kontrakt[^\n]*$/im)[1] || '').split(/\n(?:#{2,3}\s|\*\*Mekanisk Acceptans)/)[0];
+  const known = new Set([...(contract + '\n' + sourceText).matchAll(/\bexport\s+(?:async\s+)?(?:function|const|let|var|class)\s+([a-zA-Z_$][a-zA-Z0-9_$]*)/g)].map((x) => x[1]));
+  return known.size > 0 ? cands.filter((fn) => known.has(fn)) : cands;
+}
 export function countAcceptanceItems(ticketText: string): number {
   const part = (ticketText.split('**Mekanisk Acceptans:**')[1] || '').split(/\n##\s/)[0];
   return (part.match(/^\s*\d+\.\s+/gm) || []).length;
@@ -132,11 +128,7 @@ export async function korFas2Loop(
 
   let reqCallsFlag = '', minTestsFlag = '';
   if (!isMaint) {
-    const acceptPart = (startAnchor.split('**Mekanisk Acceptans:**')[1] || '').split(/\n##\s/)[0];
-    const backticks = acceptPart.match(/`([^`]+)`/g) || [];
-    const promisedFns = Array.from(new Set(
-      backticks.flatMap((m) => (m.match(/\b([a-z][a-zA-Z0-9_]*)\s*\(/g) || []).map((c) => c.replace(/\s*\($/, '')))
-    )).filter((fn) => !['expect', 'vi', 'fs', 'path', 'z', 'async', 'await', 'describe', 'it', 'test', 'if', 'for', 'while', 'switch', 'catch', 'return', 'typeof', 'new'].includes(fn));
+    const promisedFns = extractRequiredCalls(startAnchor, prepackedBody);
     reqCallsFlag = promisedFns.length > 0 ? ` --require-calls ${promisedFns.join(',')}` : '';
     const minTests = countAcceptanceItems(startAnchor);
     minTestsFlag = minTests > 0 ? ` --min-tests ${minTests}` : '';
