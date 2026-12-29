@@ -485,3 +485,11 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 
 <!-- SYNC_2026_12_28_TCK082D_KLAR -->
 * **Baslinje 2026-12-28 (`TCK-082D2A` & `TCK-082D2B` VERIFIED, `e3ed4f6`):** 138/138 testfiler (546/546 tester), 125 FSD-filer, 34 gröna Factory TDD-testfiler i `scripts/__tests__/`. `TCK-082D`-paketet klart (`provningsport.ts` 199 rader + `pathOrchestrator.ts` 204 rader). Nästa i Brosteg C: `TCK-082E` -> `TCK-082G` -> `TCK-083`–`084`.
+
+<!-- SYNC_2026_12_29_TCK082E_KLAR -->
+###### Lägesuppdatering 2026-12-29 (TCK-082E1 & TCK-082E2 VERIFIED + Spår 2 Factory TDD -> TCK-082G)
+- **Grön baslinje:** 141/141 testfiler (555/555 tester), 125 FSD-filer, 35 Factory TDD-testfiler i `scripts/__tests__/`.
+- **Levererat (`TCK-082E`-paketet 100 % klart):** `bidiLiveSessionHelper.ts` (162/250 rader, `stripLiveControlTags` + taggren `extractTextFromServerContent`), `bidiLiveModelPolicy.ts` (112/250 rader, tagg-/blankstegs-/thought-säker `shouldResetIdleTimer`) och `bidiLiveTurnRunner.ts` (197/250 rader, `isThinkingActive`-vakt i `scheduleIdleCheck`).
+- **Kirurgisk `scripts/`-säkring (Factory TDD, `ADR-034` nu fryst till Brosteg D):** `restoreProdFilesBeforeTestReopen` + `assertReopenedTestFailsFirst` i `shellAndBackup.ts`/`fas2Recovery.ts`/`fas2Loop.ts` säkrar ren prod-återställning och nytt Fail-First vid 1/1-återöppning.
+- **Skördat till `outerReconciliation.ts`-polering:** valfri `regressionsTestKod` + regel att permanenta regressionstester aldrig ger `TESTBUGG_ATEROPPNA_PROVNINGSPORT`.
+- **Kvar i Brosteg C (0 nya ADR:er):** `TCK-082G` (`constructionInspector.ts` + `alibiInspector.ts`) -> paritetspolering (`outerReconciliation.ts`, `ticketParser.ts`, `cycleDraftMaker.ts`) -> `TCK-083`–`TCK-084` (VFS-snapshot + MCP-brygga).
