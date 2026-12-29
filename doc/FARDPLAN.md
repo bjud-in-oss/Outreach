@@ -524,3 +524,10 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 - **Glapp 3 — Icke-teknisk `IntentReviewCard` kopplad till `besiktningsport.ts`:** Planeras i samma Etapp 3-startsession (körbar förhandsvisning + de 3 bevisade Scenariotriad-löftena på ren svenska i stället för filnamn/diffar).
 - **Glapp 4 — Förhandskoll av befintliga domäntester i `cycleDraftMaker.ts`:** Planeras inför Brosteg D / Etapp 3 (hämta relevanta befintliga tester via `hybridRag.ts` redan före biljettlåsning).
 - **Uppdaterad körordning Brosteg C:** `TCK-082H2` -> `TCK-082H3` -> `TCK-082H4` -> `TCK-082H5A` -> `TCK-082H5B-KONSTRUKTIONSPORT` -> `TCK-083` -> `TCK-084A/B`.
+
+<!-- SYNC_2026_12_29_PARITET_NOTIS -->
+- **Paritetsnotis till Brosteg D (`ticketParser.ts`):** `parseAcceptanceSection` kräver redan noll blanksteg före `(`, men bör kompletteras med snitt mot `## Exakta Kontrakt` + `åäö`-säker gräns (samma mönster som `extractRequiredCalls` i `fas2Loop.ts`).
+- **Chattkedja:** Föregående chatt (`TCK-082H1` VERIFIED, `39dc96a`): https://gemini.google.com/app/1fbb3b7f7e8ab899
+
+<!-- SYNC_2026_12_29_HARVEST_H3 -->
+- **HARVEST/PRUNE 2026-12-29 (`TCK-082H3`, 0 nya ADR:er, Spår 2 `scripts/` fryst):** `extractRequiredCalls` i `fas2Loop.ts` klarade Gate 3a på försök 1/3. Rotorsak till krasch var semikolon-krock mellan transient test och `tck-079a2.test.ts:52` (+1 på Glapp 4). **In i Brosteg D (`src/features/path/`):** (1) `outerReconciliation.ts`: tillåt 1/1-återöppning av enbart *transient test* när det motsäger ett permanent regressionstest + valfri `biljettKontrakt` i Session 2; (2) `bidiLiveTurnRunner.ts`: säkerställ tystnadsvakt även efter `sendToolResponse` utan efterföljande text.
