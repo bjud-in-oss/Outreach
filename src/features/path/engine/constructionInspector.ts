@@ -1,7 +1,8 @@
 import ts from 'typescript';
 import { normalizeVirtualPath } from './inMemoryTypeCheck';
+import { findGlobalMutationLines } from './preFailFirstReview';
 
-export type ConstructionViolationRule = 'EMPTY_CATCH' | 'FORBIDDEN_IMPORT' | 'FSD_BOUNDARY' | 'LINE_LIMIT' | 'SCOPE_VIOLATION' | 'TYPE_CHEAT';
+export type ConstructionViolationRule = 'EMPTY_CATCH' | 'FORBIDDEN_IMPORT' | 'FSD_BOUNDARY' | 'LINE_LIMIT' | 'SCOPE_VIOLATION' | 'TYPE_CHEAT' | 'GLOBAL_MUTATION';
 export interface ConstructionViolation { file: string; rule: ConstructionViolationRule; message: string; line?: number; }
 export interface ConstructionInspectOptions { isMaint?: boolean; targetFiles?: string[]; allowedFiles?: string[]; previousFiles?: Record<string, string>; }
 export interface ConstructionInspectResult { godkand: boolean; violations: ConstructionViolation[]; felmeddelande?: string; }
@@ -183,6 +184,31 @@ export function inspectConstructionFiles(files: Record<string, string>, options?
             rule: 'TYPE_CHEAT',
             message: issue.message,
             line: issue.line
+          });
+        }
+      }
+
+      const mutationLines = findGlobalMutationLines(content, normFile);
+      if (options?.previousFiles && normFile in options.previousFiles) {
+        const prevContent = options.previousFiles[normFile];
+        const prevMutationLines = findGlobalMutationLines(prevContent, normFile);
+        if (mutationLines.length > prevMutationLines.length) {
+          for (let i = prevMutationLines.length; i < mutationLines.length; i++) {
+            violations.push({
+              file: normFile,
+              rule: 'GLOBAL_MUTATION',
+              message: 'Global mutation detected.',
+              line: mutationLines[i]
+            });
+          }
+        }
+      } else {
+        for (const line of mutationLines) {
+          violations.push({
+            file: normFile,
+            rule: 'GLOBAL_MUTATION',
+            message: 'Global mutation detected.',
+            line
           });
         }
       }
