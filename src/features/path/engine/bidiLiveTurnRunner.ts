@@ -50,6 +50,10 @@ export async function runLiveSessionTurn(
   };
 
   const scheduleIdleCheck = (delayOverride?: number) => {
+    if (isThinkingActive) {
+      if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
+      return;
+    }
     if (idleTimer) clearTimeout(idleTimer);
     idleTimer = setTimeout(() => {
       if (!settled && svar.trim().length > 0) {
