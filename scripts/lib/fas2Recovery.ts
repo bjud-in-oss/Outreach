@@ -9,25 +9,13 @@ import { execCaptured, restoreProdFilesBeforeTestReopen, assertReopenedTestFails
 import { verifyPostRepairTestTsc, buildPreFailFirstRepairPrompt } from './fas2TestReview.js';
 import { resolvePhaseModel } from './liveModelPolicy.js';
 
-export interface RecoveryState {
-  innerAttempts: number;
-  reversals: number;
-  lastErrorSig?: string;
-  stagnantCount?: number;
-  testReopenCount?: number;
-}
+export interface RecoveryState { innerAttempts: number; reversals: number; lastErrorSig?: string; stagnantCount?: number; testReopenCount?: number; }
 
 export function assertProgressOrAbort(state: RecoveryState, currentSig: string): void {
   const norm = currentSig.replace(/\b\d+ms\b/g, 'Xms').trim();
-  if (norm && state.lastErrorSig === norm) {
-    state.stagnantCount = (state.stagnantCount || 0) + 1;
-  } else {
-    state.lastErrorSig = norm;
-    state.stagnantCount = 0;
-  }
-  if ((state.stagnantCount || 0) >= 2) {
-    throw new Error(`STAGNATION_ABORT: Samma felsignatur upprepades 3 gånger i rad utan framsteg:\n${norm}`);
-  }
+  if (norm && state.lastErrorSig === norm) state.stagnantCount = (state.stagnantCount || 0) + 1;
+  else { state.lastErrorSig = norm; state.stagnantCount = 0; }
+  if ((state.stagnantCount || 0) >= 2) throw new Error(`STAGNATION_ABORT: Samma felsignatur upprepades 3 gånger i rad utan framsteg:\n${norm}`);
 }
 
 export function assertNoTestBugOrAbort(diagnosis: string): void {
@@ -48,25 +36,41 @@ export function shouldEscalateToOuterReversal(state: RecoveryState): boolean {
 }
 
 export function buildDiagnosticSourceContext(
-  pass1: Array<{ path: string; content: string }>, transientTestFile: string, testContent: string, gitDiff?: string, regressionContext?: string
+  pass1: Array<{ path: string; content: string }>, transientTestFile: string, testContent: string, gitDiff?: string, regressionContext?: string, ticketContract?: string
 ): string {
   const src = pass1.map((p) => `--- ${p.path} ---\n${p.content}`).join('\n\n');
   const diffPart = gitDiff?.trim() ? `\n\n--- GIT DIFF (ÄNDRAT I FAS 2) ---\n${gitDiff.trim().slice(0, 3500)}` : '';
   const regPart = regressionContext?.trim() ? `\n\n${regressionContext.trim()}` : '';
-  return `--- ${transientTestFile} (TESTFIL) ---\n${testContent.slice(0, 8000)}${regPart}${diffPart}\n\n${src}`.trim();
+  const tckPart = ticketContract?.trim() ? `--- BILJETTKONTRAKT ---\n${ticketContract.trim().slice(0, 3000)}\n\n` : '';
+  return `${tckPart}--- ${transientTestFile} (TESTFIL) ---\n${testContent.slice(0, 8000)}${regPart}${diffPart}\n\n${src}`.trim();
 }
 
 export function isConfirmedTestBug(diagnosis: string): boolean {
   try { assertNoTestBugOrAbort(diagnosis); return false; } catch { return true; }
 }
 
+export function hasConfirmedTransientTestBug(diagnosis: string): boolean {
+  for (const raw of (diagnosis || '').split('\n')) {
+    for (const clause of raw.replace(/[*`]/g, '').split(/(?:\.(?=\s|$)|[;!?]+)/)) {
+      if (!/\b(?:TRANSIENT_)?TESTBUGG(?:AR|EN|ARNA)?\b/i.test(clause)) continue;
+      if (!/\b(?:TRANSIENT_TESTBUGG|transient_[a-zA-Z0-9_-]+(?:\.test\.[tj]sx?)?|transienta?\s+test(?:et|filen)?)\b/i.test(clause)) continue;
+      if (/\b(ing(?:en|a)|inte|ej|utan|uteslut\w*|avvis\w*|sakna\w*)\b.*\b(?:TRANSIENT_)?TESTBUGG(?:AR|EN|ARNA)?\b/i.test(clause)) continue;
+      if (/\b(?:TRANSIENT_)?TESTBUGG(?:AR|EN|ARNA)?\b.*\b(uteslut\w*|avvis\w*|föreligger inte|ej bevisad\w*|saknas)\b/i.test(clause)) continue;
+      return true;
+    }
+  }
+  return false;
+}
+
 export async function hanteraTestbuggAteroppning(
   state: RecoveryState, diagnosis: string, errorLog: string,
   reopenFn?: (diagnosis: string, errorLog: string) => Promise<void>
 ): Promise<boolean> {
-  if (extractPermanentRegressionFiles(errorLog).length > 0) return false;
-  if (!isConfirmedTestBug(diagnosis)) return false;
-  if (!reopenFn || (state.testReopenCount || 0) >= 1) assertNoTestBugOrAbort(diagnosis);
+  const hasPermReg = extractPermanentRegressionFiles(errorLog).length > 0;
+  const transientBug = hasConfirmedTransientTestBug(diagnosis);
+  if (hasPermReg && !transientBug) return false;
+  if (!transientBug && !isConfirmedTestBug(diagnosis)) return false;
+  if (!reopenFn || (state.testReopenCount || 0) >= 1) { if (hasPermReg) throw new Error('TESTBUGG_ABORT: Transient test motsäger permanent regressionstest.'); assertNoTestBugOrAbort(diagnosis); }
   state.testReopenCount = (state.testReopenCount || 0) + 1;
   state.innerAttempts = 0; state.stagnantCount = 0; state.lastErrorSig = undefined;
   await reopenFn!(diagnosis, errorLog);
@@ -121,16 +125,9 @@ export async function korMaintValidering(
       console.error(errLog.slice(0, 3000));
       const currentSig = extractErrorSignature(errLog);
 
-      if (attempts > 1 && currentSig && currentSig === prevSig) {
-        console.error('❌ [MAINT]: Ingeniörsmässigt framsteg uteblev – avbryter loop i förtid.');
-        process.exit(1);
-      }
+      if (attempts > 1 && currentSig && currentSig === prevSig) { console.error('❌ [MAINT]: Ingeniörsmässigt framsteg uteblev – avbryter loop i förtid.'); process.exit(1); }
       prevSig = currentSig;
-
-      if (attempts >= 4) {
-        console.error('❌ [MAINT]: Maximalt antal självrättningsförsök (4) uppnått.');
-        process.exit(1);
-      }
+      if (attempts >= 4) { console.error('❌ [MAINT]: Maximalt antal självrättningsförsök (4) uppnått.'); process.exit(1); }
 
       const ticketPrompt = fs.existsSync(ticketPath) ? fs.readFileSync(ticketPath, 'utf-8') : ticketId;
       const reqFiles = getRequiredFiles(ticketPrompt, true, 'scripts');
@@ -177,17 +174,9 @@ export function createInnerRepairToolGuard(executeFas2Tools: (name: string, args
 }
 
 export async function hanteraFas2TestFel(
-  ai: any,
-  modelName: string,
-  targetDomain: string,
-  startAnchor: string,
-  systemInstruction: string,
-  codegenTools: any[],
-  executeFas2Tools: (name: string, args: any) => string,
-  transientTestFile: string,
-  modifiedFiles: string[],
-  state: RecoveryState,
-  errorLog: string,
+  ai: any, modelName: string, targetDomain: string, startAnchor: string, systemInstruction: string,
+  codegenTools: any[], executeFas2Tools: (name: string, args: any) => string, transientTestFile: string,
+  modifiedFiles: string[], state: RecoveryState, errorLog: string,
   reopenTestPort?: (diagnosis: string, errorLog: string) => Promise<void>
 ): Promise<RecoveryState> {
   state.innerAttempts++;
@@ -208,7 +197,7 @@ export async function hanteraFas2TestFel(
     let domainDiff = '';
     try { domainDiff = execSync(`git diff -- src/features/${targetDomain}`, { encoding: 'utf-8', stdio: 'pipe', cwd: process.cwd() }); } catch (e) { void e; }
     const regCtx = buildPermanentRegressionContext(errorLog);
-    const diagCtx = buildDiagnosticSourceContext(batch.pass1, transientTestFile, testTxt, domainDiff, regCtx);
+    const diagCtx = buildDiagnosticSourceContext(batch.pass1, transientTestFile, testTxt, domainDiff, regCtx, startAnchor);
     const diag = await diagnostiseraRotOrsak(ai, modelName, targetDomain, errorLog, diagCtx, systemInstruction);
     if (await hanteraTestbuggAteroppning(state, diag, errorLog, reopenTestPort)) return state;
     const anchor = buildRetryAnchor(regCtx ? `${testTxt}\n\n${regCtx}` : testTxt, batch.pass1.map((p) => `--- ${p.path} ---\n${p.content}`).join('\n'), `${errorLog}\n\nDIAGNOS:\n${diag}`);
