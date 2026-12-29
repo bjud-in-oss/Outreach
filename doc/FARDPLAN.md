@@ -510,3 +510,9 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 * **`TCK-084B` (`mcp_bridge/tools/codePatchTools.ts`):** `save_code` + sökvägs-/omfångsspärr, inre `ADR-019`-eskalering, `NO_OP_PATCH` och ärlig felpropagering.
 * **Paritetskoppling inför Brosteg D (`src/features/path/`):** `filterProdGitDiff` i `metaReflection.ts`, `andringsDiff` + `regressionsTestKod` + 1/1 Fail-First i `pathOrchestrator.ts` (utbruten hjälpare vid >220 rader), brownfield-TS-snitt i `provningsport.ts`, `min(200)`/ren `console.log` i `cycleDraftMaker.ts` samt `/` i `konstruktionsport.ts`.
 * **Parkerat till Etapp 3 (bifynd):** `driveAuthLifeline.ts` & `mcpSwarmBridge.ts` anropar `bus.publish(envelope)` med 1 arg mot `SwarmEventBus.publish(type, payload)`.
+
+<!-- SYNC_2026_12_29_TCK082H1_KLAR -->
+
+* **Grön baslinje 2026-12-29 (`39dc96a`, `TCK-082H1 VERIFIED`):** 146/146 testfiler (573/573 tester), 125 FSD-filer, 37 gröna Factory TDD-testfiler i `scripts/__tests__/` (`ADR-034` fryst till Brosteg D). `outerReconciliation.ts` (235/250 rader) har nu rad-/klausulvis `harBekraftadTestbugg`, `andringsDiff` + `regressionsTestKod`-spärr i `korFemVarforTratt` samt reserverad `FELLOGG`-budget i `byggRetryAnkare`.
+* **Noterade bifynd till Brosteg D:** (1) `outerReconciliation.ts:223` (`<=` ger 1 tecken över vid exakt `reserved + suffix === maxTecken`); (2) `tck-082h1.test.ts` har oanvänd `calls`-array (`TS6133` i `runInMemoryTypeCheck` täcker detta i Vägen).
+* **Nästa i Brosteg C (ny chatt):** `TCK-082H2` (`preFailFirstReview.ts`) -> `TCK-082H3` (`ticketParser.ts`) -> `TCK-082H4` (`cycleDraftMaker.ts`) -> `TCK-083` (`vfsCycleSnapshot.ts`) -> `TCK-084A`/`B` (`mcp_bridge`).
