@@ -531,3 +531,6 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 
 <!-- SYNC_2026_12_29_HARVEST_H3 -->
 - **HARVEST/PRUNE 2026-12-29 (`TCK-082H3`, 0 nya ADR:er, Spår 2 `scripts/` fryst):** `extractRequiredCalls` i `fas2Loop.ts` klarade Gate 3a på försök 1/3. Rotorsak till krasch var semikolon-krock mellan transient test och `tck-079a2.test.ts:52` (+1 på Glapp 4). **In i Brosteg D (`src/features/path/`):** (1) `outerReconciliation.ts`: tillåt 1/1-återöppning av enbart *transient test* när det motsäger ett permanent regressionstest + valfri `biljettKontrakt` i Session 2; (2) `bidiLiveTurnRunner.ts`: säkerställ tystnadsvakt även efter `sendToolResponse` utan efterföljande text.
+
+<!-- SYNC_2026_12_29_REVERT_H3 -->
+- **Källkodssyning 2026-12-29 (`TCK-082H3` `35aa7f1` reverterad):** `tck-082h3.test.ts` utelämnade `()` i test 3 vilket drev Fas 2 att ta bort `\(`-kravet i `parseAcceptanceSection` och hårdkoda en 18-ords `common`-svartlista (missat av Fas 3 `MINIMAL`). `35aa7f1` reverterad rent; `TCK-082H3.md` skärpt med `()` + prosa-kontrast (`kaffe`) redo för ren omkörning efter paus.
