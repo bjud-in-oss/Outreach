@@ -534,3 +534,8 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 
 <!-- SYNC_2026_12_29_REVERT_H3 -->
 - **Källkodssyning 2026-12-29 (`TCK-082H3` `35aa7f1` reverterad):** `tck-082h3.test.ts` utelämnade `()` i test 3 vilket drev Fas 2 att ta bort `\(`-kravet i `parseAcceptanceSection` och hårdkoda en 18-ords `common`-svartlista (missat av Fas 3 `MINIMAL`). `35aa7f1` reverterad rent; `TCK-082H3.md` skärpt med `()` + prosa-kontrast (`kaffe`) redo för ren omkörning efter paus.
+
+<!-- SYNC_2026_12_29_TCK082H3_KLAR -->
+- **Grön baslinje 2026-12-29 (`0161bd0`, `TCK-082H3` VERIFIED & 100 % genuin):** 149/149 testfiler (581/581 tester), 125 FSD-filer, 39 gröna Factory TDD-testfiler i `scripts/__tests__/` (`ADR-034` fryst till Brosteg D). `ticketParser.ts` (214/250 rader) har nu parentesbalanserad flerradig `extractPublicExportSignatures` och 1-radig `bannedKeywords` med orörd `parseAcceptanceSection` (0 retries i Fas 2 på `gemini-4-live` efter sömlös `1011`-växling).
+- **HARVEST/PRUNE (`TCK-082H3`, 0 nya ADR:er):** Prosaregexen `shouldRecordFas3Critique` i `scripts/` svalde Pre-Lock-fynd följt av `INGEN` — redan strukturellt löst i Vägen (`preFailFirstReview.ts` tvingar `godkand: false` vid `fynd.length > 0`, `metaReflection.ts` använder booleska `harBrist`); ingen `scripts/`-patch.
+- **Nästa efter paus (Brosteg C):** `TCK-082H2` -> `TCK-082H4` -> `TCK-082H5A` -> `TCK-082H5B-KONSTRUKTIONSPORT` -> `TCK-083` -> `TCK-084A/B`.
