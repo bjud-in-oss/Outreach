@@ -164,3 +164,26 @@ export function resolveTransientTestExt(ticketPrompt: string, isMaint: boolean, 
   if (targetDomain === 'a2ui') return 'tsx';
   return getRequiredFiles(ticketPrompt, isMaint, targetDomain).some((f) => f.endsWith('.tsx')) ? 'tsx' : 'ts';
 }
+
+export function extractPermanentRegressionFiles(errorLog: string): string[] {
+  const clean = (errorLog || '').replace(/\x1b\[[0-9;]*[a-zA-Z]/g, '').replace(/\\/g, '/');
+  const m = clean.match(/src\/features\/[a-zA-Z0-9_-]+\/__tests__\/[^\s:()'"]+\.(?:test|spec)\.[tj]sx?/g) || [];
+  return Array.from(new Set(m.filter((x) => !x.includes('transient_'))));
+}
+export function buildPermanentRegressionContext(errorLog: string, rootDir = process.cwd(), maxChars = 4000): string {
+  const files = extractPermanentRegressionFiles(errorLog).slice(0, 2);
+  if (!files.length) return '';
+  const clean = errorLog.replace(/\x1b\[[0-9;]*[a-zA-Z]/g, '').replace(/\\/g, '/');
+  const per = Math.floor(maxChars / files.length);
+  const parts: string[] = [];
+  for (const rel of files) {
+    const full = path.resolve(rootDir, rel);
+    if (!fs.existsSync(full)) continue;
+    const content = fs.readFileSync(full, 'utf-8');
+    const esc = rel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const lm = clean.match(new RegExp(esc + ':(\\d+)'));
+    const ex = lm ? extractCuratedRange(content, parseInt(lm[1], 10) - 35, parseInt(lm[1], 10) + 35) : content.slice(0, per);
+    parts.push(`--- PERMANENT REGRESSIONSTEST (SKRIVSKYDDAD LAG — ALDRIG TESTBUGG): ${rel} ---\n${ex.slice(0, per)}`);
+  }
+  return parts.join('\n\n').slice(0, maxChars);
+}

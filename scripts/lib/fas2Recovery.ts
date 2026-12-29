@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { execSync } from 'child_process';
-import { selectRelevantRetryFiles, extractErrorSignature, buildRetryAnchor, getRequiredFiles } from './ticketAndAnchor.js';
+import { selectRelevantRetryFiles, extractErrorSignature, buildRetryAnchor, getRequiredFiles, extractPermanentRegressionFiles, buildPermanentRegressionContext } from './ticketAndAnchor.js';
 import { planContextBatches, buildCrashDumpPayload } from './contextBatcher.js';
 import { diagnostiseraRotOrsak } from './channelRunner.js';
 import { runMicroChannel } from './fas1Sweep.js';
@@ -48,14 +48,12 @@ export function shouldEscalateToOuterReversal(state: RecoveryState): boolean {
 }
 
 export function buildDiagnosticSourceContext(
-  pass1: Array<{ path: string; content: string }>,
-  transientTestFile: string,
-  testContent: string,
-  gitDiff?: string
+  pass1: Array<{ path: string; content: string }>, transientTestFile: string, testContent: string, gitDiff?: string, regressionContext?: string
 ): string {
   const src = pass1.map((p) => `--- ${p.path} ---\n${p.content}`).join('\n\n');
   const diffPart = gitDiff?.trim() ? `\n\n--- GIT DIFF (ÄNDRAT I FAS 2) ---\n${gitDiff.trim().slice(0, 3500)}` : '';
-  return `--- ${transientTestFile} (TESTFIL) ---\n${testContent.slice(0, 8000)}${diffPart}\n\n${src}`.trim();
+  const regPart = regressionContext?.trim() ? `\n\n${regressionContext.trim()}` : '';
+  return `--- ${transientTestFile} (TESTFIL) ---\n${testContent.slice(0, 8000)}${regPart}${diffPart}\n\n${src}`.trim();
 }
 
 export function isConfirmedTestBug(diagnosis: string): boolean {
@@ -66,6 +64,7 @@ export async function hanteraTestbuggAteroppning(
   state: RecoveryState, diagnosis: string, errorLog: string,
   reopenFn?: (diagnosis: string, errorLog: string) => Promise<void>
 ): Promise<boolean> {
+  if (extractPermanentRegressionFiles(errorLog).length > 0) return false;
   if (!isConfirmedTestBug(diagnosis)) return false;
   if (!reopenFn || (state.testReopenCount || 0) >= 1) assertNoTestBugOrAbort(diagnosis);
   state.testReopenCount = (state.testReopenCount || 0) + 1;
@@ -208,10 +207,11 @@ export async function hanteraFas2TestFel(
     const testTxt = fs.existsSync(transientTestFile) ? fs.readFileSync(transientTestFile, 'utf-8') : '';
     let domainDiff = '';
     try { domainDiff = execSync(`git diff -- src/features/${targetDomain}`, { encoding: 'utf-8', stdio: 'pipe', cwd: process.cwd() }); } catch (e) { void e; }
-    const diagCtx = buildDiagnosticSourceContext(batch.pass1, transientTestFile, testTxt, domainDiff);
+    const regCtx = buildPermanentRegressionContext(errorLog);
+    const diagCtx = buildDiagnosticSourceContext(batch.pass1, transientTestFile, testTxt, domainDiff, regCtx);
     const diag = await diagnostiseraRotOrsak(ai, modelName, targetDomain, errorLog, diagCtx, systemInstruction);
     if (await hanteraTestbuggAteroppning(state, diag, errorLog, reopenTestPort)) return state;
-    const anchor = buildRetryAnchor(fs.existsSync(transientTestFile) ? fs.readFileSync(transientTestFile, 'utf-8') : '', batch.pass1.map((p) => `--- ${p.path} ---\n${p.content}`).join('\n'), `${errorLog}\n\nDIAGNOS:\n${diag}`);
+    const anchor = buildRetryAnchor(regCtx ? `${testTxt}\n\n${regCtx}` : testTxt, batch.pass1.map((p) => `--- ${p.path} ---\n${p.content}`).join('\n'), `${errorLog}\n\nDIAGNOS:\n${diag}`);
     let outerMutated = false;
     const outerTools = (name: string, args: any): string => {
       const res = executeFas2Tools(name, args);
@@ -232,7 +232,8 @@ export async function hanteraFas2TestFel(
     .filter((f) => fs.existsSync(path.resolve(process.cwd(), f)))
     .map((f) => `--- ${f} ---\n${fs.readFileSync(path.resolve(process.cwd(), f), 'utf-8')}`)
     .join('\n\n');
-  const anchor = buildRetryAnchor(fs.existsSync(transientTestFile) ? fs.readFileSync(transientTestFile, 'utf-8') : '', srcSummary, errorLog);
+  const regIn = buildPermanentRegressionContext(errorLog), tIn = fs.existsSync(transientTestFile) ? fs.readFileSync(transientTestFile, 'utf-8') : '';
+  const anchor = buildRetryAnchor(regIn ? `${tIn}\n\n${regIn}` : tIn, srcSummary, errorLog);
   const guard = createInnerRepairToolGuard(executeFas2Tools, transientTestFile, Boolean(reopenTestPort && (state.testReopenCount || 0) < 1));
   await runMicroChannel(ai, modelName, 'Att vända om', `Laga testfelet (inre försök ${state.innerAttempts}/${MAX_INNER_ATTEMPTS}) med apply_patch.\n${startAnchor.slice(0, 2000)}`, anchor, systemInstruction, codegenTools, guard.tool, {
     requireMutation: true, maxTurns: 5, onMutationCheck: () => guard.isMutated() || guard.isTestBugSuspected(),
