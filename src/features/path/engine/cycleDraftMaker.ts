@@ -16,12 +16,22 @@ export const TvasparsForslagSchema = z.object({
 });
 export type TvasparsForslag = z.infer<typeof TvasparsForslagSchema>;
 
+export const DelBiljettForslagSchema = z.object({
+  biljettId: z.string().min(1),
+  titel: z.string().min(1),
+  malfiler: z.array(z.string().min(1)).min(1),
+  biljettMarkdown: z.string().min(1),
+});
+export type DelBiljettForslag = z.infer<typeof DelBiljettForslagSchema>;
+
 export const MellanCykelUtkastSchema = z.object({
   biljettId: z.string().min(1),
   biljettMarkdown: z.string().min(1),
   rekommenderatVal: UtkastMenyValSchema,
   resonemangForlikas: z.string().min(1),
   tvasparsForslag: z.array(TvasparsForslagSchema).default([]),
+  delBiljetter: z.array(DelBiljettForslagSchema).optional(),
+  ersatterBiljettId: z.string().min(1).optional(),
 });
 export type MellanCykelUtkast = z.infer<typeof MellanCykelUtkastSchema>;
 
@@ -61,6 +71,22 @@ export function truncateContextText(text: string, maxTecken: number): string {
   const suffix = '... [TRUNKERAD]';
   const allowed = Math.max(0, maxTecken - suffix.length);
   return text.substring(0, allowed) + suffix;
+}
+
+export function formateraFilRadFakta(filer: Record<string, string>): string {
+  if (!filer || Object.keys(filer).length === 0) return '';
+  return Object.entries(filer)
+    .map(([filVag, innehall]) => {
+      const rader = innehall === '' ? 0 : innehall.split('\n').length;
+      const isTsx = filVag.toLowerCase().endsWith('.tsx');
+      const tak = isTsx ? 125 : 250;
+      const troskel = isTsx ? 90 : 180;
+      let markering = '';
+      if (rader > tak) markering = ' [ÖVER TAKET]';
+      else if (rader > troskel) markering = ' [NÄRA TAKET]';
+      return `- ${filVag}: ${rader} / ${tak} rader${markering}`;
+    })
+    .join('\n');
 }
 
 export async function byggMellanCykelKontext(
@@ -109,6 +135,8 @@ export async function byggMellanCykelKontext(
   if (sanitized.gitDiff) parts.push(`## Git Diff\n${sanitized.gitDiff}`);
   if (sanitized.ticketsMd) parts.push(`## Tickets\n${sanitized.ticketsMd}`);
   if (sanitized.andradeFiler && Object.keys(sanitized.andradeFiler).length > 0) {
+    const fileRadFakta = formateraFilRadFakta(sanitized.andradeFiler);
+    if (fileRadFakta) parts.push(`## Filrader\n${fileRadFakta}`);
     const fileStr = Object.entries(sanitized.andradeFiler).map(([k, v]) => `### Fil: ${k}\n${v}`).join('\n');
     parts.push(`## Ändrade Filer\n${fileStr}`);
   }
@@ -126,22 +154,16 @@ export async function byggMellanCykelKontext(
 export async function genereraMellanCykelUtkast(adapter: SessionAdapter, kontextText: string): Promise<MellanCykelUtkast> {
   try {
     const resp = await adapter.skicka({
-      thinkingLevel: 'HIGH',
-      userPrompt: kontextText,
+      thinkingLevel: 'HIGH', userPrompt: kontextText,
       instructions: 'Du är en systemarkitekt som tar fram ett Zod-validerat biljettutkast med tvåspårs-förslag baserat på den givna kontexten.',
     });
-    let rawStr = resp.svar.trim();
-    if (!rawStr) {
-      throw new Error('Tomt svar från adapter när utkast skulle genereras');
-    }
-    const match = rawStr.match(/```(?:json)?\s*([\s\S]*?)\s*```/);
-    if (match && match[1]) {
-      rawStr = match[1].trim();
-    }
-    const parsed = JSON.parse(rawStr);
-    return MellanCykelUtkastSchema.parse(parsed);
+    let s = resp.svar.trim();
+    if (!s) throw new Error('Tomt svar fr. adapter');
+    const match = s.match(/```(?:json)?\s*([\s\S]*?)\s*```/);
+    if (match?.[1]) s = match[1].trim();
+    return MellanCykelUtkastSchema.parse(JSON.parse(s));
   } catch (err: any) {
-    throw new Error('Misslyckades att generera eller validera MellanCykelUtkast: ' + (err instanceof Error ? err.message : String(err)));
+    throw new Error('Misslyckades gen/val MellanCykelUtkast: ' + (err?.message || err));
   }
 }
 
@@ -150,12 +172,10 @@ export async function korUtkastMeny(options: {
   prompter: Prompter;
   chattaMedAi?: (fraga: string, utkast: MellanCykelUtkast) => Promise<string>;
   maxChatRundor?: number;
+  onOutput?: (text: string) => void;
 }): Promise<{ beslut: UtkastMenyVal; utkast: MellanCykelUtkast; chatHistorik: Array<{ fraga: string; svar: string }> }> {
-  try {
-    MellanCykelUtkastSchema.parse(options.utkast);
-  } catch (err: any) {
-    throw new Error('Ogiltigt utkast i korUtkastMeny: ' + err.message);
-  }
+  try { MellanCykelUtkastSchema.parse(options.utkast); }
+  catch (err: any) { throw new Error('Ogiltigt utkast: ' + err.message); }
 
   const rec = options.utkast.rekommenderatVal;
   const r1 = `[1] Spara & kör direkt${rec === 'spara_och_kor' ? ' (rekommenderat)' : ''}`;
@@ -164,10 +184,20 @@ export async function korUtkastMeny(options: {
   const r4 = `[Valfri text] Chatta med AI:n`;
 
   let foreslagStr = '';
-  if (options.utkast.tvasparsForslag && options.utkast.tvasparsForslag.length > 0) {
-    foreslagStr = '\n\nTvåspårsförslag:\n' + options.utkast.tvasparsForslag.map(f =>
-      `- ${f.rubrik} (Spår: ${f.spar}): Nytta nu: ${f.nyttaNu}. Pris att göra: ${f.prisAttGora}. Pris att avstå: ${f.prisAttAvsta}.`
+  if (options.utkast.tvasparsForslag?.length) {
+    foreslagStr += '\n\nTvåspårsförslag:\n' + options.utkast.tvasparsForslag.map(f =>
+      `- ${f.rubrik} (${f.spar}): Nytta nu: ${f.nyttaNu}. Pris att göra: ${f.prisAttGora}. Pris att avstå: ${f.prisAttAvsta}.`
     ).join('\n');
+  }
+  if (options.utkast.ersatterBiljettId) {
+    foreslagStr += `\n\nErsätter (SUPERSEDED): ${options.utkast.ersatterBiljettId}`;
+  }
+  if (options.utkast.delBiljetter?.length) {
+    foreslagStr += '\n\nKlyvningsförslag:\n' + options.utkast.delBiljetter.flatMap(d => [
+      `- ID: ${d.biljettId}, Titel: ${d.titel}`,
+      `  Målfiler: ${d.malfiler.join(', ')}`,
+      `  Markdown: ${d.biljettMarkdown.slice(0, 50)}...`
+    ]).join('\n');
   }
 
   const basMenyText = `MellanCykelUtkast (ID: ${options.utkast.biljettId})\nResonemang (Förlikas): ${options.utkast.resonemangForlikas}${foreslagStr}\n\nVälj handling:\n${r1}\n${r2}\n${r3}\n${r4}`;
@@ -177,9 +207,10 @@ export async function korUtkastMeny(options: {
   let chattRundor = 0;
   const maxRundor = options.maxChatRundor ?? 5;
   const chatHistorik: Array<{ fraga: string; svar: string }> = [];
+  const out = options.onOutput || console.log;
 
   while (true) {
-    console.log(nuvarandeFraga);
+    out(nuvarandeFraga);
     const svar = await options.prompter(nuvarandeFraga);
     const tolk = tolkaUtkastMenyVal(svar);
 

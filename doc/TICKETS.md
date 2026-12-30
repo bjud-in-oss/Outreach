@@ -100,7 +100,7 @@
 - [ ] **TCK-MAINT-002** (READY): Tillfredsställ Gate 2c i bidiLiveRunner.ts -> Se `doc/.TICKETS/TCK-MAINT-002.md`
 - [ ] **TCK-TEST-001** (READY): Verifiera v10.4 Livscykeln -> Se `doc/.TICKETS/TCK-TEST-001.md`
 - [ ] **TCK-082H5A** (READY): Kontrollerad MODULÄR_EXPANSION med anti-kringgående i constructionInspector.ts -> Se `doc/.TICKETS/TCK-082H5A.md`
-- [ ] **TCK-082H4** (READY): Mekaniska filradsfakta, klyvningsförslag och onOutput i cycleDraftMaker.ts -> Se `doc/.TICKETS/TCK-082H4.md`
+- [x] **TCK-082H4** (VERIFIED): Mekaniska filradsfakta, klyvningsförslag och onOutput i cycleDraftMaker.ts -> Se `doc/.TICKETS/TCK-082H4.md`
 - [x] **TCK-082H3** (VERIFIED): Parentesbalanserade flerradiga exportsignaturer i ticketParser.ts -> Se `doc/.TICKETS/TCK-082H3.md`
 - [x] **TCK-082H2** (VERIFIED): ElementAccessExpression-skydd & AST-baserad extractTestFixtureFacts -> Se `doc/.TICKETS/TCK-082H2.md`
 - [x] **TCK-082H1** (VERIFIED): Paritetspolering av 5-Varför-tratt, klausulvis TESTBUGG-vakt & FELLOGG-budget i outerReconciliation.ts -> Se `doc/.TICKETS/TCK-082H1.md`
