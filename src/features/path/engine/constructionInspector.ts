@@ -4,7 +4,14 @@ import { findGlobalMutationLines } from './preFailFirstReview';
 
 export type ConstructionViolationRule = 'EMPTY_CATCH' | 'FORBIDDEN_IMPORT' | 'FSD_BOUNDARY' | 'LINE_LIMIT' | 'SCOPE_VIOLATION' | 'TYPE_CHEAT' | 'GLOBAL_MUTATION';
 export interface ConstructionViolation { file: string; rule: ConstructionViolationRule; message: string; line?: number; }
-export interface ConstructionInspectOptions { isMaint?: boolean; targetFiles?: string[]; allowedFiles?: string[]; previousFiles?: Record<string, string>; }
+export interface ConstructionInspectOptions {
+  isMaint?: boolean;
+  targetFiles?: string[];
+  allowedFiles?: string[];
+  previousFiles?: Record<string, string>;
+  allowModularExpansion?: boolean;
+  activeDomain?: string;
+}
 export interface ConstructionInspectResult { godkand: boolean; violations: ConstructionViolation[]; felmeddelande?: string; }
 
 function getScriptKind(f: string): ts.ScriptKind {
@@ -105,6 +112,14 @@ function checkImport(importPath: string, node: ts.Node, sf: ts.SourceFile, normF
   }
 }
 
+function getImportPath(node: ts.Node): [string, ts.Node] | null {
+  if (ts.isImportDeclaration(node) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) return [node.moduleSpecifier.text, node.moduleSpecifier];
+  if (ts.isExportDeclaration(node) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) return [node.moduleSpecifier.text, node.moduleSpecifier];
+  if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference) && ts.isStringLiteral(node.moduleReference.expression)) return [node.moduleReference.expression.text, node.moduleReference.expression];
+  if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword && node.arguments.length > 0 && ts.isStringLiteral(node.arguments[0])) return [(node.arguments[0] as ts.StringLiteral).text, node.arguments[0]];
+  return null;
+}
+
 function inspectAST(node: ts.Node, sf: ts.SourceFile, normFile: string, dom: string | null, violations: ConstructionViolation[]) {
   if (ts.isCatchClause(node) && node.block.statements.length === 0) {
     const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
@@ -112,29 +127,66 @@ function inspectAST(node: ts.Node, sf: ts.SourceFile, normFile: string, dom: str
   }
 
   if (dom !== null) {
-    let importPath: string | null = null;
-    let importNode: ts.Node | null = null;
-
-    if (ts.isImportDeclaration(node) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
-      importPath = node.moduleSpecifier.text; importNode = node.moduleSpecifier;
-    } else if (ts.isExportDeclaration(node) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
-      importPath = node.moduleSpecifier.text; importNode = node.moduleSpecifier;
-    } else if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference) && ts.isStringLiteral(node.moduleReference.expression)) {
-      importPath = node.moduleReference.expression.text; importNode = node.moduleReference.expression;
-    } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword && node.arguments.length > 0 && ts.isStringLiteral(node.arguments[0])) {
-      importPath = (node.arguments[0] as ts.StringLiteral).text; importNode = node.arguments[0];
-    }
-
-    if (importPath !== null && importNode !== null) {
-      checkImport(importPath, importNode, sf, normFile, dom, violations);
-    }
+    const imp = getImportPath(node);
+    if (imp) checkImport(imp[0], imp[1], sf, normFile, dom, violations);
   }
   ts.forEachChild(node, (c) => inspectAST(c, sf, normFile, dom, violations));
+}
+
+function hasLinePressure(options?: ConstructionInspectOptions, allowedSet?: Set<string>, previousFilesMap?: Map<string, string>): boolean {
+  if (options?.allowModularExpansion !== true || options?.isMaint) return false;
+  if (!options.activeDomain || options.activeDomain.trim() === '') return false;
+  if (!allowedSet || !options.previousFiles || !previousFilesMap) return false;
+
+  for (const allowedFile of allowedSet) {
+    const prevContent = previousFilesMap.get(allowedFile);
+    if (!prevContent) continue;
+    const lines = prevContent.split('\n').length;
+    if ((allowedFile.endsWith('.tsx') && lines > 90) || (!allowedFile.endsWith('.tsx') && lines > 180)) return true;
+  }
+  return false;
+}
+
+function isValidNewHelpFile(normFile: string, options?: ConstructionInspectOptions, previousFilesMap?: Map<string, string>): boolean {
+  if (isTestFile(normFile)) return false;
+  if (!options?.activeDomain || !normFile.startsWith(`src/features/${options.activeDomain}/`)) return false;
+  if (!/\.[jt]sx?$/i.test(normFile)) return false;
+  return !(previousFilesMap && previousFilesMap.has(normFile));
+}
+
+function checkTypeAndMutationIssues(normFile: string, content: string, previousFilesMap: Map<string, string>, violations: ConstructionViolation[]) {
+  const cheatIssues = findTypeCheatIssues(content, normFile);
+  const prevContent = previousFilesMap.get(normFile);
+  if (prevContent !== undefined) {
+    const prevCount = findTypeCheatIssues(prevContent, normFile).length;
+    if (cheatIssues.length > prevCount) {
+      violations.push({ file: normFile, rule: 'TYPE_CHEAT', message: `New TYPE_CHEAT violations added: ${cheatIssues.length - prevCount}.`, line: cheatIssues[cheatIssues.length - 1].line });
+    }
+  } else {
+    cheatIssues.forEach((i) => violations.push({ file: normFile, rule: 'TYPE_CHEAT', message: i.message, line: i.line }));
+  }
+
+  const mutationLines = findGlobalMutationLines(content, normFile);
+  if (prevContent !== undefined) {
+    const prevCount = findGlobalMutationLines(prevContent, normFile).length;
+    for (let i = prevCount; i < mutationLines.length; i++) {
+      violations.push({ file: normFile, rule: 'GLOBAL_MUTATION', message: 'Global mutation detected.', line: mutationLines[i] });
+    }
+  } else {
+    mutationLines.forEach((line) => violations.push({ file: normFile, rule: 'GLOBAL_MUTATION', message: 'Global mutation detected.', line }));
+  }
 }
 
 export function inspectConstructionFiles(files: Record<string, string>, options?: ConstructionInspectOptions): ConstructionInspectResult {
   const targetSet = options?.targetFiles ? new Set(options.targetFiles.map((f) => normalizeVirtualPath(f))) : null;
   const allowedSet = options?.allowedFiles ? new Set(options.allowedFiles.map((f) => normalizeVirtualPath(f))) : null;
+  const previousFilesMap = new Map<string, string>();
+  if (options?.previousFiles) {
+    for (const [k, v] of Object.entries(options.previousFiles)) {
+      previousFilesMap.set(normalizeVirtualPath(k), v);
+    }
+  }
+  const linePressure = hasLinePressure(options, allowedSet, previousFilesMap);
   const violations: ConstructionViolation[] = [];
 
   for (const [rawPath, content] of Object.entries(files)) {
@@ -144,7 +196,8 @@ export function inspectConstructionFiles(files: Record<string, string>, options?
     if (allowedSet && !allowedSet.has(normFile)) {
       const isMaint = Boolean(options?.isMaint);
       const isBarrel = /^src\/features\/[^/]+\/index\.ts$/.test(normFile);
-      if (isMaint || !isBarrel) {
+      const validHelp = linePressure && isValidNewHelpFile(normFile, options, previousFilesMap);
+      if (isMaint || (!isBarrel && !validHelp)) {
         violations.push({ file: normFile, rule: 'SCOPE_VIOLATION', message: `Not allowed: ${normFile}.` });
       }
     }
@@ -153,65 +206,15 @@ export function inspectConstructionFiles(files: Record<string, string>, options?
     if (isTestFile(normFile)) {
       if (lineCount > 350) violations.push({ file: normFile, rule: 'LINE_LIMIT', message: `Test line limit exceeded: ${lineCount}.` });
     } else if (/\.[jt]sx?$/i.test(normFile)) {
-      if (normFile.startsWith('src/') && normFile.endsWith('.tsx')) {
-        if (lineCount > 125) violations.push({ file: normFile, rule: 'LINE_LIMIT', message: `TSX line limit exceeded: ${lineCount}.` });
-      } else {
-        if (lineCount > 250) violations.push({ file: normFile, rule: 'LINE_LIMIT', message: `Prod line limit exceeded: ${lineCount}.` });
-      }
+      const limit = normFile.startsWith('src/') && normFile.endsWith('.tsx') ? 125 : 250;
+      if (lineCount > limit) violations.push({ file: normFile, rule: 'LINE_LIMIT', message: `${normFile.endsWith('.tsx') ? 'TSX' : 'Prod'} line limit exceeded: ${lineCount}.` });
     }
 
     if (/\.[jt]sx?$/i.test(normFile) && !isTestFile(normFile)) {
       const sf = ts.createSourceFile(normFile, content, ts.ScriptTarget.ES2022, true, getScriptKind(normFile));
       const domMatch = normFile.match(/^src\/features\/([^/]+)\//);
       inspectAST(sf, sf, normFile, domMatch ? domMatch[1] : null, violations);
-
-      const cheatIssues = findTypeCheatIssues(content, normFile);
-      if (options?.previousFiles && normFile in options.previousFiles) {
-        const prevContent = options.previousFiles[normFile];
-        const prevCount = findTypeCheatIssues(prevContent, normFile).length;
-        if (cheatIssues.length > prevCount) {
-          violations.push({
-            file: normFile,
-            rule: 'TYPE_CHEAT',
-            message: `New TYPE_CHEAT violations added: ${cheatIssues.length - prevCount}.`,
-            line: cheatIssues[cheatIssues.length - 1].line
-          });
-        }
-      } else {
-        for (const issue of cheatIssues) {
-          violations.push({
-            file: normFile,
-            rule: 'TYPE_CHEAT',
-            message: issue.message,
-            line: issue.line
-          });
-        }
-      }
-
-      const mutationLines = findGlobalMutationLines(content, normFile);
-      if (options?.previousFiles && normFile in options.previousFiles) {
-        const prevContent = options.previousFiles[normFile];
-        const prevMutationLines = findGlobalMutationLines(prevContent, normFile);
-        if (mutationLines.length > prevMutationLines.length) {
-          for (let i = prevMutationLines.length; i < mutationLines.length; i++) {
-            violations.push({
-              file: normFile,
-              rule: 'GLOBAL_MUTATION',
-              message: 'Global mutation detected.',
-              line: mutationLines[i]
-            });
-          }
-        }
-      } else {
-        for (const line of mutationLines) {
-          violations.push({
-            file: normFile,
-            rule: 'GLOBAL_MUTATION',
-            message: 'Global mutation detected.',
-            line
-          });
-        }
-      }
+      checkTypeAndMutationIssues(normFile, content, previousFilesMap, violations);
     }
   }
 
