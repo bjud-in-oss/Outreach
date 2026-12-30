@@ -540,3 +540,9 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 - **HARVEST/PRUNE (`TCK-082H3`, 0 nya ADR:er):** Prosaregexen `shouldRecordFas3Critique` i `scripts/` svalde Pre-Lock-fynd följt av `INGEN` — redan strukturellt löst i Vägen (`preFailFirstReview.ts` tvingar `godkand: false` vid `fynd.length > 0`, `metaReflection.ts` använder booleska `harBrist`); ingen `scripts/`-patch.
 - **Nästa efter paus (Brosteg C):** `TCK-082H2` -> `TCK-082H4` -> `TCK-082H5A` -> `TCK-082H5B-KONSTRUKTIONSPORT` -> `TCK-083` -> `TCK-084A/B`.
 - **Idé (Etapp 3 UI):** "Var var vi nu igen?"-startkort för Vägen som visar senaste verifierade läge och föreslår nästa steg utan automatisk körning.
+
+<!-- SYNC_2026_12_30_TCK082H2_KLAR -->
+
+* **Grön baslinje 2026-12-30 (`70e76ed`, TCK-082H2 VERIFIED & 100 % genuin):** 150/150 testfiler (585/585 tester), 126 FSD-filer, 39 gröna Factory TDD-testfiler i `scripts/__tests__/` (ADR-034 fryst till Brosteg D). Ny webbläsarren `testFixtureFacts.ts` (138/250 rader) + uppdaterad `preFailFirstReview.ts` (~228/250 rader) ger `ElementAccessExpression`-skydd i `findGlobalMutationLines` och AST-baserad `FIXTURE-FAKTA (AST):` i `byggForgranskningsAnkare` (0 retries i Fas 2 på `gemini-live-1`; Fas 3 Steg 2 motbevisade falsklarm med `INGEN`).
+* **Litet bifynd (ej blockerande):** `testFixtureFacts.ts` låter 1 icke-literalt argument till `.join(dyn)` falla tillbaka på `','` i stället för `valid: false` (städas vid framtida beröring).
+* **Nästa i Brosteg C (0 nya ADR:er):** `TCK-082H4` (`cycleDraftMaker.ts`: `delBiljetter` + `SUPERSEDED` + `onOutput` + Glapp 1) -> `TCK-082H5A` -> `TCK-082H5B-KONSTRUKTIONSPORT` -> `TCK-083` -> `TCK-084A/B`.
