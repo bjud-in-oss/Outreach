@@ -1,6 +1,14 @@
 import ts from 'typescript';
 import { z } from 'zod';
 import type { SessionAdapter } from '../model/types';
+import { extractTestFixtureFacts, formatTestFixtureFacts } from './testFixtureFacts';
+
+export type { TestFixtureFact } from './testFixtureFacts';
+export {
+  TestFixtureFactSchema,
+  extractTestFixtureFacts,
+  formatTestFixtureFacts,
+} from './testFixtureFacts';
 
 export const PreFailFirstIssueKindSchema = z.enum([
   'LOGISK_MOTSAGELSE',
@@ -86,10 +94,13 @@ function isMutationRoot(node: ts.Expression): boolean {
     const name = node.text;
     return name === 'console' || name === 'window' || name === 'global' || name === 'globalThis';
   }
-  if (ts.isPropertyAccessExpression(node)) {
-    return isMutationRoot(node.expression);
-  }
-  if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isTypeAssertionExpression(node)) {
+  if (
+    ts.isPropertyAccessExpression(node) ||
+    ts.isElementAccessExpression(node) ||
+    ts.isParenthesizedExpression(node) ||
+    ts.isAsExpression(node) ||
+    ts.isTypeAssertionExpression(node)
+  ) {
     return isMutationRoot(node.expression);
   }
   return false;
@@ -100,24 +111,19 @@ export function findGlobalMutationLines(testKod: string, filePath = 'virtual.tes
   const mutLines: number[] = [];
 
   function visit(node: ts.Node) {
-    if (ts.isBinaryExpression(node)) {
-      if (node.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
-        if (isMutationRoot(node.left)) {
+    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken && isMutationRoot(node.left)) {
+      const line = getStartLine(node, sourceFile);
+      if (!mutLines.includes(line)) mutLines.push(line);
+    } else if (ts.isCallExpression(node)) {
+      const expr = node.expression;
+      if ((ts.isPropertyAccessExpression(expr) || ts.isElementAccessExpression(expr)) && node.arguments.length > 0 && isMutationRoot(node.arguments[0])) {
+        const objText = expr.expression.getText(sourceFile).replace(/^(window|globalThis)\./, '');
+        const propName = ts.isPropertyAccessExpression(expr)
+          ? expr.name.text
+          : (ts.isStringLiteral(expr.argumentExpression) ? expr.argumentExpression.text : '');
+        if (objText === 'Object' && (propName === 'assign' || propName === 'defineProperty' || propName === 'defineProperties')) {
           const line = getStartLine(node, sourceFile);
           if (!mutLines.includes(line)) mutLines.push(line);
-        }
-      }
-    } else if (ts.isCallExpression(node)) {
-      if (ts.isPropertyAccessExpression(node.expression)) {
-        const obj = node.expression.expression;
-        const prop = node.expression.name.text;
-        if (obj.getText(sourceFile) === 'Object') {
-          if (prop === 'assign' || prop === 'defineProperty' || prop === 'defineProperties') {
-            if (node.arguments.length > 0 && isMutationRoot(node.arguments[0])) {
-              const line = getStartLine(node, sourceFile);
-              if (!mutLines.includes(line)) mutLines.push(line);
-            }
-          }
         }
       }
     }
@@ -148,14 +154,14 @@ export function byggForgranskningsAnkare(params: {
     traktat = traktat.slice(0, maxTecken) + '\n... [KONTRAKT TRUNKERAT VID MAXGRÄNS]';
   }
 
-  const rader = params.testKod.split('\n');
-  const numreradKod = rader
-    .map((rad, idx) => `${idx + 1}. ${rad}`)
-    .join('\n');
-
+  const numreradKod = params.testKod.split('\n').map((rad, idx) => `${idx + 1}. ${rad}`).join('\n');
   const tsErrBlock = params.tsFel && params.tsFel.length > 0
     ? `\n\nBEFINTLIGA TS-FEL I KÖRTID:\n${params.tsFel.join('\n')}`
     : '\n\nINGA AKTIVA TS-FEL DETEKTERADE.';
+
+  const facts = extractTestFixtureFacts(params.testKod, params.testFilVag);
+  const formattedFacts = formatTestFixtureFacts(facts);
+  const fixtureBlock = formattedFacts.trim() !== '' ? `\n\nFIXTURE-FAKTA (AST):\n${formattedFacts}` : '';
 
   const malFilerBlock = params.befintligaMalfiler && Object.keys(params.befintligaMalfiler).length > 0
     ? `\n\nBEFINTLIGA MÅLFILER (SKRIVSKYDDAD REFERENS):\n` + Object.entries(params.befintligaMalfiler).map(([vag, innehall]) => {
@@ -167,7 +173,7 @@ export function byggForgranskningsAnkare(params: {
   return `=== FÖRGRANSKNINGSANKARE ===
 KONTRAKTSTEXT:
 ${traktat}
-${malFilerBlock}${tsErrBlock}
+${malFilerBlock}${tsErrBlock}${fixtureBlock}
 
 EXAKT KODSTRÖM FÖR TESTFIL (${params.testFilVag}):
 ${numreradKod}
