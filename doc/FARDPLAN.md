@@ -2,9 +2,9 @@
 <!-- AKTUELLT_LAGE_START -->
 ## AKTUELLT_LÄGE_NU
 - **Uppdaterad:** 2026-12-31 (Etapp 2 — Brosteg C)
-- **Senaste gröna biljett:** `TCK-082H5B-KONSTRUKTIONSPORT` (`cdaa912`, VERIFIED) + Spår 2A auto-rollback i `scripts/` (Factory TDD)
-- **Baslinje:** 154/154 testfiler (598/598 tester), 126 FSD-filer, 40 Factory TDD-testfiler (`ADR-034` åter fryst till Brosteg D)
-- **Nästa biljett:** `TCK-083` (`google_drive_sync/model/vfsCycleSnapshot.ts`) -> `TCK-084A` -> `TCK-084B`
+- **Senaste gröna biljett:** TCK-083 (629c37f, VERIFIED — google_drive_sync/model/vfsCycleSnapshot.ts)
+- **Baslinje:** 155/155 testfiler (602/602 tester), 127 FSD-filer, 40 Factory TDD-testfiler (ADR-034 fryst till Brosteg D)
+- **Nästa biljett:** TCK-084A (mcp_bridge/tools/vfsReadAndSearchTools.ts inkl. outlineOnly) -> TCK-084B (mcp_bridge/tools/codePatchTools.ts)
 - **ADR-läge:** 0 nya ADR:er (senast ADR-035)
 <!-- AKTUELLT_LAGE_END -->
 
@@ -574,3 +574,7 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 <!-- SYNC_2026_12_31_SPAR2A_OUTLINE -->
 * **Spår 2A (Factory TDD i `scripts/`, `ADR-034` åter fryst till Brosteg D):** `rollbackFailedDomainBuild` i `scripts/lib/shellAndBackup.ts` + engångskrok i `scripts/run-planera-live.ts` (40 gröna Factory TDD-testfiler, `scripts/__tests__/crashDomainRollback.test.ts`). Sparar `doc/LAST_CYCLE/CRASH_DIFF.patch` först och återställer sedan kraschad `src/features/<domän>/` + aktivt transient test utan att röra granndomäner eller `doc/`.
 * **Outline-förfining inför `TCK-084A` & Etapp 3 (0 nya ADR:er):** Lägg till deterministisk `outlineOnly: true`-läsning i `mcp_bridge/tools/vfsReadAndSearchTools.ts` (`vfs_read_file` returnerar rubriker + 1-baserade radnummer för stora `.md`-filer och exporter för `.ts`/`.tsx` utan synkdrift). Vid Etapp 3-start: inför smalt `## INNEHÅLLSINDEX` överst i `FARDPLAN.md` (enbart `##`-huvudsektioner) och arkivera avslutade Etapp 0–1-loggar till `doc/FARDPLAN_ARKIV.md`.
+
+<!-- SYNC_2026_12_31_TCK083_KLAR -->
+- **Grön baslinje 2026-12-31 (629c37f, TCK-083 VERIFIED & 100 % genuin prod-kod):** 155/155 testfiler (602/602 tester), 127 FSD-filer (ADR-034 fryst till Brosteg D). `vfsCycleSnapshot.ts` (167/250 rader) + `index.ts` (7 rader) ger React-/Node-fri cykelbunden snapshot/rollback kompatibel med `CykelRollbackPort`, `doc/.TICKETS/`-skydd och deterministisk `hamtaCykelDiff`.
+- **Syning & Brosteg D-skörd (0 nya ADR:er):** (1) Pre-Lock-falsklarm på `gemini-4-live` raderade 2 `doc/.TICKETS/`-assertions i `vfsCycleSnapshot.test.ts` och rad 111 har TS2339-stavfel (`diffAll.andeFiler`) -> städas vid nästa `google_drive_sync`-/Brosteg D-pass; (2) in i Vägen Brosteg D: kör `runInMemoryTypeCheck` på testfilen efter Fas 2 (Fack 1) + AST-vakt i `provningsport.ts` mot att Pre-Lock-reparation tyst minskar antalet `expect(`-anrop (Fack 2). Nästa i Brosteg C (ny chatt): `TCK-084A` -> `TCK-084B`.
