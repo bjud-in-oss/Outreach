@@ -30,7 +30,7 @@ Behåll `export type KonstruktionsportOptions = z.infer<typeof Konstruktionsport
 ### 2. Koppling i `konstruktionsport.ts`
 `export function skapaKonstruktionsport(options: KonstruktionsportOptions): Port` validerar synkront med `KonstruktionsportOptionsSchema.parse(options)` och returnerar en asynkron port `(kontext: PathContext) => Promise<PortResult>`.
 - När `options.virtualFiles` finns:
-  - Om `options.allowModularExpansion === true && !options.isMaint && options.previousFiles && options.targetFiles && options.targetFiles.length > 0`, bygg `effectiveTargetFiles` som unionen av `options.targetFiles` och alla filvägar i `options.virtualFiles` vars normaliserade väg (via `normalizeVirtualPath`) saknas bland normaliserade nycklar i `options.previousFiles` och inte är en testfil (`/(^|\/)__tests__\/|\.(test|spec|legacy)\.[tj]sx?$/i`). Annars är `effectiveTargetFiles = options.targetFiles`.
+  - Om `options.allowModularExpansion === true && options.previousFiles && options.targetFiles && options.targetFiles.length > 0`, bygg `effectiveTargetFiles` som unionen av `options.targetFiles` och alla filvägar i `options.virtualFiles` vars normaliserade väg (via `normalizeVirtualPath`) saknas bland normaliserade nycklar i `options.previousFiles` och inte är en testfil (`/(^|\/)__tests__\/|\.(test|spec|legacy)\.[tj]sx?$/i`). Annars är `effectiveTargetFiles = options.targetFiles`.
   - Anropa `inspectConstructionFiles(options.virtualFiles, { isMaint: options.isMaint, targetFiles: effectiveTargetFiles, allowedFiles: options.allowedFiles, previousFiles: options.previousFiles, allowModularExpansion: options.allowModularExpansion, activeDomain: options.activeDomain })`.
   - Anropa `filterTypeCheckTargetFiles(options.virtualFiles, effectiveTargetFiles)` för `runInMemoryTypeCheck`.
 - Felmappning: `SCOPE_VIOLATION` -> `omvandelseKrav: 'ÅTGÄRDA_OMFÅNG'`, `LINE_LIMIT` -> `omvandelseKrav: 'MODULÄR_EXPANSION'`, övriga AST-regler (`EMPTY_CATCH`, `FORBIDDEN_IMPORT`, `FSD_BOUNDARY`, `TYPE_CHEAT`, `GLOBAL_MUTATION`) -> `omvandelseKrav: 'ÅTGÄRDA_KONSTRUKTION'`, typfel från `runInMemoryTypeCheck` -> `omvandelseKrav: 'ÅTGÄRDA_TYPFEL'` med `[TS<kod>]` i `orsak`.
@@ -39,6 +39,8 @@ Behåll `export type KonstruktionsportOptions = z.infer<typeof Konstruktionsport
 - Importera `KonstruktionsportOptionsSchema` och `skapaKonstruktionsport` direkt från respektive bladfil.
 - Använd `await port({})` på returnerade portar. Vid synkront kast-test, skriv `expect(() => skapaKonstruktionsport(bad as never)).toThrow()`.
 - Passera ogiltiga värden till `KonstruktionsportOptionsSchema.safeParse(bad as unknown)` (aldrig `as any` i testkoden).
+- `runInMemoryTypeCheck` kör med `noLib: true`: använd enbart ren primitiv TypeScript utan globaler (aldrig `console`, `JSON`, `Error`, `Array` eller upprepade `const a = 1;`) i virtuella TS-filer som ska vara typkorrekta (t.ex. kommentarsrader via `Array.from({ length: 190 }, (_, i) => '// rad ' + i).join('\n') + '\nexport const mainVal = 1;'` och `'export const legacy = (1 as unknown) as any;\n'` för historiskt typtvång).
+- I alla positiva fall (`oppnad: true`), assertera alltid `expect(res.orsak).toBeUndefined()` före `expect(res.oppnad).toBe(true)` så att eventuella portorsaker syns direkt i testloggen.
 - Bygg virtuella domänvägar som rena strängar med prefixet `'src' + '/features/<domän>/engine/<fil>.ts'` (för två oberoende domäner `alpha` och `beta`) och lägg felkod (t.ex. tomt catch-block, any-cast, global tilldelning) inuti strängliteraler i `virtualFiles` och `previousFiles`.
 
 **Mekanisk Acceptans:**
