@@ -2,9 +2,9 @@
 <!-- AKTUELLT_LAGE_START -->
 ## AKTUELLT_LÄGE_NU
 - **Uppdaterad:** 2026-12-31 (Etapp 2 — Brosteg C)
-- **Senaste gröna biljett:** `TCK-082H5A` (VERIFIED & 100 % genuin)
-- **Baslinje:** 152/152 testfiler (592/592 tester), 126 FSD-filer, 39 Factory TDD-testfiler (`ADR-034` fryst till Brosteg D)
-- **Nästa biljett:** `TCK-082H5B-KONSTRUKTIONSPORT` (`pathSchema.ts` + `konstruktionsport.ts`) -> `TCK-083` -> `TCK-084A/B`
+- **Senaste gröna biljett:** `TCK-082H5B-KONSTRUKTIONSPORT` (`cdaa912`, VERIFIED & 100 % genuin — Glapp 1 i Brosteg C klart)
+- **Baslinje:** 153/153 testfiler (596/596 tester), 126 FSD-filer, 39 Factory TDD-testfiler (`ADR-034` fryst till Brosteg D)
+- **Nästa biljett:** `TCK-083` (`google_drive_sync/model/vfsCycleSnapshot.ts`) -> `TCK-084A` -> `TCK-084B`
 - **ADR-läge:** 0 nya ADR:er (senast ADR-035)
 <!-- AKTUELLT_LAGE_END -->
 
@@ -567,3 +567,6 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 
 <!-- SYNC_2026_12_31_HARVEST_H5B -->
 * **HARVEST/PRUNE 2026-12-31 (TCK-082H5B försök 1, 0 nya ADR:er, Spår 2 scripts/ fryst):** `STAGNATION_ABORT` orsakades av `noLib: true`-testbugg (`console`/`JSON`/`const a`×190) + blind `oppnad: true`-assertion + `!options.isMaint` i biljetten. **In i Brosteg D (`pathOrchestrator.ts`):** kör `vfsRollback.aterstallSnapshot(cycleId)` även vid terminala muteringsfel (`yttreForsok >= maxOmvandelse`, `DÖDLÄGE_ADR_019`, `MAX_PROVNINGSPORT_ATEROPPNINGAR`) medan `AVBRYT`/`OGILTIG_PORT` fortsatt snabbstoppar utan rollback (negativt Factory TDD-test). **+1** på `TS6133` i `provningsport.ts` (Fack 1) och Glapp 4.
+
+<!-- SYNC_2026_12_31_TCK082H5B_KLAR -->
+* **Grön baslinje 2026-12-31 (`cdaa912`, `TCK-082H5B-KONSTRUKTIONSPORT` VERIFIED & 100 % genuin):** 153/153 testfiler (596/596 tester), 126 FSD-filer, 39 gröna Factory TDD-testfiler i `scripts/__tests__/` (`ADR-034` fryst till Brosteg D). `pathSchema.ts` (190/250 rader) och `konstruktionsport.ts` (141/250 rader) slutkopplar Glapp 1 (`previousFiles`, `allowModularExpansion`, `activeDomain`, dynamisk `effectiveTargetFiles`-union) med 0 retries i Fas 2 på `gemini-live-1` och `INGEN` i både Pre-Lock och Fas 3. Nästa i Brosteg C (ny chatt): `TCK-083` (`vfsCycleSnapshot.ts`) -> `TCK-084A/B` (`mcp_bridge`).
