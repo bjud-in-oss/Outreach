@@ -2,8 +2,8 @@
 <!-- AKTUELLT_LAGE_START -->
 ## AKTUELLT_LÄGE_NU
 - **Uppdaterad:** 2026-12-31 (Etapp 2 — Brosteg C)
-- **Senaste gröna biljett:** TCK-083B (6148b06, VERIFIED — google_drive_sync/model/vfsCycleSnapshot.ts) + post-Fas 2 test-typkoll & Pre-Lock assertion-skydd i scripts/ (Factory TDD)
-- **Baslinje:** 156/156 testfiler (605/605 tester), 127 FSD-filer, 41 Factory TDD-testfiler (ADR-034 fryst till Brosteg D)
+- **Senaste gröna biljett:** TCK-083B (6148b06, VERIFIED — google_drive_sync/model/vfsCycleSnapshot.ts) + Spår 2 Factory TDD (post-Fas 2 test-typkoll, Pre-Lock assertion-skydd & Gate 3a NO_OP_ASSERTION)
+- **Baslinje:** 157/157 testfiler (608/608 tester), 127 FSD-filer, 42 Factory TDD-testfiler (ADR-034 fryst till Brosteg D)
 - **Nästa biljett:** TCK-084A (mcp_bridge/tools/vfsReadAndSearchTools.ts inkl. outlineOnly) -> TCK-084B (mcp_bridge/tools/codePatchTools.ts)
 - **ADR-läge:** 0 nya ADR:er (senast ADR-035)
 <!-- AKTUELLT_LAGE_END -->
@@ -580,6 +580,6 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 - **Syning & Brosteg D-skörd (0 nya ADR:er):** (1) Pre-Lock-falsklarm på `gemini-4-live` raderade 2 `doc/.TICKETS/`-assertions i `vfsCycleSnapshot.test.ts` och rad 111 har TS2339-stavfel (`diffAll.andeFiler`) -> städas vid nästa `google_drive_sync`-/Brosteg D-pass; (2) in i Vägen Brosteg D: kör `runInMemoryTypeCheck` på testfilen efter Fas 2 (Fack 1) + AST-vakt i `provningsport.ts` mot att Pre-Lock-reparation tyst minskar antalet `expect(`-anrop (Fack 2). Nästa i Brosteg C (ny chatt): `TCK-084A` -> `TCK-084B`.
 
 <!-- SYNC_2026_12_31_TCK083B_KLAR -->
-- **Grön baslinje 2026-12-31 (6148b06, TCK-083B VERIFIED & 100 % ren prod-kod):** 156/156 testfiler (605/605 tester efter Skördad Legacy-radering av gamla `vfsCycleSnapshot.test.ts`), 127 FSD-filer, 41 Factory TDD-testfiler (ADR-034 åter fryst till Brosteg D). `vfsCycleSnapshot.ts` (166/250 rader) håller nu enbart aktiv `activeSnapshot` i RAM, filtrerar `.tsx`/`.jsx`-tester i `hamtaCykelDiff` och sorterar locale-oberoende via UTF-16 (0 retries i Fas 2, `INGEN` i Pre-Lock & Fas 3).
-- **Spår 2 Factory TDD klara (72bd07e):** `postFas2AndPreLockGuards.test.ts` (post-Fas 2 `assertScopedTypeCheck` på transient testfil + `detectAssertionStripping`/`guardPreLockRepairAssertions`) provkörd skarpt med 0 falsklarm.
-- **HARVEST/PRUNE in i Vägen Brosteg D (0 nya ADR:er):** (1) Fack 2: AST-spärr i `alibiInspector.ts` mot oanropad `expect(...).matcher;` och `expect(() => ...).toBeTruthy()/toBeDefined()` (bevis i `tck-083b.test.ts:56,77`); (2) +1 på Fack 1 (`checkUnusedLocals`/TS6133 i testfiler). Nästa i Brosteg C (ny chatt): `TCK-084A` -> `TCK-084B`.
+- **Grön baslinje 2026-12-31 (6148b06, TCK-083B VERIFIED & 100 % ren prod-kod):** 157/157 testfiler (608/608 tester efter Skördad Legacy-radering av gamla `vfsCycleSnapshot.test.ts` + nya `gate3aNoOpExpectGuard.test.ts`), 127 FSD-filer, 42 Factory TDD-testfiler (ADR-034 åter fryst till Brosteg D). `vfsCycleSnapshot.ts` (166/250 rader) håller nu enbart aktiv `activeSnapshot` i RAM, filtrerar `.tsx`/`.jsx`-tester i `hamtaCykelDiff` och sorterar locale-oberoende via UTF-16 (0 retries i Fas 2, `INGEN` i Pre-Lock & Fas 3).
+- **Spår 2 Factory TDD klara:** `postFas2AndPreLockGuards.test.ts` (post-Fas 2 `assertScopedTypeCheck` på transient testfil + `detectAssertionStripping`/`guardPreLockRepairAssertions`) och `gate3aNoOpExpectGuard.test.ts` (`findNoOpExpectLines` + `NO_OP_ASSERTION` i `scripts/drivers/ts.js`).
+- **HARVEST/PRUNE in i Vägen Brosteg D (0 nya ADR:er):** (1) Paritetsportning till `alibiInspector.ts` av `findNoOpExpectLines` (`NO_OP_ASSERTION`) samt till `provningsport.ts` av `detectAssertionStripping` + post-Fas 2 `runInMemoryTypeCheck`; (2) +1 på Fack 1 (`checkUnusedLocals`/TS6133 i testfiler). Nästa i Brosteg C (ny chatt): `TCK-084A` -> `TCK-084B`.

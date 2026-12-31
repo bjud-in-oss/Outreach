@@ -247,3 +247,35 @@ export function detectAssertionStripping(beforeCode, afterCode, filePath = 'test
   const stripped = a.total <= b.total - 2 || emptiedBlocks > 0 || (b.total > 0 && a.total === 0);
   return { stripped, beforeTotal: b.total, afterTotal: a.total, emptiedBlocks };
 }
+
+export function findNoOpExpectLines(code, filePath = 'test.test.ts') {
+  const isJsx = filePath.endsWith('.tsx') || filePath.endsWith('.jsx');
+  const sf = ts.createSourceFile(filePath, code, ts.ScriptTarget.ES2022, true, isJsx ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const bad = [];
+  const addLine = (node) => { const line = sf.getLineAndCharacterOfPosition(node.getStart()).line + 1; if (!bad.includes(line)) bad.push(line); };
+  const rootExpect = (expr) => {
+    let cur = unwrapParens(expr);
+    while (ts.isPropertyAccessExpression(cur)) cur = unwrapParens(cur.expression);
+    return ts.isCallExpression(cur) && ts.isIdentifier(cur.expression) && cur.expression.text === 'expect' ? cur : null;
+  };
+  const walk = (n) => {
+    if (ts.isExpressionStatement(n)) {
+      const expr = unwrapParens(n.expression);
+      if ((ts.isPropertyAccessExpression(expr) && rootExpect(expr)) || (ts.isCallExpression(expr) && ts.isIdentifier(expr.expression) && expr.expression.text === 'expect')) {
+        addLine(expr);
+      }
+    } else if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression)) {
+      const m = n.expression.name.text;
+      if (m === 'toBeTruthy' || m === 'toBeDefined') {
+        const expCall = rootExpect(n.expression.expression);
+        if (expCall && expCall.arguments.length > 0) {
+          const a0 = unwrapParens(expCall.arguments[0]);
+          if (ts.isArrowFunction(a0) || ts.isFunctionExpression(a0)) addLine(n);
+        }
+      }
+    }
+    ts.forEachChild(n, walk);
+  };
+  walk(sf);
+  return bad;
+}
