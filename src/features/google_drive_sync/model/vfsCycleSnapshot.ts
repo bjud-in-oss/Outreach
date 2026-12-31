@@ -73,7 +73,7 @@ function validateCycleId(cycleId: unknown): string {
 
 export function createVfsCycleSnapshotStore(initialFiles?: Record<string, string>): VfsCycleSnapshotStore {
   const currentFiles = new Map<string, string>();
-  const snapshots = new Map<string, Map<string, string>>();
+  let activeSnapshot: Map<string, string> | null = null;
   let activeCycleId: string | null = null;
 
   if (initialFiles) {
@@ -96,15 +96,15 @@ export function createVfsCycleSnapshotStore(initialFiles?: Record<string, string
     getAktivtCycleId() { return activeCycleId; },
     skapaSnapshot(cycleId: string) {
       const validId = validateCycleId(cycleId);
-      snapshots.set(validId, new Map(currentFiles));
+      activeSnapshot = new Map(currentFiles);
       activeCycleId = validId;
     },
     aterstallSnapshot(cycleId: string) {
       const validId = validateCycleId(cycleId);
-      if (activeCycleId === null || validId !== activeCycleId || !snapshots.has(validId)) {
+      if (activeSnapshot === null || activeCycleId === null || validId !== activeCycleId) {
         throw new Error('OGILTIG_CYKEL_ROLLBACK');
       }
-      const snap = snapshots.get(validId)!;
+      const snap = activeSnapshot;
       for (const [path] of Array.from(currentFiles.entries())) {
         if (!isProtectedTicketPath(path) && !snap.has(path)) currentFiles.delete(path);
       }
@@ -114,7 +114,7 @@ export function createVfsCycleSnapshotStore(initialFiles?: Record<string, string
     },
     hamtaCykelDiff(cycleId: string, options?: CykelDiffOptions): CykelDiffResultat {
       const validId = validateCycleId(cycleId);
-      if (activeCycleId === null || validId !== activeCycleId || !snapshots.has(validId)) {
+      if (activeSnapshot === null || activeCycleId === null || validId !== activeCycleId) {
         throw new Error('OGILTIG_CYKEL_ROLLBACK');
       }
       let opts: CykelDiffOptions = {};
@@ -124,12 +124,12 @@ export function createVfsCycleSnapshotStore(initialFiles?: Record<string, string
         opts = res.data;
       }
 
-      const snap = snapshots.get(validId)!;
+      const snap = activeSnapshot;
       const allPaths = new Set([...snap.keys(), ...currentFiles.keys()]);
       const andradeFiler: CykelDiffFil[] = [];
 
       for (const path of allPaths) {
-        if (opts.excludeTests && /(^|\/)__tests__\/|\.(?:test|spec)\.[tj]s$/i.test(path)) continue;
+        if (opts.excludeTests && /(^|\/)__tests__\/|\.(?:test|spec)\.[tj]sx?$/i.test(path)) continue;
         const snapVal = snap.get(path);
         const currVal = currentFiles.get(path);
         if (snapVal === undefined && currVal !== undefined) {
@@ -141,7 +141,7 @@ export function createVfsCycleSnapshotStore(initialFiles?: Record<string, string
         }
       }
 
-      andradeFiler.sort((a, b) => a.filVag.localeCompare(b.filVag));
+      andradeFiler.sort((a, b) => a.filVag < b.filVag ? -1 : a.filVag > b.filVag ? 1 : 0);
 
       const diffLines: string[] = [];
       for (const item of andradeFiler) {
