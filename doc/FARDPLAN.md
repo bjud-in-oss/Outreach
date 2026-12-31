@@ -1,5 +1,12 @@
 ### Outreach – Levande Färdplan (v10.5)
-***Beslutad samrådsplan på enkel svenska (uppdaterad 2026-12-25: Etapp 0–1 + Brosteg A + TCK-079A/A2/B KLARA (58c8dbe); baslinje 95/95 testfiler, 349/349 tester, 118 FSD-filer; nästa: TCK-080 -> TCK-063B).* **
+<!-- AKTUELLT_LAGE_START -->
+## AKTUELLT_LÄGE_NU
+- **Uppdaterad:** 2026-12-31 (Etapp 2 — Brosteg C)
+- **Senaste gröna biljett:** `TCK-082H5A` (VERIFIED & 100 % genuin)
+- **Baslinje:** 152/152 testfiler (592/592 tester), 126 FSD-filer, 39 Factory TDD-testfiler (`ADR-034` fryst till Brosteg D)
+- **Nästa biljett:** `TCK-082H5B-KONSTRUKTIONSPORT` (`pathSchema.ts` + `konstruktionsport.ts`) -> `TCK-083` -> `TCK-084A/B`
+- **ADR-läge:** 0 nya ADR:er (senast ADR-035)
+<!-- AKTUELLT_LAGE_END -->
 
 ---
 
@@ -552,3 +559,8 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 * **Grön baslinje 2026-12-30 (`d72a04c`, TCK-082H4 VERIFIED & 100 % genuin):** 151/151 testfiler (588/588 tester), 126 FSD-filer, 39 gröna Factory TDD-testfiler i `scripts/__tests__/` (ADR-034 fortsatt fryst till Brosteg D). `cycleDraftMaker.ts` (237/250 rader) har nu `formateraFilRadFakta` + `## Filrader` i kontexten, bakåtkompatibla `delBiljetter` + `ersatterBiljettId` (`SUPERSEDED`) och `onOutput`-callback (0 retries i Fas 2 på `gemini-live-1`, `INGEN` i Fas 3 Steg 1).
 * **HARVEST/PRUNE (TCK-082H2 + TCK-082H4, 0 nya ADR:er, 0 scripts/-patchar):** `+1` på `TS6133` i transienta tester (`z` oanvänd i `tck-082h4.test.ts:2`) -> Fack 1 (löses genom att skicka `checkUnusedLocals: true` i `provningsport.ts` under Brosteg D). Litet bifynd: föredra direkt `options.onOutput ? ... : console.log(...)` i `cycleDraftMaker.ts:212` vid nästa beröring.
 * **Nästa i Brosteg C (ny chatt):** `TCK-082H5A` (`constructionInspector.ts`) -> `TCK-082H5B-KONSTRUKTIONSPORT` -> `TCK-083` -> `TCK-084A/B`.
+
+<!-- SYNC_2026_12_30_TCK082H5A_KLAR -->
+* **Grön baslinje 2026-12-30 (6205889, TCK-082H5A VERIFIED & 100 % genuin):** 152/152 testfiler (592/592 tester), 126 FSD-filer (ADR-034 fryst till Brosteg D). constructionInspector.ts (218/250 rader) har nu kontrollerad MODULÄR_EXPANSION (hasLinePressure >180/.ts & >90/.tsx, isValidNewHelpFile, normaliserad previousFilesMap + oförminskade AST-grindar; 0 retries i Fas 2, Pre-Lock & Fas 3 INGEN).
+* **Små bifynd (ej blockerande):** hasLinePressure tar allowedSet?: Set<string> mot Set<string> | null (ändras vid framtida strict-beröring) och oanvänd normalizeVirtualPath-import i tck-082h5a.test.ts.
+* **Nästa i Brosteg C (0 nya ADR:er):** TCK-082H5B-KONSTRUKTIONSPORT -> TCK-083 -> TCK-084A/B.
