@@ -258,9 +258,15 @@
         "api/driveClient.ts",
         "index.ts",
         "model/driveStore.ts",
-        "model/driveWorkspaceHelper.ts"
+        "model/driveWorkspaceHelper.ts",
+        "model/vfsCycleSnapshot.ts"
       ],
       "exports": [
+        "CycleIdSchema",
+        "CykelDiffFilSchema",
+        "CykelDiffOptionsSchema",
+        "CykelDiffResultatSchema",
+        "CykelDiffStatusSchema",
         "DriveFileMetadata",
         "DriveState",
         "DriveTokenManager",
@@ -272,21 +278,29 @@
         "clearVfs",
         "countSubstrOccurrences",
         "createDefaultWorkspaceManifest",
+        "createVfsCycleSnapshotStore",
         "deleteVfsFile",
         "driveStore",
         "getGlobalDriveClient",
         "getVfsFile",
         "hasVfsFile",
+        "isProtectedTicketPath",
         "listVfsFiles",
+        "normalizeVfsPath",
         "setVfsFile",
         "useDriveStore"
       ],
       "types": [
+        "CykelDiffFil",
+        "CykelDiffOptions",
+        "CykelDiffResultat",
+        "CykelDiffStatus",
         "DriveFileMetadata",
         "DriveState",
         "DriveWorkspaceFolders",
         "TokenRefresher",
         "UploadFileParams",
+        "VfsCycleSnapshotStore",
         "WorkspaceManifest"
       ]
     },

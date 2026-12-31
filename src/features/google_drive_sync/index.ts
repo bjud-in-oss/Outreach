@@ -4,3 +4,4 @@ export { useDriveStore, getGlobalDriveClient, applyPatch, setVfsFile, getVfsFile
 export type { DriveState } from './model/driveStore.ts';
 export * from './api/driveAuthLifeline';
 export * from './model/driveWorkspaceHelper';
+export * from './model/vfsCycleSnapshot';
