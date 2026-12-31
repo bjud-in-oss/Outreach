@@ -57,6 +57,9 @@ export const KonstruktionsportOptionsSchema = z.object({
   isMaint: z.boolean().optional(),
   allowedMissingModules: z.array(z.string()).optional(),
   checkUnusedLocals: z.boolean().optional(),
+  previousFiles: z.record(z.string(), z.string()).optional(),
+  allowModularExpansion: z.boolean().optional(),
+  activeDomain: z.string().optional(),
 });
 
 export const BesiktningsValSchema = z.enum(['godkann', 'justera', 'angra']);

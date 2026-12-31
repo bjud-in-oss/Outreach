@@ -64,10 +64,39 @@ export function skapaKonstruktionsport(options: KonstruktionsportOptions): Port 
     }
 
     if (options.virtualFiles) {
+      let effectiveTargetFiles = options.targetFiles;
+      if (
+        options.allowModularExpansion === true &&
+        options.previousFiles &&
+        options.targetFiles &&
+        options.targetFiles.length > 0
+      ) {
+        const testRegex = /(^|\/)__tests__\/|\.(test|spec|legacy)\.[tj]sx?$/i;
+        const prevKeys = new Set(
+          Object.keys(options.previousFiles).map(normalizeVirtualPath).filter(Boolean).map(p => {
+            while (p?.startsWith('/')) p = p.slice(1);
+            return p;
+          })
+        );
+
+        const newVirtualFiles = Object.keys(options.virtualFiles).filter(p => {
+          let norm = normalizeVirtualPath(p);
+          if (!norm) return false;
+          while (norm.startsWith('/')) norm = norm.slice(1);
+          return !prevKeys.has(norm) && !testRegex.test(norm);
+        });
+
+        const union = new Set([...options.targetFiles, ...newVirtualFiles]);
+        effectiveTargetFiles = Array.from(union);
+      }
+
       const astResult = inspectConstructionFiles(options.virtualFiles, {
         isMaint: options.isMaint,
-        targetFiles: options.targetFiles,
-        allowedFiles: options.allowedFiles
+        targetFiles: effectiveTargetFiles,
+        allowedFiles: options.allowedFiles,
+        previousFiles: options.previousFiles,
+        allowModularExpansion: options.allowModularExpansion,
+        activeDomain: options.activeDomain,
       });
 
       if (!astResult.godkand && astResult.violations.length > 0) {
@@ -86,7 +115,7 @@ export function skapaKonstruktionsport(options: KonstruktionsportOptions): Port 
         return { oppnad: false, orsak, omvandelseKrav };
       }
 
-      const tsTargetFiles = filterTypeCheckTargetFiles(options.virtualFiles, options.targetFiles);
+      const tsTargetFiles = filterTypeCheckTargetFiles(options.virtualFiles, effectiveTargetFiles);
 
       if (tsTargetFiles.length > 0) {
         const typeResult = runInMemoryTypeCheck(options.virtualFiles, {
