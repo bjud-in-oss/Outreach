@@ -2,8 +2,8 @@
 <!-- AKTUELLT_LAGE_START -->
 ## AKTUELLT_LÄGE_NU
 - **Uppdaterad:** 2026-12-31 (Etapp 2 — Brosteg C)
-- **Senaste gröna biljett:** TCK-083 (629c37f, VERIFIED — google_drive_sync/model/vfsCycleSnapshot.ts)
-- **Baslinje:** 155/155 testfiler (602/602 tester), 127 FSD-filer, 40 Factory TDD-testfiler (ADR-034 fryst till Brosteg D)
+- **Senaste gröna biljett:** TCK-083B (6148b06, VERIFIED — google_drive_sync/model/vfsCycleSnapshot.ts) + post-Fas 2 test-typkoll & Pre-Lock assertion-skydd i scripts/ (Factory TDD)
+- **Baslinje:** 156/156 testfiler (605/605 tester), 127 FSD-filer, 41 Factory TDD-testfiler (ADR-034 fryst till Brosteg D)
 - **Nästa biljett:** TCK-084A (mcp_bridge/tools/vfsReadAndSearchTools.ts inkl. outlineOnly) -> TCK-084B (mcp_bridge/tools/codePatchTools.ts)
 - **ADR-läge:** 0 nya ADR:er (senast ADR-035)
 <!-- AKTUELLT_LAGE_END -->
@@ -578,3 +578,8 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 <!-- SYNC_2026_12_31_TCK083_KLAR -->
 - **Grön baslinje 2026-12-31 (629c37f, TCK-083 VERIFIED & 100 % genuin prod-kod):** 155/155 testfiler (602/602 tester), 127 FSD-filer (ADR-034 fryst till Brosteg D). `vfsCycleSnapshot.ts` (167/250 rader) + `index.ts` (7 rader) ger React-/Node-fri cykelbunden snapshot/rollback kompatibel med `CykelRollbackPort`, `doc/.TICKETS/`-skydd och deterministisk `hamtaCykelDiff`.
 - **Syning & Brosteg D-skörd (0 nya ADR:er):** (1) Pre-Lock-falsklarm på `gemini-4-live` raderade 2 `doc/.TICKETS/`-assertions i `vfsCycleSnapshot.test.ts` och rad 111 har TS2339-stavfel (`diffAll.andeFiler`) -> städas vid nästa `google_drive_sync`-/Brosteg D-pass; (2) in i Vägen Brosteg D: kör `runInMemoryTypeCheck` på testfilen efter Fas 2 (Fack 1) + AST-vakt i `provningsport.ts` mot att Pre-Lock-reparation tyst minskar antalet `expect(`-anrop (Fack 2). Nästa i Brosteg C (ny chatt): `TCK-084A` -> `TCK-084B`.
+
+<!-- SYNC_2026_12_31_TCK083B_KLAR -->
+- **Grön baslinje 2026-12-31 (6148b06, TCK-083B VERIFIED & 100 % ren prod-kod):** 156/156 testfiler (605/605 tester efter Skördad Legacy-radering av gamla `vfsCycleSnapshot.test.ts`), 127 FSD-filer, 41 Factory TDD-testfiler (ADR-034 åter fryst till Brosteg D). `vfsCycleSnapshot.ts` (166/250 rader) håller nu enbart aktiv `activeSnapshot` i RAM, filtrerar `.tsx`/`.jsx`-tester i `hamtaCykelDiff` och sorterar locale-oberoende via UTF-16 (0 retries i Fas 2, `INGEN` i Pre-Lock & Fas 3).
+- **Spår 2 Factory TDD klara (72bd07e):** `postFas2AndPreLockGuards.test.ts` (post-Fas 2 `assertScopedTypeCheck` på transient testfil + `detectAssertionStripping`/`guardPreLockRepairAssertions`) provkörd skarpt med 0 falsklarm.
+- **HARVEST/PRUNE in i Vägen Brosteg D (0 nya ADR:er):** (1) Fack 2: AST-spärr i `alibiInspector.ts` mot oanropad `expect(...).matcher;` och `expect(() => ...).toBeTruthy()/toBeDefined()` (bevis i `tck-083b.test.ts:56,77`); (2) +1 på Fack 1 (`checkUnusedLocals`/TS6133 i testfiler). Nästa i Brosteg C (ny chatt): `TCK-084A` -> `TCK-084B`.
