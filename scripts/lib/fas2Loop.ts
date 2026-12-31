@@ -47,10 +47,10 @@ export function filterTscDiagnosticsForFiles(tscOutput: string, files: string[])
   );
 }
 
-export function assertScopedTypeCheck(modifiedFiles: string[], runner?: () => string): void {
-  const targets = modifiedFiles
-    .map((f) => f.replace(/\\/g, '/').replace(/^\.\//, ''))
-    .filter((f) => /\.(ts|tsx)$/.test(f) && !/__tests__|\.(test|spec)\./.test(f));
+export function assertScopedTypeCheck(modifiedFiles: string[], runner?: () => string, extraFiles: string[] = []): void {
+  const norm = (f: string) => f.replace(/\\/g, '/').replace(/^\.\//, '');
+  const prod = modifiedFiles.map(norm).filter((f) => /\.(ts|tsx)$/.test(f) && !/__tests__|\.(test|spec)\./.test(f));
+  const targets = Array.from(new Set([...prod, ...extraFiles.map(norm).filter((f) => /\.(ts|tsx)$/.test(f))]));
   if (targets.length === 0) return;
   let out = '';
   if (runner) { out = runner(); } else {
@@ -214,7 +214,7 @@ export async function korFas2Loop(
       try {
         syncDomainBarrel();
         execCaptured(`node scripts/drivers/ts.js --check-catch-blocks --domain ${targetDomain}`);
-        assertScopedTypeCheck(modifiedFiles);
+        assertScopedTypeCheck(modifiedFiles, undefined, [transientTestFile]);
         execCaptured(`npx vitest run ${transientTestFile}`);
         if (shouldRunDomainRegression(process.cwd(), targetDomain)) {
           execCaptured(`npx vitest run --reporter=dot --silent=passed-only src/features/${targetDomain}/__tests__/`);

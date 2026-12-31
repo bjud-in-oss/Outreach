@@ -210,3 +210,40 @@ export function extractTestFixtureFacts(code, filePath = 'test.test.ts', maxChar
   walk(sf);
   return rows.join('\n').slice(0, maxChars);
 }
+
+export function detectAssertionStripping(beforeCode, afterCode, filePath = 'test.test.ts') {
+  const isJsx = filePath.endsWith('.tsx') || filePath.endsWith('.jsx');
+  const kind = isJsx ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+  const analyze = (code) => {
+    const sf = ts.createSourceFile(filePath, code, ts.ScriptTarget.ES2022, true, kind);
+    let total = 0;
+    const blocks = [];
+    const countExp = (node) => {
+      let c = 0;
+      const w = (n) => {
+        if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === 'expect') c++;
+        ts.forEachChild(n, w);
+      };
+      w(node);
+      return c;
+    };
+    const walk = (n) => {
+      if (ts.isCallExpression(n)) {
+        const ex = n.expression;
+        if (ts.isIdentifier(ex) && ex.text === 'expect') total++;
+        const isTest = (ts.isIdentifier(ex) && (ex.text === 'it' || ex.text === 'test')) ||
+          (ts.isPropertyAccessExpression(ex) && ts.isIdentifier(ex.expression) && (ex.expression.text === 'it' || ex.expression.text === 'test'));
+        if (isTest && n.arguments.length >= 2) blocks.push(countExp(n.arguments[1]));
+      }
+      ts.forEachChild(n, walk);
+    };
+    walk(sf);
+    return { total, blocks };
+  };
+  const b = analyze(beforeCode), a = analyze(afterCode);
+  const bZero = b.blocks.filter((c) => c === 0).length;
+  const aZero = a.blocks.filter((c) => c === 0).length;
+  const emptiedBlocks = b.blocks.some((c) => c > 0) ? Math.max(0, aZero - bZero) : 0;
+  const stripped = a.total <= b.total - 2 || emptiedBlocks > 0 || (b.total > 0 && a.total === 0);
+  return { stripped, beforeTotal: b.total, afterTotal: a.total, emptiedBlocks };
+}

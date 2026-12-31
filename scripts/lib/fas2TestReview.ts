@@ -6,7 +6,7 @@ import { resolvePhaseModel } from './liveModelPolicy.js';
 import { shouldRecordFas3Critique } from './fas3Review.js';
 import { runMicroChannel } from './fas1Sweep.js';
 import { execCaptured } from './shellAndBackup.js';
-import { extractTestFixtureFacts } from './gate3aSyntaxGuard.js';
+import { extractTestFixtureFacts, detectAssertionStripping } from './gate3aSyntaxGuard.js';
 
 export interface TestTscFilterResult {
   hardErrors: string[];
@@ -155,6 +155,14 @@ export function verifyPostRepairTestTsc(tscOutput: string, testFile: string, all
   return { ok: r.hardErrors.length === 0, hardErrors: r.hardErrors };
 }
 
+export function guardPreLockRepairAssertions(beforeCode: string, afterCode: string, filePath: string, hasTscHardErrors: boolean) {
+  const res = detectAssertionStripping(beforeCode, afterCode, filePath);
+  if (!res.stripped) return { accepted: true, restoredCode: afterCode };
+  const msg = `Pre-Lock-lagning raderade assertions (${res.beforeTotal} -> ${res.afterTotal}, tömda block: ${res.emptiedBlocks})`;
+  if (hasTscHardErrors) throw new Error(`PRE_LOCK_ASSERTION_STRIP_ABORT: ${msg}`);
+  return { accepted: false, restoredCode: beforeCode, reason: msg };
+}
+
 export function buildPreFailFirstRepairPrompt(transientTestFile: string, findings: string): string {
   return `ADR-019: Rör ALDRIG filer under src/features/ här! Laga ENBART följande testbrister i '${transientTestFile}' med apply_patch (behåll testet alibifritt utan vi.fn()/as any):\n\n${findings}`;
 }
@@ -212,6 +220,13 @@ export async function granskaOchLagaTransientTest(params: {
     requireMutation: true, maxTurns: 4, onMutationCheck: () => patched,
     getFollowupPrompt: () => `Applicera nu korrigeringen på '${params.transientTestFile}' med apply_patch!`,
   });
+  const afterRepair = fs.readFileSync(params.transientTestFullPath, 'utf-8');
+  const guard = guardPreLockRepairAssertions(testCode, afterRepair, params.transientTestFile, tsc.hardErrors.length > 0);
+  if (!guard.accepted) {
+    fs.writeFileSync(params.transientTestFullPath, guard.restoredCode, 'utf-8');
+    console.warn(`🛡️ [PRE-LOCK SKYDD]: ${guard.reason} — behåller ursprungligt Gate 3a-godkänt test.`);
+    return { fixed: false, findings: '' };
+  }
   execCaptured(`node scripts/drivers/ts.js --check-alibi --file ${params.transientTestFile}${params.reqCallsFlag}${params.minTestsFlag}`);
   const runTsc = () => { try { return execSync('npx tsc --noEmit', { encoding: 'utf-8', stdio: 'pipe', cwd: process.cwd() }); } catch (e: any) { return [e?.stdout, e?.stderr].filter(Boolean).join('\n'); } };
   let post = verifyPostRepairTestTsc(runTsc(), params.transientTestFile, params.requiredFiles, missing, cleanTck);
