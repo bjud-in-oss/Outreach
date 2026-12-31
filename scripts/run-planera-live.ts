@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { execSync } from 'child_process';
 import { GoogleGenAI } from '@google/genai';
-import { dumpCrashDiff, restoreScriptsBackup, createVerifiedScriptsBackup } from './lib/shellAndBackup.js';
+import { dumpCrashDiff, restoreScriptsBackup, createVerifiedScriptsBackup, rollbackFailedDomainBuild } from './lib/shellAndBackup.js';
 import { getFeatureIndexText, appendCycleLog } from './lib/channelRunner.js';
 import { hanteraKonstruktivKritik } from './lib/critiqueTriage.js';
 import { exekveraFas1Sweep } from './lib/fas1Sweep.js';
@@ -31,10 +31,16 @@ if (!API_KEY) {
 const ai = new GoogleGenAI({ apiKey: API_KEY, httpOptions: { apiVersion: 'v1beta' } });
 if (!fs.existsSync(CYCLE_LOG_DIR)) fs.mkdirSync(CYCLE_LOG_DIR, { recursive: true });
 
+let activeDomainRollback: { targetDomain: string; ticketId: string } | null = null;
 process.on('exit', (code) => {
   if (code !== 0) {
     dumpCrashDiff();
     restoreScriptsBackup();
+    if (activeDomainRollback) {
+      const rb = rollbackFailedDomainBuild(activeDomainRollback.targetDomain, activeDomainRollback.ticketId);
+      if (rb.rolledBack) console.log(`🛡️ [AUTO-ROLLBACK]: Återställde src/features/${activeDomainRollback.targetDomain}/ och rensade transient test efter krasch.`);
+      activeDomainRollback = null;
+    }
   }
 });
 
@@ -124,6 +130,7 @@ async function main() {
   const planContract = await exekveraFas1Sweep(ai, CHAT_MODEL, ticketPrompt, systemInstruction, startAnchor, isMaint, appendCycleLog);
 
   console.log('\n### FAS 2: KÄLLKODSEXEKVERING\n');
+  if (!isMaint) activeDomainRollback = { targetDomain, ticketId };
   const codeSaved = { value: false };
   const modifiedFiles: string[] = [];
   const createdModules: string[] = [];
@@ -184,11 +191,11 @@ async function main() {
     markVerified: uppdateraBiljettstatus,
     commitAndPush: () => genomforGitCommitPush(isMaint, ticketId, targetDomain),
   });
+  activeDomainRollback = null;
   try { execSync('node scripts/export-repomix.js', { stdio: 'inherit', cwd: ROOT_DIR }); } catch (e: any) { console.warn('⚠️ [REPOMIX]:', e?.message || e); }
 }
 
 main().catch((err) => {
-  dumpCrashDiff();
   console.error('\n💥 Byggfel:', err);
   process.exit(1);
 });

@@ -125,3 +125,29 @@ export function assertReopenedTestFailsFirst(
   if (passed) throw new Error(`TESTBUGG_REOPEN_FAILFIRST_ABORT: Återöppnat test '${transientTestFile}' passerade grönt mot orörd källkod.`);
   if (isInvalidFailFirst(output)) throw new Error(`TESTBUGG_REOPEN_FAILFIRST_ABORT: Ogiltigt Fail-First-fel i återöppnat test:\n${output.slice(0, 600)}`);
 }
+
+export function rollbackFailedDomainBuild(
+  targetDomain: string,
+  ticketId: string,
+  rootDir = ROOT_DIR
+): { rolledBack: boolean; removedTransient: string[] } {
+  const dom = String(targetDomain || "").trim();
+  if (!/^[a-zA-Z0-9_-]+$/.test(dom)) return { rolledBack: false, removedTransient: [] };
+  const relDom = `src/features/${dom}`;
+  const fullDom = path.resolve(rootDir, relDom);
+  const removedTransient: string[] = [];
+  try { execFileSync("git", ["reset", "-q", "HEAD", "--", relDom], { cwd: rootDir, stdio: "pipe" }); } catch (e) { void e; }
+  try { execFileSync("git", ["checkout", "--", relDom], { cwd: rootDir, stdio: "pipe" }); } catch (e) { void e; }
+  if (fs.existsSync(fullDom)) {
+    try { execFileSync("git", ["clean", "-fd", "--", relDom], { cwd: rootDir, stdio: "pipe" }); } catch (e) { void e; }
+  }
+  const safeId = String(ticketId || "").replace(/[^a-zA-Z0-9_-]/g, "");
+  if (safeId) {
+    for (const ext of ["ts", "tsx"]) {
+      const relT = `src/__tests__/transient_${safeId}.test.${ext}`;
+      const fullT = path.resolve(rootDir, relT);
+      if (fs.existsSync(fullT)) { fs.unlinkSync(fullT); removedTransient.push(relT); }
+    }
+  }
+  return { rolledBack: true, removedTransient };
+}

@@ -2,8 +2,8 @@
 <!-- AKTUELLT_LAGE_START -->
 ## AKTUELLT_LÄGE_NU
 - **Uppdaterad:** 2026-12-31 (Etapp 2 — Brosteg C)
-- **Senaste gröna biljett:** `TCK-082H5B-KONSTRUKTIONSPORT` (`cdaa912`, VERIFIED & 100 % genuin — Glapp 1 i Brosteg C klart)
-- **Baslinje:** 153/153 testfiler (596/596 tester), 126 FSD-filer, 39 Factory TDD-testfiler (`ADR-034` fryst till Brosteg D)
+- **Senaste gröna biljett:** `TCK-082H5B-KONSTRUKTIONSPORT` (`cdaa912`, VERIFIED) + Spår 2A auto-rollback i `scripts/` (Factory TDD)
+- **Baslinje:** 154/154 testfiler (598/598 tester), 126 FSD-filer, 40 Factory TDD-testfiler (`ADR-034` åter fryst till Brosteg D)
 - **Nästa biljett:** `TCK-083` (`google_drive_sync/model/vfsCycleSnapshot.ts`) -> `TCK-084A` -> `TCK-084B`
 - **ADR-läge:** 0 nya ADR:er (senast ADR-035)
 <!-- AKTUELLT_LAGE_END -->
@@ -570,3 +570,7 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 
 <!-- SYNC_2026_12_31_TCK082H5B_KLAR -->
 * **Grön baslinje 2026-12-31 (`cdaa912`, `TCK-082H5B-KONSTRUKTIONSPORT` VERIFIED & 100 % genuin):** 153/153 testfiler (596/596 tester), 126 FSD-filer, 39 gröna Factory TDD-testfiler i `scripts/__tests__/` (`ADR-034` fryst till Brosteg D). `pathSchema.ts` (190/250 rader) och `konstruktionsport.ts` (141/250 rader) slutkopplar Glapp 1 (`previousFiles`, `allowModularExpansion`, `activeDomain`, dynamisk `effectiveTargetFiles`-union) med 0 retries i Fas 2 på `gemini-live-1` och `INGEN` i både Pre-Lock och Fas 3. Nästa i Brosteg C (ny chatt): `TCK-083` (`vfsCycleSnapshot.ts`) -> `TCK-084A/B` (`mcp_bridge`).
+
+<!-- SYNC_2026_12_31_SPAR2A_OUTLINE -->
+* **Spår 2A (Factory TDD i `scripts/`, `ADR-034` åter fryst till Brosteg D):** `rollbackFailedDomainBuild` i `scripts/lib/shellAndBackup.ts` + engångskrok i `scripts/run-planera-live.ts` (40 gröna Factory TDD-testfiler, `scripts/__tests__/crashDomainRollback.test.ts`). Sparar `doc/LAST_CYCLE/CRASH_DIFF.patch` först och återställer sedan kraschad `src/features/<domän>/` + aktivt transient test utan att röra granndomäner eller `doc/`.
+* **Outline-förfining inför `TCK-084A` & Etapp 3 (0 nya ADR:er):** Lägg till deterministisk `outlineOnly: true`-läsning i `mcp_bridge/tools/vfsReadAndSearchTools.ts` (`vfs_read_file` returnerar rubriker + 1-baserade radnummer för stora `.md`-filer och exporter för `.ts`/`.tsx` utan synkdrift). Vid Etapp 3-start: inför smalt `## INNEHÅLLSINDEX` överst i `FARDPLAN.md` (enbart `##`-huvudsektioner) och arkivera avslutade Etapp 0–1-loggar till `doc/FARDPLAN_ARKIV.md`.
