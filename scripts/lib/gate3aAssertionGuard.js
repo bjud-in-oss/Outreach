@@ -1,0 +1,110 @@
+import ts from 'typescript';
+
+function unwrapParens(node) {
+  let cur = node;
+  while (ts.isParenthesizedExpression(cur)) cur = cur.expression;
+  return cur;
+}
+
+export function extractTestFixtureFacts(code, filePath = 'test.test.ts', maxChars = 2500) {
+  const isJsx = filePath.endsWith('.tsx') || filePath.endsWith('.jsx');
+  const sf = ts.createSourceFile(filePath, code, ts.ScriptTarget.ES2022, true, isJsx ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const rows = [];
+  const readVal = (init) => {
+    if (!init) return null;
+    if (ts.isCallExpression(init) && ts.isPropertyAccessExpression(init.expression) && init.expression.name.text === 'trim') {
+      const inner = readVal(init.expression.expression);
+      return inner === null ? null : inner.trim();
+    }
+    if (ts.isStringLiteral(init) || ts.isNoSubstitutionTemplateLiteral(init)) return init.text;
+    if (ts.isCallExpression(init) && ts.isPropertyAccessExpression(init.expression) && init.expression.name.text === 'join' && ts.isArrayLiteralExpression(init.expression.expression)) {
+      const sep = init.arguments[0] && ts.isStringLiteral(init.arguments[0]) ? init.arguments[0].text : ',';
+      const parts = init.expression.expression.elements.map((e) => (ts.isStringLiteral(e) || ts.isNoSubstitutionTemplateLiteral(e) ? e.text : null));
+      if (parts.every((x) => x !== null)) return parts.join(sep);
+    }
+    return null;
+  };
+  const walk = (n) => {
+    if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer) {
+      const val = readVal(n.initializer);
+      if (val !== null && (val.includes('\n') || val.length >= 40)) {
+        const lines = val.split('\n');
+        const head = `• ${n.name.text}: ${val.length} tecken, ${lines.length} rader`;
+        const detail = lines.length > 1 ? '\n  ' + lines.slice(0, 25).map((l, i) => `${i + 1}:${l.trim() ? l.trim().slice(0, 60) : '<TOM>'}`).join(' | ') : '';
+        rows.push(head + detail);
+      }
+    }
+    ts.forEachChild(n, walk);
+  };
+  walk(sf);
+  return rows.join('\n').slice(0, maxChars);
+}
+
+export function detectAssertionStripping(beforeCode, afterCode, filePath = 'test.test.ts') {
+  const isJsx = filePath.endsWith('.tsx') || filePath.endsWith('.jsx');
+  const kind = isJsx ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+  const analyze = (code) => {
+    const sf = ts.createSourceFile(filePath, code, ts.ScriptTarget.ES2022, true, kind);
+    let total = 0;
+    const blocks = [];
+    const countExp = (node) => {
+      let c = 0;
+      const w = (n) => {
+        if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === 'expect') c++;
+        ts.forEachChild(n, w);
+      };
+      w(node);
+      return c;
+    };
+    const walk = (n) => {
+      if (ts.isCallExpression(n)) {
+        const ex = n.expression;
+        if (ts.isIdentifier(ex) && ex.text === 'expect') total++;
+        const isTest = (ts.isIdentifier(ex) && (ex.text === 'it' || ex.text === 'test')) ||
+          (ts.isPropertyAccessExpression(ex) && ts.isIdentifier(ex.expression) && (ex.expression.text === 'it' || ex.expression.text === 'test'));
+        if (isTest && n.arguments.length >= 2) blocks.push(countExp(n.arguments[1]));
+      }
+      ts.forEachChild(n, walk);
+    };
+    walk(sf);
+    return { total, blocks };
+  };
+  const b = analyze(beforeCode), a = analyze(afterCode);
+  const bZero = b.blocks.filter((c) => c === 0).length;
+  const aZero = a.blocks.filter((c) => c === 0).length;
+  const emptiedBlocks = b.blocks.some((c) => c > 0) ? Math.max(0, aZero - bZero) : 0;
+  const stripped = a.total <= b.total - 2 || emptiedBlocks > 0 || (b.total > 0 && a.total === 0);
+  return { stripped, beforeTotal: b.total, afterTotal: a.total, emptiedBlocks };
+}
+
+export function findNoOpExpectLines(code, filePath = 'test.test.ts') {
+  const isJsx = filePath.endsWith('.tsx') || filePath.endsWith('.jsx');
+  const sf = ts.createSourceFile(filePath, code, ts.ScriptTarget.ES2022, true, isJsx ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const bad = [];
+  const addLine = (node) => { const line = sf.getLineAndCharacterOfPosition(node.getStart()).line + 1; if (!bad.includes(line)) bad.push(line); };
+  const rootExpect = (expr) => {
+    let cur = unwrapParens(expr);
+    while (ts.isPropertyAccessExpression(cur)) cur = unwrapParens(cur.expression);
+    return ts.isCallExpression(cur) && ts.isIdentifier(cur.expression) && cur.expression.text === 'expect' ? cur : null;
+  };
+  const walk = (n) => {
+    if (ts.isExpressionStatement(n)) {
+      const expr = unwrapParens(n.expression);
+      if ((ts.isPropertyAccessExpression(expr) && rootExpect(expr)) || (ts.isCallExpression(expr) && ts.isIdentifier(expr.expression) && expr.expression.text === 'expect')) {
+        addLine(expr);
+      }
+    } else if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression)) {
+      const m = n.expression.name.text;
+      if (m === 'toBeTruthy' || m === 'toBeDefined') {
+        const expCall = rootExpect(n.expression.expression);
+        if (expCall && expCall.arguments.length > 0) {
+          const a0 = unwrapParens(expCall.arguments[0]);
+          if (ts.isArrowFunction(a0) || ts.isFunctionExpression(a0)) addLine(n);
+        }
+      }
+    }
+    ts.forEachChild(n, walk);
+  };
+  walk(sf);
+  return bad;
+}
