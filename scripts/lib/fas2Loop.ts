@@ -84,6 +84,18 @@ export function buildGate3aRecoveryPrompt(transientTestFile: string, errMessage:
   return `Gate 3a underkände testet!\nFELLOGG:\n${errMessage}\nADR-019: Rör ALDRIG filer under src/features/ här! Åtgärda ENBART '${transientTestFile}' utan vi.fn()/vi.spyOn(), tautologier eller lokala kopior av källkod.`;
 }
 
+export async function rebuildAfterTestReopenIfNeeded(
+  prevReopenCount: number, currentReopenCount: number, modifiedFiles: string[], transientTestFile: string,
+  runFullConstruction: (rebuiltTestSnippet?: string) => Promise<void>, readTestFile?: (p: string) => string
+): Promise<boolean> {
+  if (currentReopenCount <= prevReopenCount) return false;
+  const keep = modifiedFiles.filter((f) => f === transientTestFile);
+  modifiedFiles.length = 0; modifiedFiles.push(...keep);
+  const raw = readTestFile ? readTestFile(transientTestFile) : (fs.existsSync(transientTestFile) ? fs.readFileSync(transientTestFile, 'utf-8') : '');
+  await runFullConstruction(raw.slice(0, 10000));
+  return true;
+}
+
 export async function korFas2Loop(
   ai: any,
   modelName: string,
@@ -189,18 +201,15 @@ export async function korFas2Loop(
     console.log('✅ Godkänt Fail-First: Testet fallerade rött av rätt orsak.');
   }
 
-  console.log('\n⚡ Exekverar kodändringar via Bidi Live WebSocket...');
-  await runMicroChannel(ai, modelName, 'Att följa', fas2Prompt, enrichedFas2Anchor, systemInstruction, codegenTools, executeFas2Tools, {
-    requireMutation: true,
-    maxTurns: 8,
-    onMutationCheck: isFas2Complete,
-    getFollowupPrompt: getFas2FollowupPrompt
-  });
-
-  if (!isFas2Complete()) {
-    console.error('❌ FAS 2 MISSLYCKADES: Samtliga målfiler uppdaterades inte.');
-    process.exit(1);
-  }
+  const runFullConstruction = async (rebuiltTestSnippet?: string) => {
+    const rebuilt = rebuiltTestSnippet !== undefined;
+    console.log(rebuilt ? '\n⚡ Återbygger källkod från fullt kontrakt efter 1/1-återöppning...' : '\n⚡ Exekverar kodändringar via Bidi Live WebSocket...');
+    const pr = rebuilt ? `${fas2Prompt}\n(Prövningsporten återöppnades 1/1 — följ hela kontraktet och det reparerade testet nedan.)` : fas2Prompt;
+    const anc = rebuiltTestSnippet ? `${enrichedFas2Anchor}\n\nREPARERAT TRANSIENT TEST (${transientTestFile}):\n${rebuiltTestSnippet}` : enrichedFas2Anchor;
+    await runMicroChannel(ai, modelName, 'Att följa', pr, anc, systemInstruction, codegenTools, executeFas2Tools, { requireMutation: true, maxTurns: 8, onMutationCheck: isFas2Complete, getFollowupPrompt: getFas2FollowupPrompt });
+    if (!isFas2Complete()) { console.error('❌ FAS 2 MISSLYCKADES: Samtliga målfiler uppdaterades inte.'); process.exit(1); }
+  };
+  await runFullConstruction();
 
   if (isMaint) {
     const idMatch = startAnchor.match(/#?\s*(TCK-[A-Z0-9-]+)/);
@@ -224,10 +233,11 @@ export async function korFas2Loop(
         state.reversals = 0;
         green = true;
       } catch (err: any) {
-        const prevRev = state.reversals;
+        const prevRev = state.reversals, prevReopen = state.testReopenCount || 0;
         tracker.resetRound();
         const reopen = (diagnosis: string, errorLog: string) => ateroppnaTransientTestEnGang({ ai, startAnchor: testStageAnchor, systemInstruction, codegenTools, executeTestOnlyTools, transientTestFile, transientTestFullPath, requiredFiles: getRequiredFiles(startAnchor, isMaint, targetDomain), reqCallsFlag, minTestsFlag, diagnosis, errorLog, modifiedFiles, isInvalidFailFirst: isInvalidFailFirstOutput });
         await hanteraFas2TestFel(ai, modelName, targetDomain, startAnchor, systemInstruction, codegenTools, tracker.wrappedExecuteTool, transientTestFile, modifiedFiles, state, err?.message || String(err), reopen);
+        if (await rebuildAfterTestReopenIfNeeded(prevReopen, state.testReopenCount || 0, modifiedFiles, transientTestFile, (snip) => runFullConstruction(snip))) tracker.resetRound();
         if (fas2Metrics) { fas2Metrics.retries++; if (state.reversals > prevRev) fas2Metrics.reversals += state.reversals - prevRev; }
         tracker.assertNoDeadlock();
       }

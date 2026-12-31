@@ -18,10 +18,16 @@ export function assertProgressOrAbort(state: RecoveryState, currentSig: string):
   if ((state.stagnantCount || 0) >= 2) throw new Error(`STAGNATION_ABORT: Samma felsignatur upprepades 3 gånger i rad utan framsteg:\n${norm}`);
 }
 
+function isProdTargetTestBugClause(clause: string): boolean {
+  return /\b(?:TRANSIENT_)?TESTBUGG(?:AR|EN|ARNA)?\b\s+(?:i|på)\s+(?:målfil\w*|källkod\w*|produktions\w*|implementation\w*|src\/features\/(?![^\s,;()]*(?:__tests__\/|\.(?:test|spec)\.[tj]sx?))|(?!(?:transient_|[^\s,;()]*(?:__tests__\/|\.(?:test|spec)\.[tj]sx?)))[a-zA-Z0-9_./-]+\.[tj]sx?\b)/i.test(clause);
+}
+
 export function assertNoTestBugOrAbort(diagnosis: string): void {
   for (const raw of diagnosis.split('\n')) {
-    for (const clause of raw.replace(/[*_`]/g, '').split(/[.;!?]+/)) {
+    const clean = raw.replace(/[*`]/g, '').replace(/(^|\s)_([^_\s][^_]*)_(?=\s|$|[.,;!?])/g, '$1$2');
+    for (const clause of clean.split(/(?:\.(?=\s|$)|[;!?]+)/)) {
       if (!/\bTESTBUGG(?:AR|EN|ARNA)?\b/i.test(clause)) continue;
+      if (isProdTargetTestBugClause(clause)) continue;
       if (/\b(ing(?:en|a)|inte|ej|utan|uteslut\w*|avvis\w*|sakna\w*)\b.*\bTESTBUGG(?:AR|EN|ARNA)?\b/i.test(clause)) continue;
       if (/\bTESTBUGG(?:AR|EN|ARNA)?\b.*\b(uteslut\w*|avvis\w*|föreligger inte|ej bevisad\w*|saknas)\b/i.test(clause)) continue;
       throw new Error('TESTBUGG_ABORT: 5-Varför Kanal 2 bedömde att roten sitter i det transienta testet. Avbryter Fas 2 för att undvika fusk-kod mot ADR-019.');
@@ -53,6 +59,7 @@ export function hasConfirmedTransientTestBug(diagnosis: string): boolean {
   for (const raw of (diagnosis || '').split('\n')) {
     for (const clause of raw.replace(/[*`]/g, '').split(/(?:\.(?=\s|$)|[;!?]+)/)) {
       if (!/\b(?:TRANSIENT_)?TESTBUGG(?:AR|EN|ARNA)?\b/i.test(clause)) continue;
+      if (isProdTargetTestBugClause(clause)) continue;
       if (!/\b(?:TRANSIENT_TESTBUGG|transient_[a-zA-Z0-9_-]+(?:\.test\.[tj]sx?)?|transienta?\s+test(?:et|filen)?)\b/i.test(clause)) continue;
       if (/\b(ing(?:en|a)|inte|ej|utan|uteslut\w*|avvis\w*|sakna\w*)\b.*\b(?:TRANSIENT_)?TESTBUGG(?:AR|EN|ARNA)?\b/i.test(clause)) continue;
       if (/\b(?:TRANSIENT_)?TESTBUGG(?:AR|EN|ARNA)?\b.*\b(uteslut\w*|avvis\w*|föreligger inte|ej bevisad\w*|saknas)\b/i.test(clause)) continue;
