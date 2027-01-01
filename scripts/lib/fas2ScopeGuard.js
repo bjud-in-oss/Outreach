@@ -1,6 +1,32 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+export function parseTargetFilesFromHeader(ticketPrompt) {
+  const text = String(ticketPrompt || '');
+  const m = text.match(/\*\*Målfiler:\*\*[ \t]*([^\n]*)(?:\n([\s\S]*))?/);
+  if (!m) return [];
+  const lines = [];
+  const sameLine = (m[1] || '').trim();
+  if (sameLine) {
+    lines.push(sameLine);
+  } else if (m[2]) {
+    for (const line of m[2].split('\n')) {
+      const bm = line.match(/^\s*[-*]\s+(.+)/);
+      if (!bm) break;
+      lines.push(bm[1]);
+    }
+  }
+  const out = [];
+  const clean = (x) => x.trim().replace(/\\/g, '/').replace(/^\.\//, '');
+  for (const line of lines) {
+    const bts = [...line.matchAll(/`([^`]+)`/g)].map((x) => clean(x[1])).filter((x) => /^[a-zA-Z0-9_.\/-]+\.[a-zA-Z][a-zA-Z0-9_-]{0,14}$/.test(x));
+    if (bts.length > 0) { out.push(...bts); continue; }
+    for (const hit of line.matchAll(/(?:^|[\s,(])([a-zA-Z0-9_.\/-]+\.[a-zA-Z][a-zA-Z0-9_-]{1,14})(?=[\s,);]|$)/g)) {
+      out.push(clean(hit[1]));
+    }
+  }
+  return Array.from(new Set(out));
+}
 export function assertFas2WriteScope(
   filePath, 
   isMaint, 
@@ -66,16 +92,9 @@ export function assertFas2WriteScope(
 
   if (fs.existsSync(ticketPath)) {
     const ticketPrompt = fs.readFileSync(ticketPath, 'utf-8');
-    const targetMatch = ticketPrompt.match(/\*\*Målfiler:\*\*[ \t]*(.+)/);
-    if (targetMatch) {
-      const filesPart = targetMatch[1];
-      const fileMatches = filesPart.match(/`([^`]+)`/g);
-      if (fileMatches) {
-        const allowedFiles = fileMatches.map(m => m.replace(/`/g, ''));
-        if (!allowedFiles.includes(relPath)) {
-          throw new Error(`KONTRAKTSBROTT: Filen '${relPath}' finns inte med i biljettens **Målfiler:**.`);
-        }
-      }
+    const allowedFiles = parseTargetFilesFromHeader(ticketPrompt);
+    if (allowedFiles.length > 0 && !allowedFiles.includes(relPath)) {
+      throw new Error(`KONTRAKTSBROTT: Filen '${relPath}' finns inte med i biljettens **Målfiler:**.`);
     }
   }
 

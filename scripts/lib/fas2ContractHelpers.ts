@@ -4,7 +4,7 @@ import { execSync } from 'child_process';
 
 export function isInvalidFailFirstOutput(output: string): boolean {
   const clean = output.replace(/\x1b\[[0-9;]*m/g, '');
-  if (/Transform failed|SyntaxError:|ReferenceError:|Cannot find package/i.test(clean)) return true;
+  if (/Transform failed|SyntaxError:|ReferenceError:|Cannot find package|Require stack:/i.test(clean)) return true;
   if (/AssertionError:|TypeError:\s+.*\bis not a function\b/i.test(clean)) return false;
   return /TypeError:/i.test(clean);
 }

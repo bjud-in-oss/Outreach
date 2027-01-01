@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { BidiLiveSession } from '../bidiLiveRunner.js';
-import { stripLiveControlTags } from './liveModelPolicy.js';
+import { stripLiveControlTags, resolveCodeReviewModel } from './liveModelPolicy.js';
 
 const ROOT_DIR = process.cwd();
 
@@ -74,6 +74,9 @@ export function shouldRecordFas3Critique(kritikText: string): boolean {
 export function createFas3ReviewSessionConfig(ai: any, model: string, systemInstruction = buildFas3ReviewInstruction()) {
   return { ai, model, systemInstruction, thinkingLevel: 'MINIMAL' as const };
 }
+export function createBroadFas3ReviewSessionConfig(ai: any, env: Record<string, string | undefined> = process.env, systemInstruction = buildBroadFas3ReviewInstruction()) {
+  return { ai, model: resolveCodeReviewModel('fas3_broad', env), systemInstruction, thinkingLevel: 'MINIMAL' as const };
+}
 export function shouldRunBroadFas3Review(narrowResult: string, _fas2Retries = 0, _fas2Reversals = 0): boolean {
   return shouldRecordFas3Critique(narrowResult);
 }
@@ -109,7 +112,8 @@ export async function korFas3Granskning(
   if (!shouldRunBroadFas3Review(narrow, extras.fas2Retries, extras.fas2Reversals)) return narrow;
   console.log('\n🤝 [FAS 3 STEG 2]: Kör faktabaserad systemgranskning (Att förlikas)...');
   const codeContext = buildNumberedCodeSections(modifiedFiles, rootDir, extras.testFilePath).join('\n\n');
-  return ask(buildBroadFas3ReviewInstruction(), buildBroadFas3ReviewContext(ticketId, narrow, targetDomain, rootDir, { ...extras, codeContext }));
+  const broad = new BidiLiveSession(createBroadFas3ReviewSessionConfig(ai));
+  try { return await broad.send(buildBroadFas3ReviewContext(ticketId, narrow, targetDomain, rootDir, { ...extras, codeContext }), 90000); } finally { broad.close(); }
 }
 
 export function assertFas3NoConfirmedDefect(kritikText: string, ticketId: string): void {

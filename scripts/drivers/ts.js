@@ -10,7 +10,7 @@ import fs from 'fs';
 import path from 'path';
 import ts from 'typescript';
 import { runGate2cCheck } from '../lib/gate2cGuard.js';
-import { validateTestFileSyntax, findUnawaitedAsyncAssertionLines, findGlobalMutationLines, findTypeCheatIssues, findShadowedRequiredCalls, findDeadBranchLines, findModuleMockAndAmbientLines, findNoOpExpectLines } from '../lib/gate3aSyntaxGuard.js';
+import { validateTestFileSyntax, findUnawaitedAsyncAssertionLines, findGlobalMutationLines, findTypeCheatIssues, findShadowedRequiredCalls, findDeadBranchLines, findModuleMockAndAmbientLines, findNoOpExpectLines, findCommonJsRequireLines } from '../lib/gate3aSyntaxGuard.js';
 
 const ROOT_DIR = process.cwd();
 const args = process.argv.slice(2);
@@ -51,6 +51,8 @@ if (args.includes('--check-alibi')) {
   if (modMockLines.length > 0) gate3aErrors.push(`MODULMOCK/SKUGGA: rad ${modMockLines.join(', ')} använder vi.mock/jest.mock eller declare module. Ta bort dem och importera verklig källkod direkt!`);
   const noOpLines = findNoOpExpectLines(content, targetFile);
   if (noOpLines.length > 0) gate3aErrors.push(`NO_OP_ASSERTION: rad ${noOpLines.join(', ')} har oanropad expect-matcher eller expect(() => ...).toBeTruthy()/toBeDefined().`);
+  const cjsReqLines = findCommonJsRequireLines(content, targetFile);
+  if (cjsReqLines.length > 0) gate3aErrors.push(`COMMONJS_REQUIRE_SPÄRR: rad ${cjsReqLines.join(', ')} använder require(). Använd ESM import!`);
   const deadLines = findDeadBranchLines(content, targetFile);
   if (deadLines.length > 0) gate3aErrors.push(`DÖTT KODBLOCK: rad ${deadLines.join(', ')} innehåller if (false/0/null/undefined). Anropa funktioner i riktiga körbara testfall!`);
   const sf = ts.createSourceFile(fullPath, content, ts.ScriptTarget.Latest, true);

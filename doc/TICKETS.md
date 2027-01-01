@@ -99,6 +99,7 @@
 - [ ] **TCK-MAINT-003** (READY): Infrastrukturhärdning, Domänisolerad Typbesiktning och Kontraktsspeglare -> Se `doc/.TICKETS/TCK-MAINT-003.md`
 - [ ] **TCK-MAINT-002** (READY): Tillfredsställ Gate 2c i bidiLiveRunner.ts -> Se `doc/.TICKETS/TCK-MAINT-002.md`
 - [ ] **TCK-TEST-001** (READY): Verifiera v10.4 Livscykeln -> Se `doc/.TICKETS/TCK-TEST-001.md`
+- [x] **TCK-084B** (VERIFIED): Webbläsarrena kodskrivnings- & patchverktyg (save_code, omfångsspärr, ADR-019-eskalering & NO_OP_PATCH) i mcp_bridge -> Se `doc/.TICKETS/TCK-084B.md`
 - [x] **TCK-084A** (VERIFIED): Webbläsarrena VFS-läs-, outline- och sökverktyg i mcp_bridge -> Se `doc/.TICKETS/TCK-084A.md`
 - [x] **TCK-083B** (VERIFIED): Härdning av vfsCycleSnapshot (aktiv RAM-snapshot, tsx/jsx-testfilter och locale-oberoende sortering) -> Se `doc/.TICKETS/TCK-083B.md`
 - [x] **TCK-083** (VERIFIED): React-fri cykelbunden VFS-snapshot-butik och cykel-diff i google_drive_sync -> Se `doc/.TICKETS/TCK-083.md`

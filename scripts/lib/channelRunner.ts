@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { BidiLiveSession } from '../bidiLiveRunner.js';
+import { resolveCodeReviewModel } from './liveModelPolicy.js';
 
 const ROOT_DIR = process.cwd();
 const CYCLE_LOG_DIR = path.join(ROOT_DIR, 'doc', 'LAST_CYCLE');
@@ -92,6 +93,9 @@ export function buildDiagnosticsStage2Anchor(errorLog: string, analysis1: string
 export function buildDiagnosticsSynthesisInstruction(): string {
   return `Syntetisera analysen från session 1 och formulera slutsatserna.\n1. Pröva de 3 hypoteserna mot den faktiskt lästa käll- och testkoden (hitta ALDRIG på körda experiment; ange TESTBUGG om roten bevisligen sitter i testfilen).\n2. Fördjupa analysen med 'Varför 4-5+' för att förstå systemiska brister.\n3. Skapa en sammanfattning som kan föras in i CYCLE_LOG.`;
 }
+export function resolveDiagnosticsChannelModels(env: Record<string, string | undefined> = process.env): { ch1Model: string; ch2Model: string } {
+  return { ch1Model: resolveCodeReviewModel('five_why_ch1', env), ch2Model: resolveCodeReviewModel('five_why_ch2', env) };
+}
 export async function diagnostiseraRotOrsak(
   ai: any,
   modelName: string,
@@ -119,9 +123,11 @@ export async function diagnostiseraRotOrsak(
   const startAnchor1 = `FELLOGG:\n${errorLog}\n\nKÄLLKONTEXT:\n${sourceContext}\n\n${adrHeaders}`;
   
   console.log(`\n🔍 [DIAGNOSTICS] Kanal 1: Att vända om (Hypoteser & Falsifiering)`);
+  void modelName;
+  const { ch1Model, ch2Model } = resolveDiagnosticsChannelModels();
   const analysis1 = await runMicroChannel(
     ai,
-    modelName,
+    ch1Model,
     'Att vända om',
     instruction1,
     startAnchor1,
@@ -138,7 +144,7 @@ export async function diagnostiseraRotOrsak(
   console.log(`\n🤝 [DIAGNOSTICS] Kanal 2: Att förlikas (Syntes & Systemisk Slutsats)`);
   const analysis2 = await runMicroChannel(
     ai,
-    modelName,
+    ch2Model,
     'Att förlikas',
     instruction2,
     startAnchor2,

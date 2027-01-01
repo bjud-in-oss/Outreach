@@ -1,5 +1,47 @@
 import { z } from 'zod';
 
+export const ApplyCodePatchSchema = z.object({
+  filePath: z.string().trim().min(1),
+  searchBlock: z.string().min(1),
+  replaceBlock: z.string(),
+});
+
+export type ApplyCodePatchArgs = z.infer<typeof ApplyCodePatchSchema>;
+
+export const SaveCodeArgsSchema = z.object({
+  filePath: z.string().trim().min(1),
+  code: z.string(),
+});
+
+export type SaveCodeArgs = z.infer<typeof SaveCodeArgsSchema>;
+
+export const CodeWriteErrorCodeSchema = z.enum([
+  'OGILTIGT_ARGUMENT',
+  'OGILTIG_VFS_SOKVAG',
+  'UTANFOR_OMFANG',
+  'UTANFOR_MALFILER',
+  'ADR_019_TEST_LOCKED',
+  'ADR_019_TEST_ONLY_MODE',
+  'ADR_019_ESCALATION_REQUIRED',
+  'FILE_ALREADY_EXISTS',
+  'NO_OP_PATCH',
+  'WRITE_PORT_UNAVAILABLE',
+]);
+
+export type CodeWriteErrorCode = z.infer<typeof CodeWriteErrorCodeSchema>;
+
+export const CodeWriteScopePolicySchema = z.object({
+  targetDomain: z.string().trim().min(1).optional(),
+  allowedExistingFiles: z.array(z.string().trim().min(1)).optional(),
+  protectedTestFiles: z.array(z.string().trim().min(1)).optional(),
+  allowTestWritesOnly: z.boolean().optional().default(false),
+  isMaint: z.boolean().optional().default(false),
+  maxAdr019Attempts: z.number().int().min(1).max(10).optional().default(2),
+});
+
+export type CodeWriteScopePolicy = z.infer<typeof CodeWriteScopePolicySchema>;
+export type CodeWriteScopePolicyInput = z.input<typeof CodeWriteScopePolicySchema>;
+
 export const McpToolDefinitionSchema = z.object({
   name: z.string().min(1),
   description: z.string(),

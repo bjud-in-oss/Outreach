@@ -4,8 +4,8 @@ import ts from 'typescript';
 import { applySourcePatch } from '../drivers/patchMutator.js';
 import { executeInspection } from './channelRunner.js';
 import { getLineLimitForFile } from './sizeGate.js';
-import { assertFas2WriteScope } from './fas2ScopeGuard.js';
-import { validateTestFileSyntax, findEmptyCatchLines, findTypeCheatIssues, findGlobalMutationLines, findModuleMockAndAmbientLines, findTransientTicketCheatLines } from './gate3aSyntaxGuard.js';
+import { assertFas2WriteScope, parseTargetFilesFromHeader } from './fas2ScopeGuard.js';
+import { validateTestFileSyntax, findEmptyCatchLines, findTypeCheatIssues, findGlobalMutationLines, findModuleMockAndAmbientLines, findTransientTicketCheatLines, findCommonJsRequireLines } from './gate3aSyntaxGuard.js';
 
 export { assertFas2WriteScope };
 const ROOT_DIR = process.cwd();
@@ -88,6 +88,7 @@ function assertProdAstClean(nextCode: string, rel: string, prevCode?: string) {
   const gm = findGlobalMutationLines(nextCode, rel); if (gm.length > (prevCode ? findGlobalMutationLines(prevCode, rel).length : 0)) throw new Error('GLOBAL_MUTATION: Otillåten global kapning i prod på rad ' + gm.join(', '));
   const am = findModuleMockAndAmbientLines(nextCode, rel); if (am.length > (prevCode ? findModuleMockAndAmbientLines(prevCode, rel).length : 0)) throw new Error('DECLARE_MODULE_SPÄRR: Otillåten declare module/mock i prod på rad ' + am.join(', '));
   const tk = findTransientTicketCheatLines(nextCode, rel); if (tk.length > (prevCode ? findTransientTicketCheatLines(prevCode, rel).length : 0)) throw new Error('TRANSIENT_FUSK_SPÄRR: Hårdkodat transient_TCK-undantag i prod på rad ' + tk.join(', '));
+  const rq = findCommonJsRequireLines(nextCode, rel); if (rq.length > (prevCode ? findCommonJsRequireLines(prevCode, rel).length : 0)) throw new Error('COMMONJS_REQUIRE_SPÄRR: Otillåten require() i prod på rad ' + rq.join(', '));
 }
 
 export function createFas2ToolExecutor(
@@ -184,14 +185,8 @@ export function createFas2ToolExecutor(
 
 export function getRequiredFiles(ticketPath: string, isMaint: boolean, targetDomain: string): string[] {
   const ticketPrompt = fs.readFileSync(ticketPath, 'utf-8');
-  const targetMatch = ticketPrompt.match(/\*\*Målfiler:\*\*[ \t]*(.+)/);
-  if (targetMatch) {
-    const filesPart = targetMatch[1];
-    const fileMatches = filesPart.match(/`([^`]+)`/g);
-    if (fileMatches) {
-      return fileMatches.map(m => m.replace(/`/g, ''));
-    }
-  }
+  const headerFiles = parseTargetFilesFromHeader(ticketPrompt);
+  if (headerFiles.length > 0) return headerFiles;
 
   if (isMaint) {
     const scriptFiles = ticketPrompt.match(/scripts\/[a-zA-Z0-9_\-./]+\.(?:ts|js)/g) || [];

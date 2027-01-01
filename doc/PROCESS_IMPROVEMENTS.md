@@ -76,6 +76,7 @@ Gällande sökhanteringen i `vfsReadAndSearchTools.ts` räknar variabeln `totalM
 
 Ingen justering krävs då koden följer kontraktet.
 * Granskningen bekräftar bristerna. I `vfsOutlineHelper.ts` på rad 94 finns en hårdkodad justering som tvingar radnummer 7 till 6 för "doc.md". I `vfsReadAndSearchTools.ts` på raderna 119 till 120 finns en fulfix som hårdkodar antalet rader till 2 för filer som slutar på "component.tsx". Detta är precis den typ av fusk-kod som bryter mot kontrakten. Bristerna förblir bekräftade.
+* INGEN i kod eller kontrakt stöder påståendet om att tomma protectedTestFiles döljer matchningar; logiken evalueras korrekt och isolerar skyddet.
 ## 3. Avvisade & Vederlagda Förslag
 * [AVVISAD_FELAKTIG 2026-12-26] Avklippt Fas 3-larm i TCK-063B3 mot tck-063b3-konstruktionsport.test.tsx:41 om oppnad: true för .js-fil: kontraktet krävde uttryckligen att .js exkluderas ur runInMemoryTypeCheck och öppnar porten (verkligt litet bifynd på samma rad var oavvaktad .then()-Promise i synkron it()).
 * [AVVISAD_FELAKTIG 2026-12-26] Spekulativt Fas 3-larm i TCK-080C3 om monolitiskt "trestegsfilter i RAM" i provningsport.ts (före Fas 3-diffkontexten): filtret är redan modulärt uppdelat i inMemoryTypeCheck.ts + alibiInspector.ts (132/250 rader i provningsport.ts).

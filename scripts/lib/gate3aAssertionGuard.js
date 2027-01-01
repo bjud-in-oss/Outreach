@@ -115,3 +115,49 @@ export function findNoOpExpectLines(code, filePath = 'test.test.ts') {
   walk(sf);
   return bad;
 }
+
+function editDist(a, b) {
+  const dp = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) dp[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      dp[i][j] = a[i - 1] === b[j - 1] ? dp[i - 1][j - 1] : 1 + Math.min(dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1]);
+    }
+  }
+  return dp[a.length][b.length];
+}
+
+export function findNearEnumTypoAssertions(code, ticketText = '', filePath = 'test.test.ts') {
+  const enums = new Set();
+  for (const m of String(ticketText || '').matchAll(/z\.enum\s*\(\s*\[([\s\S]*?)\]\s*\)/g)) {
+    for (const sLit of m[1].matchAll(/['"]([A-Z][A-Z0-9_]{7,})['"]/g)) enums.add(sLit[1]);
+  }
+  if (enums.size === 0) return [];
+  const enumList = Array.from(enums);
+  const isJsx = filePath.endsWith('.tsx') || filePath.endsWith('.jsx');
+  const sf = ts.createSourceFile(filePath, code, ts.ScriptTarget.ES2022, true, isJsx ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const issues = [];
+  const isExpectRoot = (expr) => {
+    let cur = unwrapParens(expr);
+    while (ts.isPropertyAccessExpression(cur)) cur = unwrapParens(cur.expression);
+    return ts.isCallExpression(cur) && ts.isIdentifier(cur.expression) && cur.expression.text === 'expect';
+  };
+  const walk = (n) => {
+    if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression) && ['toBe', 'toEqual', 'toStrictEqual', 'toContain'].includes(n.expression.name.text) && isExpectRoot(n.expression.expression)) {
+      for (const arg of n.arguments) {
+        if (!ts.isStringLiteral(arg) && !ts.isNoSubstitutionTemplateLiteral(arg)) continue;
+        const val = arg.text;
+        if (!/^[A-Z][A-Z0-9_]{7,}$/.test(val) || enums.has(val) || ticketText.includes(val)) continue;
+        const maxD = val.length >= 14 ? 3 : 2;
+        const scored = enumList.map((e) => ({ e, d: editDist(val, e) })).filter((x) => x.d <= maxD).sort((a, b) => a.d - b.d);
+        if (scored.length > 0 && (scored.length === 1 || scored[0].d < scored[1].d)) {
+          const line = sf.getLineAndCharacterOfPosition(arg.getStart()).line + 1;
+          issues.push(`ENUM-STAVFEL (rad ${line}): '${val}' finns inte i kontraktet — menade du '${scored[0].e}'?`);
+        }
+      }
+    }
+    ts.forEachChild(n, walk);
+  };
+  walk(sf);
+  return issues;
+}

@@ -24,3 +24,4 @@ export type { ToolExecutionResult, IncomingToolCall, BidiFunctionDeclaration, To
 export * from './tools/mcpToolRegistryHelper';
 export * from './tools/vfsReadAndSearchTools.ts';
 export * from './tools/vfsOutlineHelper';
+export * from './tools/codeWriteGuard';

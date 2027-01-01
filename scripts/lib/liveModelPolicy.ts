@@ -62,3 +62,13 @@ export function shouldResetReconnectAttempts(msg: any, delta = ''): boolean {
 export function stripLiveControlTags(text: string): string {
   return (text || '').replace(/<\/?s>|<ctrl\d+>/gi, '');
 }
+
+export type CodeReviewModelRole = 'fas3_narrow' | 'pre_lock' | 'five_why_ch1' | 'five_why_ch2' | 'fas3_broad';
+
+export function resolveCodeReviewModel(
+  role: CodeReviewModelRole,
+  env: Record<string, string | undefined> = process.env
+): string {
+  const isCodeRole = role === 'five_why_ch2' || role === 'fas3_broad';
+  return resolvePhaseModel(isCodeRole ? 'code' : 'chat', env);
+}

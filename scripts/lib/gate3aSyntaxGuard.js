@@ -197,4 +197,18 @@ export function findTransientTicketCheatLines(code, filePath = 'file.ts') {
   walk(sf);
   return bad;
 }
-export { extractTestFixtureFacts, detectAssertionStripping, findNoOpExpectLines } from './gate3aAssertionGuard.js';
+export function findCommonJsRequireLines(code, filePath = 'file.ts') {
+  const isJsx = filePath.endsWith('.tsx') || filePath.endsWith('.jsx');
+  const sf = ts.createSourceFile(filePath, code, ts.ScriptTarget.ES2022, true, isJsx ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const bad = [];
+  const walk = (n) => {
+    if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === 'require') {
+      const line = sf.getLineAndCharacterOfPosition(n.getStart()).line + 1;
+      if (!bad.includes(line)) bad.push(line);
+    }
+    ts.forEachChild(n, walk);
+  };
+  walk(sf);
+  return bad;
+}
+export { extractTestFixtureFacts, detectAssertionStripping, findNoOpExpectLines, findNearEnumTypoAssertions } from './gate3aAssertionGuard.js';
