@@ -57,19 +57,47 @@ export function konsolideraTest(
   return path.relative(ROOT_DIR, permanentTestPath).replace(/\\/g, '/');
 }
 
-export function synkaDomanBarrel(targetDomain: string, createdModules: string[]) {
-  const barrelPath = path.join(ROOT_DIR, `src/features/${targetDomain}/index.ts`);
-  if (fs.existsSync(barrelPath)) {
-    let barrelContent = fs.readFileSync(barrelPath, 'utf-8');
-    for (const mod of createdModules) {
-      const exp = `export * from './${mod}';`;
-      if (!barrelContent.includes(`./${mod}`)) {
-        barrelContent = barrelContent.trim() + `\n${exp}\n`;
-        console.log(`   🔗 [BARREL-UPDATE]: Exporterar ./${mod} i index.ts`);
-      }
+function escapeRegExp(s: string): string { return s.replace(/[.*+?^$()|[\]\\{}]/g, '\\$&'); }
+function isAlreadyReExportedViaBarrel(domainDir: string, barrelContent: string, mod: string): boolean {
+  const normMod = mod.replace(/\\/g, '/').replace(/\.(?:tsx|ts)$/, '');
+  const specRx = /^export\s+(?:\*|\{[^}]*\}|type\s+\{[^}]*\})\s+from\s+['"](\.[^'"]+)['"]/gm;
+  let m: RegExpExecArray | null;
+  while ((m = specRx.exec(barrelContent)) !== null) {
+    const expMod = m[1].replace(/^\.\//, '').replace(/\.(?:tsx|ts)$/, '');
+    if (expMod === normMod) return true;
+    const expFile = [expMod + '.ts', expMod + '.tsx'].map((rel) => path.join(domainDir, rel)).find((fp) => fs.existsSync(fp));
+    if (!expFile) continue;
+    const src = fs.readFileSync(expFile, 'utf-8');
+    const relFromExp = path.posix.relative(path.posix.dirname(expMod), normMod).replace(/^(?!\.)/, './');
+    const esc = escapeRegExp(relFromExp);
+    if (new RegExp(`^export\\s+(?:\\*|(?:type\\s+)?\\{[^}]*\\})\\s+from\\s+['"]${esc}(?:\\.tsx?)?['"]`, 'm').test(src)) return true;
+    const imp = src.match(new RegExp(`^import\\s+(?:type\\s+)?\\{([^}]+)\\}\\s+from\\s+['"]${esc}(?:\\.tsx?)?['"]`, 'm'));
+    if (imp) {
+      const names = imp[1].split(',').map((s) => s.trim().replace(/^type\s+/, '').split(/\s+as\s+/).pop() || '').filter(Boolean);
+      const reExp = (src.match(/^export\s+(?:type\s+)?\{([^}]+)\}\s*;?/gm) || []).join(' ');
+      if (names.some((nm) => new RegExp(`\\b${nm}\\b`).test(reExp))) return true;
     }
-    fs.writeFileSync(barrelPath, barrelContent, 'utf-8');
   }
+  return false;
+}
+
+export function synkaDomanBarrel(targetDomain: string, createdModules: string[], options?: { modifiedFiles?: string[]; rootDir?: string }): string {
+  const rootDir = options?.rootDir || ROOT_DIR;
+  const barrelRel = `src/features/${targetDomain}/index.ts`;
+  const domainDir = path.join(rootDir, 'src', 'features', targetDomain);
+  const barrelPath = path.join(domainDir, 'index.ts');
+  if (!fs.existsSync(barrelPath)) return '';
+  let barrelContent = fs.readFileSync(barrelPath, 'utf-8'), changed = false;
+  if (options?.modifiedFiles?.some((f) => f.replace(/\\/g, '/').replace(/^\.\//, '') === barrelRel)) return barrelContent;
+  for (const mod of createdModules) {
+    const exp = `export * from './${mod}';`;
+    if (!barrelContent.includes(`./${mod}`) && !isAlreadyReExportedViaBarrel(domainDir, barrelContent, mod)) {
+      barrelContent = barrelContent.trim() + `\n${exp}\n`; changed = true;
+      console.log(`   🔗 [BARREL-UPDATE]: Exporterar ./${mod} i index.ts`);
+    }
+  }
+  if (changed) fs.writeFileSync(barrelPath, barrelContent, 'utf-8');
+  return barrelContent;
 }
 
 export function uppdateraFeatureIndex(targetDomain: string, createdModules: string[]) {
