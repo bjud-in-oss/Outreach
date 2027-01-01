@@ -106,13 +106,19 @@ export function findGlobalMutationLines(code, filePath = 'test.test.ts') {
     if (ts.isPropertyAccessExpression(cur) || ts.isElementAccessExpression(cur)) return getRootName(cur.expression);
     return '';
   };
+  const isProto = (expr) => {
+    const c = unwrapParens(expr);
+    if (ts.isPropertyAccessExpression(c)) return c.name.text === 'prototype' || isProto(c.expression);
+    if (ts.isElementAccessExpression(c)) return (ts.isStringLiteral(c.argumentExpression) && c.argumentExpression.text === 'prototype') || isProto(c.expression);
+    return false;
+  };
   const walk = (n) => {
     if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
       const left = unwrapParens(n.left);
-      if ((ts.isPropertyAccessExpression(left) || ts.isElementAccessExpression(left)) && globals.has(getRootName(left.expression))) {
+      if ((ts.isPropertyAccessExpression(left) || ts.isElementAccessExpression(left)) && (globals.has(getRootName(left.expression)) || isProto(left.expression))) {
         bad.push(sf.getLineAndCharacterOfPosition(n.getStart()).line + 1);
       }
-    } else if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression) && ts.isIdentifier(n.expression.expression) && n.expression.expression.text === 'Object' && ['assign', 'defineProperty', 'defineProperties'].includes(n.expression.name.text) && n.arguments.length > 0 && globals.has(getRootName(n.arguments[0]))) {
+    } else if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression) && ts.isIdentifier(n.expression.expression) && n.expression.expression.text === 'Object' && ['assign', 'defineProperty', 'defineProperties'].includes(n.expression.name.text) && n.arguments.length > 0 && (globals.has(getRootName(n.arguments[0])) || isProto(n.arguments[0]))) {
       bad.push(sf.getLineAndCharacterOfPosition(n.getStart()).line + 1);
     }
     ts.forEachChild(n, walk);

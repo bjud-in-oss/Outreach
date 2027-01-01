@@ -34,7 +34,8 @@ export function filterTestTscDiagnostics(
   ticketText?: string
 ): TestTscFilterResult {
   const normTest = normPath(testFile);
-  const isBrownfield = allTargetFiles.length > missingTargetFiles.length;
+  const missingSet = new Set(missingTargetFiles.map(normPath));
+  const isBrownfield = allTargetFiles.some((f) => !missingSet.has(normPath(f)) && !/(?:^|\/)index\.tsx?$/.test(normPath(f)));
   const hardErrors: string[] = [];
   const advisoryWarnings: string[] = [];
 
@@ -59,7 +60,7 @@ export function filterTestTscDiagnostics(
       const pm = line.match(/(?:and|Property)\s+'([a-zA-Z0-9_$]+)'\s+does not exist/);
       if (pm && !ticketText.includes(pm[1])) { hardErrors.push(line); continue; }
     }
-    if (line.includes('error TS2304:') || /error TS2345:.*'unknown' is not assignable/.test(line) || !isBrownfield) hardErrors.push(line);
+    if (line.includes('error TS2304:') || line.includes('error TS2430:') || line.includes('error TS2320:') || /error TS2345:.*'unknown' is not assignable/.test(line) || !isBrownfield) hardErrors.push(line);
     else advisoryWarnings.push(line);
   }
   return { hardErrors, advisoryWarnings };
