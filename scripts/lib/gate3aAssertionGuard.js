@@ -24,16 +24,19 @@ export function extractTestFixtureFacts(code, filePath = 'test.test.ts', maxChar
     }
     return null;
   };
-  const walk = (n) => {
-    if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer) {
-      const val = readVal(n.initializer);
-      if (val !== null && (val.includes('\n') || val.length >= 40)) {
-        const lines = val.split('\n');
-        const head = `• ${n.name.text}: ${val.length} tecken, ${lines.length} rader`;
-        const detail = lines.length > 1 ? '\n  ' + lines.slice(0, 25).map((l, i) => `${i + 1}:${l.trim() ? l.trim().slice(0, 60) : '<TOM>'}`).join(' | ') : '';
-        rows.push(head + detail);
-      }
+  const record = (label, init) => {
+    const val = readVal(init);
+    if (val !== null && (val.includes('\n') || val.length >= 40)) {
+      const lines = val.split('\n');
+      const head = `• ${label}: ${val.length} tecken, ${lines.length} rader`;
+      const detail = lines.length > 1 ? '\n  ' + lines.slice(0, 25).map((l, i) => `${i + 1}:${l.trim() ? l.trim().slice(0, 60) : '<TOM>'}`).join(' | ') : '';
+      rows.push(head + detail);
     }
+  };
+  const walk = (n) => {
+    if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer) record(n.name.text, n.initializer);
+    else if (ts.isPropertyAssignment(n) && (ts.isIdentifier(n.name) || ts.isStringLiteral(n.name))) record(n.name.text, n.initializer);
+    else if (ts.isArrayLiteralExpression(n) && n.elements.length === 2 && ts.isStringLiteral(n.elements[0]) && !n.elements[0].text.includes('\n') && n.elements[0].text.length <= 120 && !(n.parent && ts.isPropertyAccessExpression(n.parent) && n.parent.name.text === 'join')) record(n.elements[0].text, n.elements[1]);
     ts.forEachChild(n, walk);
   };
   walk(sf);
