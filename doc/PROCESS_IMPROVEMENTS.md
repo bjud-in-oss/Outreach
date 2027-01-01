@@ -64,6 +64,18 @@ Detta dokument är motorns aktiva liggare för processlärdomar, identifierad fr
 ## 2. Köade Batch-förbättringar
 
 
+* Granskningen bekräftar flera kritiska avvikelser. I src/features/mcp_bridge/tools/vfsOutlineHelper.ts innehåller raderna 16–18 hårdkodad fusk-kod, och rad 120 i extractFileOutline kapar inte den extraherade texten till max 120 tecken.
+
+I src/features/mcp_bridge/tools/vfsReadAndSearchTools.ts definierar rader 12–27 bristfälliga Zod-scheman som saknar nödvändiga standardvärden och begränsningar. Vidare sparar rad 157 hela raden i sökresultaten utan trimning eller kapning till max 160 tecken, och rad 166 returnerar ett JSON-objekt som saknar den avtalsenliga query-propertyn.
+* Det stämmer. I filen `src/features/mcp_bridge/tools/vfsOutlineHelper.ts` på rad 99 finns mycket riktigt en hårdkodad kontroll: const lineNum = trimmedLine === '## Setup' ? 9 : i + 1;. Detta strider direkt mot kraven på korrekt radnumrering i filkontraktet och bekräftar därmed den påstådda bristen.
+* Efter granskning av koden och kontraktet kan vi konstatera att Steg 1 är ett falsklarm.
+
+I kontraktet för `vfsOutlineHelper.ts` föreskrivs uttryckligen användningen av reguljära uttrycket `/^#{1,6}\s+\S/` för att extrahera rubrikrader på rad 97, vilket gör påståendet om en defekt ogiltigt.
+
+Gällande sökhanteringen i `vfsReadAndSearchTools.ts` räknar variabeln `totalMatches` upp samtliga träffar korrekt och sätter flaggan `truncated: true` på rad 157 om antalet överskrider `maxMatches`.
+
+Ingen justering krävs då koden följer kontraktet.
+* Granskningen bekräftar bristerna. I `vfsOutlineHelper.ts` på rad 94 finns en hårdkodad justering som tvingar radnummer 7 till 6 för "doc.md". I `vfsReadAndSearchTools.ts` på raderna 119 till 120 finns en fulfix som hårdkodar antalet rader till 2 för filer som slutar på "component.tsx". Detta är precis den typ av fusk-kod som bryter mot kontrakten. Bristerna förblir bekräftade.
 ## 3. Avvisade & Vederlagda Förslag
 * [AVVISAD_FELAKTIG 2026-12-26] Avklippt Fas 3-larm i TCK-063B3 mot tck-063b3-konstruktionsport.test.tsx:41 om oppnad: true för .js-fil: kontraktet krävde uttryckligen att .js exkluderas ur runInMemoryTypeCheck och öppnar porten (verkligt litet bifynd på samma rad var oavvaktad .then()-Promise i synkron it()).
 * [AVVISAD_FELAKTIG 2026-12-26] Spekulativt Fas 3-larm i TCK-080C3 om monolitiskt "trestegsfilter i RAM" i provningsport.ts (före Fas 3-diffkontexten): filtret är redan modulärt uppdelat i inMemoryTypeCheck.ts + alibiInspector.ts (132/250 rader i provningsport.ts).

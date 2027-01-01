@@ -22,3 +22,5 @@ export { CodePatchToolsDefinitions, createCodePatchToolHandlers, ApplyCodePatchS
 export { McpSwarmBridge, getGlobalMcpSwarmBridge } from './orchestrator/mcpSwarmBridge.ts';
 export type { ToolExecutionResult, IncomingToolCall, BidiFunctionDeclaration, ToolRoutingResult } from './orchestrator/mcpSwarmBridge.ts';
 export * from './tools/mcpToolRegistryHelper';
+export * from './tools/vfsReadAndSearchTools.ts';
+export * from './tools/vfsOutlineHelper';

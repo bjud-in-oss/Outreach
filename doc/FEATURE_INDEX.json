@@ -313,6 +313,8 @@
         "tools/codePatchTools.ts",
         "tools/driveTools.ts",
         "tools/mcpToolRegistryHelper.ts",
+        "tools/vfsOutlineHelper.ts",
+        "tools/vfsReadAndSearchTools.ts",
         "tools/walTools.ts"
       ],
       "exports": [
@@ -336,16 +338,23 @@
         "McpSwarmBridge",
         "McpToolDefinition",
         "McpToolDefinitionSchema",
+        "ResolvedVfsFile",
         "ToolExecutionResult",
         "ToolHandler",
         "ToolRoutingResult",
+        "VfsReadAndSearchToolsDefinitions",
+        "VfsReadPort",
         "WalToolsDefinitions",
         "createCodePatchToolHandlers",
         "createDriveToolHandlers",
         "createStandardMcpServer",
         "createUnifiedMcpServer",
+        "createVfsReadAndSearchToolHandlers",
         "createWalToolHandlers",
+        "extractFileOutline",
         "getGlobalMcpSwarmBridge",
+        "normalizeToolVfsPath",
+        "resolveVfsFileWithFallback",
         "summarizeRegisteredTools"
       ],
       "types": [
@@ -357,9 +366,12 @@
         "McpRequest",
         "McpResponse",
         "McpToolDefinition",
+        "ResolvedVfsFile",
         "ToolExecutionResult",
         "ToolHandler",
-        "ToolRoutingResult"
+        "ToolRoutingResult",
+        "VfsReadPort",
+        "VfsToolCallResult"
       ]
     },
     "motesbryggan_invite": {
