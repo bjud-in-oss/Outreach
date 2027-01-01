@@ -1,11 +1,11 @@
 ### Outreach – Levande Färdplan (v10.5)
 <!-- AKTUELLT_LAGE_START -->
-## AKTUELLT_LÄGE_NU
-- **Uppdaterad:** 2026-12-31 (Etapp 2 — Brosteg C)
-- **Senaste gröna biljett:** TCK-083B (6148b06, VERIFIED — google_drive_sync/model/vfsCycleSnapshot.ts) + Spår 2 Factory TDD (post-Fas 2 test-typkoll, Pre-Lock assertion-skydd & Gate 3a NO_OP_ASSERTION)
-- **Baslinje:** 157/157 testfiler (608/608 tester), 127 FSD-filer, 42 Factory TDD-testfiler (ADR-034 fryst till Brosteg D)
-- **Nästa biljett:** TCK-084A (mcp_bridge/tools/vfsReadAndSearchTools.ts inkl. outlineOnly) -> TCK-084B (mcp_bridge/tools/codePatchTools.ts)
-- **ADR-läge:** 0 nya ADR:er (senast ADR-035)
+#### AKTUELLT_LÄGE_NU
+* **Uppdaterad:** 2027-01-01 (Etapp 2 — Brosteg C)
+* **Senaste gröna biljett:** TCK-084A (162f996, VERIFIED — mcp_bridge/tools/vfsOutlineHelper.ts + vfsReadAndSearchTools.ts) + 5 Spår 2 Factory TDD-skydd (gate3a-klyvning, prod-TESTBUGG/1:1-ombygge, Pre-Lock index.ts/TS2430 & .prototype, 4-mönsters FIXTURE-FAKTA, Fas 3-frikännande & klassmetoder i GRANNKONTRAKT)
+* **Baslinje:** 163/163 testfiler (622/622 tester), 129 FSD-filer, 47 Factory TDD-testfiler (ADR-034 fryst till Brosteg D)
+* **Nästa biljett:** TCK-084B (mcp_bridge/tools/codePatchTools.ts + contracts/mcpSchema.ts) -> därefter Brosteg D
+* **ADR-läge:** 0 nya ADR:er (senast ADR-037)
 <!-- AKTUELLT_LAGE_END -->
 
 ---
@@ -593,3 +593,8 @@ Varje notebook har exakt en roll för att hålla kontexten ren:
 * **HARVEST/PRUNE 2027-01-01 (TCK-084A försök 5, 0 nya ADR:er):** Nya Map-FIXTURE-FAKTA fångade L6->L7 i Pre-Lock och hela TCK-084A gick 162/162 grönt med 0 testfel, men FAS3_BRIST_STOPP fällde Steg 2:s prosafrikännande ("Steg 1 är ett falsklarm... Ingen justering krävs"). **In i Brosteg D (Spår 1 Vägen):** (1) `metaReflection.ts`: frikänn otvetydiga prosafrikännanden enbart när motsägelse-/kvarvarande-brist-markörer saknas; (2) `ticketParser.ts`: skanna publika klassmetoder på djup 1 i `extractPublicExportSignatures` (ej 5-raderskapning). **+1** på `1011`-fallback.
 <!-- SYNC_2027_01_01_HARVEST_084A_R6 -->
 * **HARVEST/PRUNE 2027-01-01 (TCK-084A försök 6 på 1011-reserv gemini-4-live, 0 nya ADR:er):** Nya GRANNKONTRAKT gav 0 McpServer-/as-any-fel och FAS3_BRIST_STOPP fångade 2 hårdkodningar efter missade `vfs.setFile(...)`-fixtures i Pre-Lock. **In i Brosteg D (Spår 1 Vägen):** (1) `testFixtureFacts.ts`: stöd även 2-arguments `CallExpression` (`setFile`/`set`/hjälpare) + deduplicering; (2) `bidiLiveModelPolicy.ts`/`pathNodePorts.ts`: valfri `allowCodeFallback: false` för snabbstopp vid `1011` i Fas 2. **+1** på `1011`-fallback före kl. 09:00 CET.
+<!-- SYNC_2027_01_01_TCK084A_KLAR -->
+###### Lägesuppdatering 2027-01-01 (TCK-084A VERIFIED -> TCK-084B)
+* **Grön baslinje (162f996):** 163/163 testfiler (622/622 tester), 129 FSD-filer, 47 Factory TDD-testfiler (ADR-034 fryst till Brosteg D). `vfsOutlineHelper.ts` (115 rader) och `vfsReadAndSearchTools.ts` (209 rader) är 100 % genuina och webbläsarrena.
+* **Mindre syningnoter inför Brosteg D (icke-blockerande):** Exportera de 3 arg-schemana i `vfsReadAndSearchTools.ts`, lägg till `(tom outline)`-fallback, städa dubbel `export *` i `mcp_bridge/index.ts` samt stärk Test 4 i `vfsOutlineHelper.test.ts` med `VfsReadAndSearchToolsDefinitions`, `caseSensitive` och `truncated: true`.
+* **Nästa biljett (ny chatt):** `TCK-084B` (sista biljetten i Brosteg C före Brosteg D).
