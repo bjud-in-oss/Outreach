@@ -28,4 +28,17 @@ describe('Factory TDD: extractTestFixtureFacts läser Map-tupler och objektliter
     const subRel = 'scripts/lib/gate3aAssertionGuard.js';
     expect(countLines(path.resolve(process.cwd(), subRel))).toBeLessThanOrEqual(getLineLimitForFile(subRel));
   });
+
+  it('2. extraherar 1-baserade radnummer ur 2-arguments metodanrop (setFile/set) utan att fånga it/describe', () => {
+    const code = [
+      "vfs.setFile('doc.md', '# Rubrik 1\\n\\n```markdown\\n# Ignorerad\\n```\\n\\n## Rubrik 2');",
+      "vfs.setFile('src/component.tsx', 'export function Test() {\\n  return null;\\n}');",
+      "it('beskrivning', () => { expect('a').toBe('a'); });",
+    ].join('\n');
+    const facts = extractTestFixtureFacts(code, 'src/__tests__/transient_TCK-084A.test.ts');
+    expect(facts).toContain('• doc.md:');
+    expect(facts).toContain('7:## Rubrik 2');
+    expect(facts).toContain('• src/component.tsx: 41 tecken, 3 rader');
+    expect(facts).not.toContain('• beskrivning:');
+  });
 });
