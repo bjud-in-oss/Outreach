@@ -183,4 +183,18 @@ export function findModuleMockAndAmbientLines(code, filePath = 'test.test.ts') {
   return bad;
 }
 
+export function findTransientTicketCheatLines(code, filePath = 'file.ts') {
+  const isJsx = filePath.endsWith('.tsx') || filePath.endsWith('.jsx');
+  const sf = ts.createSourceFile(filePath, code, ts.ScriptTarget.ES2022, true, isJsx ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const bad = [];
+  const walk = (n) => {
+    if ((ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n) || ts.isTemplateHead(n) || ts.isTemplateMiddle(n) || ts.isTemplateTail(n) || ts.isRegularExpressionLiteral(n)) && /transient_TCK-/i.test(n.text)) {
+      const line = sf.getLineAndCharacterOfPosition(n.getStart()).line + 1;
+      if (!bad.includes(line)) bad.push(line);
+    }
+    ts.forEachChild(n, walk);
+  };
+  walk(sf);
+  return bad;
+}
 export { extractTestFixtureFacts, detectAssertionStripping, findNoOpExpectLines } from './gate3aAssertionGuard.js';

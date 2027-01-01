@@ -5,7 +5,7 @@ import { applySourcePatch } from '../drivers/patchMutator.js';
 import { executeInspection } from './channelRunner.js';
 import { getLineLimitForFile } from './sizeGate.js';
 import { assertFas2WriteScope } from './fas2ScopeGuard.js';
-import { validateTestFileSyntax, findEmptyCatchLines, findTypeCheatIssues, findGlobalMutationLines } from './gate3aSyntaxGuard.js';
+import { validateTestFileSyntax, findEmptyCatchLines, findTypeCheatIssues, findGlobalMutationLines, findModuleMockAndAmbientLines, findTransientTicketCheatLines } from './gate3aSyntaxGuard.js';
 
 export { assertFas2WriteScope };
 const ROOT_DIR = process.cwd();
@@ -82,6 +82,14 @@ function checkForDuplicateExports(code: string, fileName: string) {
   inspectNode(sourceFile);
 }
 
+function assertProdAstClean(nextCode: string, rel: string, prevCode?: string) {
+  const ec = findEmptyCatchLines(nextCode, rel); if (ec.length) throw new Error('GATE 2c BROTT: Tomt catch-block på rad ' + ec.join(', '));
+  const tc = findTypeCheatIssues(nextCode, rel); if (tc.length > (prevCode ? findTypeCheatIssues(prevCode, rel).length : 0)) throw new Error('TYPFUSK-SPÄRR: Otillåten typ-cast i prod: ' + tc.join(', '));
+  const gm = findGlobalMutationLines(nextCode, rel); if (gm.length > (prevCode ? findGlobalMutationLines(prevCode, rel).length : 0)) throw new Error('GLOBAL_MUTATION: Otillåten global kapning i prod på rad ' + gm.join(', '));
+  const am = findModuleMockAndAmbientLines(nextCode, rel); if (am.length > (prevCode ? findModuleMockAndAmbientLines(prevCode, rel).length : 0)) throw new Error('DECLARE_MODULE_SPÄRR: Otillåten declare module/mock i prod på rad ' + am.join(', '));
+  const tk = findTransientTicketCheatLines(nextCode, rel); if (tk.length > (prevCode ? findTransientTicketCheatLines(prevCode, rel).length : 0)) throw new Error('TRANSIENT_FUSK_SPÄRR: Hårdkodat transient_TCK-undantag i prod på rad ' + tk.join(', '));
+}
+
 export function createFas2ToolExecutor(
   isMaint: boolean,
   targetDomain: string,
@@ -112,7 +120,7 @@ export function createFas2ToolExecutor(
         if (!syntaxCheck.valid) {
           throw new Error(syntaxCheck.errors.join('; '));
         }
-        if (!/__tests__|\.(test|spec)\./.test(rel)) { const ec = findEmptyCatchLines(args.code, rel); if (ec.length) throw new Error('GATE 2c BROTT: Tomt catch-block på rad ' + ec.join(', ')); const tc = findTypeCheatIssues(args.code, rel); if (tc.length) throw new Error('TYPFUSK-SPÄRR: Otillåten typ-cast i prod: ' + tc.join(', ')); const gm = findGlobalMutationLines(args.code, rel); if (gm.length) throw new Error('GLOBAL_MUTATION: Otillåten global kapning i prod på rad ' + gm.join(', ')); }
+        if (!/__tests__|\.(test|spec)\./.test(rel)) assertProdAstClean(args.code, rel);
       }
 
       const newLines = args.code.split('\n').length;
@@ -153,7 +161,7 @@ export function createFas2ToolExecutor(
         if (!syntaxCheck.valid) {
           throw new Error(syntaxCheck.errors.join('; '));
         }
-        if (!/__tests__|\.(test|spec)\./.test(rel)) { const ec = findEmptyCatchLines(patchedContent, rel); if (ec.length) throw new Error('GATE 2c BROTT: Tomt catch-block på rad ' + ec.join(', ')); const tc = findTypeCheatIssues(patchedContent, rel); if (tc.length > findTypeCheatIssues(existingContent, rel).length) throw new Error('TYPFUSK-SPÄRR: Ny typ-cast i prod: ' + tc.join(', ')); const gm = findGlobalMutationLines(patchedContent, rel); if (gm.length > findGlobalMutationLines(existingContent, rel).length) throw new Error('GLOBAL_MUTATION: Ny global kapning i prod på rad ' + gm.join(', ')); }
+        if (!/__tests__|\.(test|spec)\./.test(rel)) assertProdAstClean(patchedContent, rel, existingContent);
       }
 
       const newLines = patchedContent.split('\n').length;
