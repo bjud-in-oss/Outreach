@@ -65,6 +65,9 @@ export function shouldRecordFas3Critique(kritikText: string): boolean {
   if (/^\s*(?:status:\s*)?ingen(?:\s+(?:konstruktiv\s+)?kritik)?[\s.!]*$/im.test(clean)) return false;
   if (/^\s*(?:status:\s*)?ingen(?:\s+(?:konstruktiv\s+)?kritik)?[.!]+(?:\s|$)/i.test(clean)) return false;
   if (/^\s*(?:det\s+finns\s+ingen\s+(?:bekräftad\s+)?(?:brist|kritik)|inga\s+(?:bekräftade\s+)?(?:brister|fel)(?:\s+(?:hittades|föreligger|finns))?)(?:\s+i\s+[^\n.!?,;]{1,40})?(?:[.!]+(?:\s|$)|[\s.!]*$)/im.test(clean)) return false;
+  const hasAcquittal = /\b(?:steg\s*1\s+är\s+(?:ett\s+)?falsklarm|påståendet\s+är\s+(?:ett\s+)?falsklarm|samtliga\s+påståenden\s+är\s+falsklarm|ingen\s+(?:justering|åtgärd|ändring)\s+krävs|inga\s+(?:justeringar|åtgärder|ändringar)\s+krävs|frikänn\w*\s+steg\s*1)\b/i.test(clean);
+  const hasRemainingDefect = /\b(?:men|dock|däremot|emellertid|kvarstår|återstår|måste\s+åtgärdas|behöver\s+åtgärdas|strider\s+(?:direkt\s+)?mot|verklig(?:a|t)?\s+(?:brist|fel|avvikelse|defekt)|bekräfta(?:r|s|d|de|t)?\s+(?:därmed\s+)?(?:den\s+påstådda\s+|flera\s+)?(?:kritisk\w*\s+)?(?:brist|avvikelse|fel|defekt|fusk))\b/i.test(clean);
+  if (hasAcquittal && !hasRemainingDefect) return false;
   return true;
 }
 

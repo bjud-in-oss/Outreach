@@ -87,11 +87,15 @@ export function extractNeighborSignatures(rootDir: string, targetDomain: string,
         if (/^export\s+(?:async\s+function|function|class|interface|type)\s+/.test(t) || /^export\s+const\s+\w+Schema\b/.test(t)) {
           sigs.push(t);
           if (/^export\s+(?:interface|class)\s+/.test(t) && t.endsWith('{')) {
-            for (let j = i + 1; j < Math.min(lines.length, i + 6); j++) {
+            const isCls = t.startsWith('export class ');
+            let depth = 1;
+            for (let j = i + 1; j < Math.min(lines.length, i + (isCls ? 120 : 8)) && depth > 0; j++) {
               const inner = lines[j].trim();
-              if (!inner || inner.startsWith('//')) continue;
-              sigs.push('  ' + inner);
-              if (inner === '}') break;
+              if (inner && !inner.startsWith('//')) {
+                if (!isCls) { sigs.push('  ' + inner); if (inner === '}') break; }
+                else if (depth === 1 && !/^(?:private|protected)\b/.test(inner) && /^(?:constructor\s*\(|(?:public|static|readonly|async)\s+[a-zA-Z_$]|(?!(?:if|for|while|switch|catch|return)\b)[a-zA-Z_$][a-zA-Z0-9_$]*\s*\()/.test(inner)) sigs.push('  ' + inner.replace(/\s*\{$/, ''));
+              }
+              if (isCls) { const s = inner.replace(/'[^']*'|"[^"]*"/g, ''); depth += (s.match(/\{/g) || []).length - (s.match(/\}/g) || []).length; }
             }
           } else if (/^export\s+(?:async\s+)?function\s+/.test(t) && t.includes('(')) {
             let d = (t.match(/\(/g) || []).length - (t.match(/\)/g) || []).length;
